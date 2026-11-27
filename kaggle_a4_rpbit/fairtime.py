@@ -6,7 +6,7 @@ of SEM-RRT* on the gate maps -> record -> held-out collection in checkpointed ch
 validation of the primary method -> reports -> stop. Registrations: EXPERIMENTS (fairtime:
 logs/a4_rpbit_fairtime_20261117, selfstop: logs/a4_rpbit_selfstop_20261117, putn: logs/a4_rpbit_putn_20261119,
 a5: logs/a4_rpbit_a5_heldout_20261122, a5_10s: logs/a4_rpbit_a5_10s_20261122, a5_ablation:
-logs/a4_rpbit_a5_ablation_20261122); a started trial is never retried.
+logs/a4_rpbit_a5_ablation_20261122, a5_putn: logs/a4_rpbit_a5_putn_20261123); a started trial is never retried.
 """
 from __future__ import annotations
 
@@ -78,7 +78,19 @@ EXPERIMENTS = dict(
                      module='kaggle_a4_rpbit.a5_ablation',
                      ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit'),
                      a5_verdict='tools/analyze_rp_bit_a5_ablation.py', path_identity=True,
-                     title='Ablation A5 (giai thừa 2⁴ của C1–C4) và SEM-RRT* C++, trần 20 s, Kaggle `heldout_a5_abl`'))
+                     title='Ablation A5 (giai thừa 2⁴ của C1–C4) và SEM-RRT* C++, trần 20 s, Kaggle `heldout_a5_abl`'),
+    # The A5 primary against the self-stop SEM-RRT* and the two PUTN arms of putn, 20 s cap, fresh seeds
+    # (logs/a4_rpbit_a5_putn_20261123); CTest set of a5 plus the PUTN tests of putn; the verdict judges criteria 1, 2a
+    # and 3 against SEM-RRT* and reports the ten checks of A5 against each PUTN arm.
+    a5_putn=dict(config=ROOT / 'configs/a4_rpbitstar_v1_a5_putn_kaggle.json',
+                 registration=ROOT / 'logs/a4_rpbit_a5_putn_20261123/registration.json',
+                 heldout='heldout_a5_putn', gates=('smoke_a5_putn', 'gate_a5_putn'),
+                 identity_gate=dict(IDENTITY_GATE, phase='gate_a5_putn'), record='a5_rpbit_putn_heldout_record_v1',
+                 module='kaggle_a4_rpbit.a5_putn',
+                 ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit', 'putn_paper', 'putn_static',
+                                         'terrain_capi'),
+                 a5_verdict='tools/analyze_rp_bit_a5_putn.py',
+                 title='A5 so với SEM-RRT* C++ và PUTN (hai nhánh), trần 20 s, Kaggle `heldout_a5_putn`'))
 
 
 def check_registration(config_path, config, experiment=EXPERIMENTS['fairtime']):

@@ -7,7 +7,7 @@ người dùng chấp nhận thay đổi đó cùng ngày. Held-out trên Kaggle
 nhánh chính đạt cả bốn tiêu chí, SEM / A5 = 6,20 (mục 6.11). Held-out thứ hai, trần 10 s, chỉ A5 và SEM-RRT*,
 cũng đạt cả ba tiêu chí đã đăng ký: SEM / A5 = 5,33 (mục 6.14). Ablation giai thừa 2⁴ (đăng ký ở mục 6.13) đã chạy:
 cả bốn cơ chế đều giảm Time mà không làm kém chất lượng; phần Shapley của C1, C2, C3, C4 là 46%, 34%, 13% và 7%
-(mục 6.15).
+(mục 6.15). Held-out so A5 với SEM-RRT* và PUTN ở trần 20 s đã đăng ký ngày 23/11/2026, chưa chạy (mục 6.16).
 
 ## 1. Mục tiêu và những gì giữ nguyên
 
@@ -872,6 +872,48 @@ thấp hơn 1,06%.
   0,06–0,07%; các ô không có C4 cao hơn 0,4–4,3%.
 - Held-out này đã dùng: không chạy lại, không thêm seed, không gộp với các held-out trước; Time trên Kaggle không so
   với số đo trên Windows.
+
+### 6.16 Đăng ký held-out trên Kaggle: A5 so với SEM-RRT* và PUTN, trần 20 s (23/11/2026; chưa chạy)
+
+Biên bản: `logs/a4_rpbit_a5_putn_20261123/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_putn_kaggle.json`.
+Người dùng yêu cầu sau ablation (6.15): so A5 với SEM-RRT* và PUTN, trần 20 s mỗi lượt. Trong hộp thoại, người dùng
+chọn: giữ cả hai nhánh PUTN của held-out PUTN (`docs/A4_RP_BITSTAR.md` mục 6.11); không chạy A4; A5 so với từng nhánh
+PUTN chấm bằng 10 tiêu chí mục 5.3, như A4 so với PUTN.
+
+| Mục | Nội dung |
+|---|---|
+| Nhánh | `sem_native`, `a5_rpbit_l33_w4000` (chính), `putn_slope35`, `putn_source`; tham số y như 6.10 và held-out PUTN |
+| Đầu vào | 5 họ × seed bản đồ 141001–141010 × planner seed 1416001–1416005 = 250 slot; chưa dùng ở đâu trước đó |
+| Pha | `smoke_a5_putn` 28, `gate_a5_putn` 20 (seed 51001, 20 s), `heldout_a5_putn` 1 000 lượt |
+| Thực thi | Kaggle, 1 làn trên CPU 0, mỗi lúc một lượt; validate trên 4 lõi; 37 nhóm CTest (34 của 6.10, thêm `putn_paper`, `putn_static`, `terrain_capi`) |
+| Chấm | `tools/analyze_rp_bit.py` và `tools/analyze_rp_bit_a5_putn.py` |
+
+Cách chấm:
+- So với SEM-RRT*: tiêu chí 1, 2a, 3 với ngưỡng cũ, như 6.12. Không chạy A4 nên không chấm 2b. Kết luận A5 so với
+  SEM chỉ đúng khi cả ba đạt.
+- So với từng nhánh PUTN: 10 tiêu chí mục 5.3 trên tương phản đã đăng ký. Báo số tiêu chí đạt và tên tiêu chí trượt
+  cho từng nhánh, không có kết luận đạt/trượt chung. `putn_slope35` − `putn_source` chỉ mô tả.
+
+Biên bản ghi hash của cấu hình, từng pha và 34 file nguồn: 26 file của 6.10 (không đổi), 7 file của bản port PUTN
+(không đổi từ held-out PUTN, commit 53c18bb) và công cụ chấm mới. `tools/analyze_rp_bit_a5_sem.py` đã bị hai biên bản
+trước khóa và chỉ nhận SEM cạnh A5, nên công cụ mới dùng lại hàm, ngưỡng và phần Markdown của nó. Bộ điều khiển là
+`kaggle_a4_rpbit/a5_putn.py`.
+
+Chạy thử trên Windows (không phải bằng chứng):
+- Smoke 24/28 và gate 17/20 thành công, 0 lỗi correctness, mọi lượt A5 thành công; cả hai cổng đạt luật của
+  controller. SEM Python và C++ trùng 10/10; 37/37 nhóm CTest đạt.
+- Lượt hỏng giống các lần trước: `putn_source` trên `tilted` và `ridge_pass`; `putn_slope35` trên `ridge_pass` và
+  `mixed_obstacles`; SEM và hai nhánh PUTN trên `nodata_thin_obstacle` ở trần 2 s.
+- Ở trần 20 s, PUTN thường tự dừng trước trần: `putn_slope35` 5/5 lượt cổng, `putn_source` 3/5. Ở 10 s trên Kaggle chỉ
+  có 4/250 và 3/250 lượt tự dừng, nhưng máy Windows chạy PUTN nhanh hơn CPU của Kaggle.
+
+Dự đoán ghi trước:
+- So với SEM: tiêu chí 1 và 3 đạt, tỉ số khoảng 5,3–6,3 (6,20 ở 6.11 trên Xeon; 5,54 cho ô 1111 ở 6.15 trên AMD
+  EPYC). Trong 2a, `pri_target_lower` dễ trượt nhất.
+- So với từng nhánh PUTN: 8/10, trượt `apl_noninferior` và `apl_target_lower`, như A4 ở held-out PUTN.
+- PUTN: `putn_source` hỏng gần hết `ridge_pass`; `putn_slope35` an toàn ở `mixed_obstacles` không quá 12/50; PSR
+  khoảng 190 và 195/250 hoặc thấp hơn. Time trung bình của PUTN khoảng 10–20 s.
+- Phiên khoảng 4,5–6,5 giờ; có thể phải chạy tiếp ở phiên thứ hai (`PAUSED_TIME`).
 
 ## 7. Hạn chế đã biết
 

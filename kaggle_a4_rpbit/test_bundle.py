@@ -87,6 +87,19 @@ class NotebookTests(unittest.TestCase):
         for text in ('2 550 lượt', '20 s', '34 nhóm CTest', 'A5_ABLATION.md', package_notebook.A5_ABLATION_REGISTRATION):
             self.assertIn(text, intro)
 
+    def test_a5_putn_notebook(self):
+        notebook = package_notebook.create_notebook('payload.b64', '1' * 64, package_notebook.PROFILES['a5_putn'])
+        code = [''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code']
+        for index, source in enumerate(code):
+            compile(source, f'cell{index}', 'exec')
+        self.assertIn('map seeds 141001-141010', code[1])
+        self.assertIn("'kaggle_a4_rpbit.a5_putn'", code[2])
+        self.assertIn("reports/heldout_a5_putn/REPORT.md", code[2])
+        intro = ''.join(notebook['cells'][0]['source'])
+        for text in ('1 000 lượt', '20 s', '37 nhóm CTest', 'A5_VERDICT.md', 'putn_slope35', 'putn_source',
+                     package_notebook.A5_PUTN_REGISTRATION):
+            self.assertIn(text, intro)
+
     def test_cells_compile_and_carry_the_registered_identity(self):
         notebook = package_notebook.create_notebook('payload.b64', 'a' * 64)
         code = [''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code']
@@ -591,6 +604,81 @@ class A5AblationControllerTests(unittest.TestCase):
             rows = copy.deepcopy(good)
             next(r for r in rows if r['method'] == method).update(change)
             self.assertEqual(verdict(rows)['passed'], ok, (method, change))
+
+
+class A5PutnControllerTests(unittest.TestCase):
+    """Same controller with the A5 vs SEM-RRT* and PUTN registration: four methods, 20 s cap, fresh seeds."""
+    PUTN_SOURCES = {'src/PutnStatic.cpp', 'include/terrain25d/PutnStatic.hpp', 'src/TerrainC.cpp',
+                    'include/terrain25d/TerrainC.h', 'tools/terrain_compare_bridge.py', 'tools/native_point_cloud.py',
+                    'cmake/TerrainCompareTargets.cmake'}
+
+    def setUp(self):
+        self.experiment = fairtime.EXPERIMENTS['a5_putn']
+        self.config = protocol.load_config(self.experiment['config'])
+
+    def test_registration_and_constants(self):
+        registered = fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+        self.assertEqual(registered['planned_trials'], {'smoke_a5_putn': 28, 'gate_a5_putn': 20, 'heldout_a5_putn': 1000})
+        # The CTest groups of the A5 held-out plus the PUTN groups of the PUTN held-out.
+        a5, putn = fairtime.EXPERIMENTS['a5'], fairtime.EXPERIMENTS['putn']
+        tests = self.experiment['ctest']
+        self.assertEqual((len(tests), set(tests)), (37, set(a5['ctest']) | set(putn['ctest'])))
+        self.assertEqual(tests[:34], a5['ctest'])
+        # Sources: those of the A5 held-out, unchanged, plus the PUTN port and this experiment's verdict tool.
+        self.assertEqual(set(registered['source_sha256']) - set(read(a5['registration'])['source_sha256']),
+                         self.PUTN_SOURCES | {'tools/analyze_rp_bit_a5_putn.py'})
+        self.assertEqual(self.experiment['a5_verdict'], 'tools/analyze_rp_bit_a5_putn.py')
+        gate, heldout = self.experiment['identity_gate'], self.experiment['heldout']
+        self.assertEqual({k: v for k, v in gate.items() if k != 'phase'}, {k: v for k, v in fairtime.IDENTITY_GATE.items() if k != 'phase'})
+        self.assertIn(gate['phase'], self.experiment['gates'])
+        self.assertIn(self.config['phases'][gate['phase']]['planner_seeds'][0], gate['seeds'])
+        self.assertIn(gate['core'], self.config['execution']['cores'])
+        self.assertEqual(self.config['phases'][heldout]['primary_method'], 'a5_rpbit_l33_w4000')
+        profile = package_notebook.PROFILES['a5_putn']
+        self.assertEqual((profile['module'], profile['config'], profile['heldout']),
+                         (self.experiment['module'], self.experiment['config'], heldout))
+
+    def test_a_changed_config_or_source_is_refused(self):
+        changed = copy.deepcopy(self.config)
+        changed['methods']['putn_slope35']['tau_slope_cap_deg'] = 30.
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'config.json'
+            path.write_text(json.dumps(changed), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'differs from the registration'):
+                fairtime.check_registration(path, changed, self.experiment)
+        real = fairtime.file_hash
+        for name, path in (('PutnStatic.cpp', 'src/PutnStatic.cpp'), ('analyze_rp_bit_a5_putn.py', 'tools/analyze_rp_bit_a5_putn.py')):
+            with mock.patch.object(fairtime, 'file_hash', lambda p, name=name: '0' * 64 if Path(p).name == name else real(p)):
+                with self.assertRaisesRegex(ValueError, 'source differs from the registration: ' + path):
+                    fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+
+    def test_gate_rules(self):
+        entries = protocol.inventory(self.config, 'gate_a5_putn')
+        good = [dict(trial_id=e['trial_id'], method=e['method'], success=True, correctness_errors=[],
+                     iterations=9000 if e['method'] != 'a5_rpbit_l33_w4000' else None, solve_time_s=2.) for e in entries]
+
+        def verdict(rows):
+            with tempfile.TemporaryDirectory() as folder:
+                directory = Path(folder) / 'gate_a5_putn'
+                directory.mkdir()
+                manifest = dict(entries=entries, sessions=[dict(collection_status='COMPLETE')], config_sha256='c', binary_sha256='b')
+                (directory / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+                summary = dict(planned=len(entries), validated=len(rows), success=sum(r['success'] for r in rows),
+                               correctness_failures=sum(bool(r['correctness_errors']) for r in rows), rows=rows)
+                (directory / 'summary_full.json').write_text(json.dumps(summary), encoding='utf-8')
+                return bootstrap.gate_verdict(directory, self.config, 'gate_a5_putn')
+        self.assertEqual(len(good), 20)
+        self.assertTrue(verdict(good)['passed'])
+        # A SEM-RRT* or PUTN planner failure is a result; an A5 failure or any correctness error stops the run.
+        for method, change, passed in ((protocol.NATIVE, dict(success=False), True),
+                                       ('putn_source', dict(success=False), True),
+                                       ('putn_slope35', dict(success=False), True),
+                                       ('a5_rpbit_l33_w4000', dict(success=False), False),
+                                       ('putn_slope35', dict(correctness_errors=['putn_convergence_inconsistent']), False),
+                                       (protocol.NATIVE, dict(correctness_errors=['sem_convergence_inconsistent']), False)):
+            rows = copy.deepcopy(good)
+            next(r for r in rows if r['method'] == method).update(change)
+            self.assertEqual(verdict(rows)['passed'], passed, (method, change))
 
 
 if __name__ == '__main__':

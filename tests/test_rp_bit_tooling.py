@@ -1302,6 +1302,136 @@ class A5AblationAnalysisTests(unittest.TestCase):
             self.tool.cells(changed)
 
 
+class A5PutnConfigTests(unittest.TestCase):
+    """A5 against SEM-RRT* and PUTN on Kaggle: arms of the earlier held-outs unchanged, 20 s cap, fresh seeds."""
+    PRIMARY = "a5_rpbit_l33_w4000"
+    ARMS = ["sem_native", PRIMARY, "putn_slope35", "putn_source"]
+    PATH = ROOT / "configs/a4_rpbitstar_v1_a5_putn_kaggle.json"
+
+    def setUp(self):
+        self.config = protocol.load_config(self.PATH)
+
+    def test_arms_budget_and_fresh_seeds(self):
+        a5, putn = protocol.load_config(protocol.A5_KAGGLE_CONFIG), protocol.load_config(protocol.PUTN_KAGGLE_CONFIG)
+        self.assertEqual(self.config["methods"], {name: (a5 if name in a5["methods"] else putn)["methods"][name]
+                                                  for name in self.ARMS})
+        self.assertEqual(a5["methods"]["sem_native"], putn["methods"]["sem_native"])
+        for key in ("protocol_id", "schema_version", "safety", "execution"):
+            self.assertEqual(self.config[key], a5[key], key)
+        contrasts = [[self.PRIMARY, "putn_slope35"], [self.PRIMARY, "putn_source"], ["putn_slope35", "putn_source"]]
+        self.assertEqual(self.config["analysis"], dict(a5["analysis"], contrasts=contrasts))
+        phases = self.config["phases"]
+        self.assertEqual(list(phases), ["smoke_a5_putn", "gate_a5_putn", "heldout_a5_putn"])
+        for name, phase in phases.items():
+            self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, self.PRIMARY), name)
+        without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
+        self.assertEqual(without(phases["smoke_a5_putn"]), without(a5["phases"]["smoke_a5_kaggle"]))
+        gate, held = phases["gate_a5_putn"], phases["heldout_a5_putn"]
+        self.assertEqual((gate["maps"], gate["map_seeds"], gate["planner_seeds"], gate["planning_budget_s"]),
+                         ("generate", [51001], [516001], 20.))
+        self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
+        fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
+        self.assertEqual(fresh, set(range(141001, 141011)) | set(range(1416001, 1416006)))
+        self.assertEqual([len(protocol.inventory(self.config, name)) for name in phases], [28, 20, 1000])
+        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+            config = protocol.load_config(path)
+            for name, phase in config["phases"].items():
+                if (path, name) != (self.PATH, "heldout_a5_putn"):
+                    self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
+
+    def test_held_out_needs_the_flag(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(SystemExit, "held-out requires"):
+                runner.run(Path(folder) / "out", "heldout_a5_putn", "missing", "missing", config_path=self.PATH)
+            self.assertFalse((Path(folder) / "out").exists())
+
+
+class A5PutnVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_a5_putn.py: criteria 1, 2a and 3 against SEM-RRT*, the ten checks against each PUTN arm."""
+    PRIMARY = A5PutnConfigTests.PRIMARY
+    PUTN = ("putn_slope35", "putn_source")
+
+    def setUp(self):
+        import analyze_rp_bit_a5_putn
+        self.tool = analyze_rp_bit_a5_putn
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def verdict(self, sem, a5, *, putn_unsafe=(), strict=True, checks=True, arms=None, contrasts=PUTN):
+        """Slot i: SEM-RRT* takes sem[i] s, A5 a5[i] s and PUTN 20 s; putn_source is unsafe in the slots of putn_unsafe."""
+        arms = arms or ("sem_native", self.PRIMARY, *self.PUTN)
+        phase = Path(self.folder.name) / f"phase{len(list(Path(self.folder.name).iterdir()))}"
+        phase.mkdir()
+        config = protocol.load_config(A5PutnConfigTests.PATH)
+        config["methods"]["a4_rpbit_l33_m20"] = protocol.load_config(protocol.A5_KAGGLE_CONFIG)["methods"]["a4_rpbit_l33_m20"]
+        config["phases"] = dict(p=dict(config["phases"]["gate_a5_putn"], methods=list(arms)))
+        entries, fast, full = [], [], []
+        for slot, (sem_time, a5_time) in enumerate(zip(sem, a5)):
+            for method in arms:
+                trial = f"m{slot}__s1__{method}"
+                entries.append(dict(trial_id=trial, map_id=f"m{slot}", family="ridge_pass" if slot % 2 else "narrow_passage",
+                                    planner_seed=1, method=method))
+                row = dict(trial_id=trial, success=not (method == "putn_source" and slot in putn_unsafe),
+                           solve_time_s={"sem_native": sem_time, self.PRIMARY: a5_time}.get(method, 20.),
+                           preprocessing_s=.1, field_build_s=.2, final_j_sem=100., full_validation=False,
+                           termination_reason="TIME_BUDGET" if method.startswith("putn") else "CONVERGED_NO_IMPROVEMENT")
+                fast.append(row)
+                if method == self.PRIMARY:
+                    full.append(dict(row, full_validation=True))
+        manifest = dict(protocol_id=protocol.PROTOCOL_ID, phase="p", config=config, entries=entries,
+                        config_sha256="c", binary_sha256="b")
+        (phase / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (phase / "summary.json").write_text(json.dumps(dict(rows=fast)), encoding="utf-8")
+        if strict:
+            (phase / "summary_full.json").write_text(json.dumps(dict(rows=full)), encoding="utf-8")
+        pooled = dict(scope="all", safe_pairs=len(sem) - len(putn_unsafe),
+                      metrics=dict(apl=dict(relative_pooled=.05, relative_bootstrap=dict(upper95_one_sided=.08)),
+                                   pri=dict(relative_pooled=-.4, relative_bootstrap=dict(upper95_one_sided=-.35)),
+                                   j_sem=dict(mean_difference=-50., difference_bootstrap=dict(upper95_one_sided=-45.)),
+                                   time=dict(mean_difference=-19., difference_bootstrap=dict(upper95_one_sided=-18.5))))
+        ten = {key: key not in ("apl_noninferior", "apl_target_lower") for key in self.tool.CHECKS}
+        report = dict(sources=analysis.load([phase])[3], complete=True, correctness_failures=0,
+                      criteria=[dict(method=self.PRIMARY, **{key: checks for key in self.tool.CHECKS})],
+                      contrasts=[dict(method=self.PRIMARY, baseline=name, criteria=dict(ten, method=self.PRIMARY),
+                                      comparisons=[pooled, dict(pooled, scope="ridge_pass")]) for name in contrasts])
+        out = self.tool.build(phase, report)
+        return {key: value["pass"] for key, value in out["criteria"].items()}, out
+
+    def test_sem_criteria_with_the_registered_thresholds(self):
+        passed, out = self.verdict([5.] * 10, [1.] * 10)
+        self.assertEqual(set(passed), {"1_correctness", "2a_ten_checks_vs_sem", "3_speed_vs_sem"})
+        self.assertTrue(all(passed.values()) and out["all_pass"], passed)
+        self.assertIn("2b_j30_vs_a4", out["not_judged"])
+        self.assertFalse(self.verdict([5.] * 10, [1.000001] * 10)[0]["3_speed_vs_sem"])
+        self.assertTrue(self.verdict([5.5] * 9 + [.5], [1.] * 10)[0]["3_speed_vs_sem"])        # ratio 5, 9/10 faster
+        self.assertFalse(self.verdict([5.] * 10, [1.] * 10, checks=False)[0]["2a_ten_checks_vs_sem"])
+        self.assertFalse(self.verdict([5.] * 10, [1.] * 10, strict=False)[0]["1_correctness"])
+
+    def test_ten_checks_against_each_putn_arm_are_reported_not_judged(self):
+        passed, out = self.verdict([5.] * 10, [1.] * 10, putn_unsafe=(2, 3))
+        self.assertTrue(out["all_pass"])          # PUTN failures and failed PUTN checks do not enter the A5 verdict
+        self.assertEqual(set(out["vs_putn"]), set(self.PUTN))
+        source = out["vs_putn"]["putn_source"]
+        self.assertEqual((source["passed"], source["safe_pairs"], source["apl_relative_upper95"]), (8, 8, .08))
+        self.assertEqual((source["speed"]["pairs"], source["speed"]["ratio_of_means"], source["speed"]["faster_pairs"]), (8, 20., 8))
+        methods = out["methods"]
+        self.assertEqual((methods["putn_source"]["success"], methods["putn_slope35"]["success"]), (8, 10))
+        self.assertEqual(methods["putn_source"]["success_by_family"], {"narrow_passage": 4, "ridge_pass": 4})
+        self.assertEqual(methods["putn_slope35"]["terminations"], {"TIME_BUDGET": 10})
+        text = self.tool.markdown(out)
+        for line in ("Cả ba: đạt", "so với PUTN", "| `putn_source` | 8/10 | 8 | +5.00% [+8.00%]", "8/10 | apl_noninferior, "
+                     "apl_target_lower |", "## Lượt an toàn theo họ bản đồ", "| ridge_pass | 5 | 5 | 5 | 4 |"):
+            self.assertIn(line, text)
+
+    def test_refuses_other_arms_or_a_missing_contrast(self):
+        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\*, an A5 primary arm and PUTN arms"):
+            self.verdict([5.] * 4, [1.] * 4, arms=("sem_native", self.PRIMARY))
+        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\*, an A5 primary arm and PUTN arms"):
+            self.verdict([5.] * 4, [1.] * 4, arms=("sem_native", "a4_rpbit_l33_m20", self.PRIMARY, "putn_source"))
+        with self.assertRaisesRegex(ValueError, "no registered contrast a5_rpbit_l33_w4000 - putn_source"):
+            self.verdict([5.] * 4, [1.] * 4, contrasts=("putn_slope35",))
+
+
 class AnalysisTests(unittest.TestCase):
     def test_report_on_labeled_fixture(self):
         with tempfile.TemporaryDirectory() as folder:

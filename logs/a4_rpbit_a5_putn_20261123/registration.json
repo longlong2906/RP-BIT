@@ -1,0 +1,211 @@
+{
+ "record": "a5_rpbit_putn_heldout_registration_v1",
+ "protocol_id": "a4_rpbitstar_v1",
+ "created_utc": "2026-11-23T10:29:00.325925+00:00",
+ "purpose": "Registered before any trial of the held-out phase of this experiment. The Kaggle controller refuses a config or a listed source whose hash differs and writes heldout_deviation_record.json with the Linux identity before the first held-out trial.",
+ "user_decision_2026_11_23": "After the A5 ablation (heldout_a5_abl, kernel notebook35fba604a3) was analyzed and committed, the user asked for a held-out on Kaggle with a 20 s cap per trial that compares A5 with SEM-RRT* and PUTN. In the question dialog that followed, the user chose the three proposed options: keep both PUTN arms of heldout_putn (putn_slope35 and putn_source); no A4 arm, so A5 against SEM-RRT* is judged by criteria 1, 2a and 3 as in the 10 s registration and 2b is not judged; A5 minus each PUTN arm is judged by the ten checks of plan 5.3, as A4 minus each PUTN arm in heldout_putn, reported per arm with no overall pass/fail. Proposed by Claude without a question: fresh seeds 141001-141010 x 1416001-1416005 (250 slots, 1000 trials), one timed lane on CPU 0, validation on four cores, the gates of the earlier runs (smoke at 2 s, gate map seed 51001 at the 20 s cap, SEM Python/C++ bit identity), and the 34 CTest groups of the A5 held-out plus the three PUTN groups of heldout_putn (37).",
+ "question": "On fresh maps, on one Kaggle core, with every method stopping on its own convergence under a 20 s cap: does the primary A5 arm meet (1) correctness, (2a) the ten checks of plan 5.3 against the self-stopping C++ SEM-RRT* and (3) speed: mean SEM-RRT* solve time / mean A5 solve time >= 5 with A5 faster in >= 90% of the pairs; and how many of the ten checks does A5 pass against each of the two PUTN arms?",
+ "relation_to_previous": {
+  "heldout_kaggle": "Spent (2026-11-16): A4 vs Python SEM-RRT* with a fixed 7425 iterations; never pooled.",
+  "heldout_fairtime": "Spent (2026-11-17): A4 vs C++ SEM-RRT* with the full 20 s; never pooled.",
+  "heldout_selfstop": "Spent (2026-11-17): A4 and self-stopping C++ SEM-RRT*, 20 s cap; never pooled.",
+  "heldout_putn": "Spent (2026-11-19, kernel notebook11a18abc92): A4, SEM-RRT*, putn_slope35, putn_source, 10 s cap, seeds 101001-101010 x 1016001-1016005. PSR 249/250/190/195; A4 minus each PUTN arm 8/10 (APL non-inferiority and APL target failed); PUTN reached the 10 s cap in 246/250 and 237/250 runs. The PUTN arms here are the same methods with the same parameters; never pooled.",
+  "heldout_a5_kaggle": "Spent (2026-11-22, kernel notebook48a9ab731c): SEM-RRT*, A4, the A5 primary and its C1 + C2 arm, 20 s cap; all four criteria passed, SEM/A5 6.20. Never pooled.",
+  "heldout_a5_10s": "Spent (2026-11-23, kernel notebook4b027d69a4): A5 primary and SEM-RRT* only, 10 s cap; criteria 1, 2a and 3 passed, SEM/A5 5.33. Never pooled.",
+  "heldout_a5_abl": "Spent (2026-11-23, kernel notebook35fba604a3): 2^4 factorial of C1-C4 beside SEM-RRT*, 20 s cap, AMD EPYC host; cell 1111 (= the A5 primary) SEM/A5 5.54. Never pooled.",
+  "factorial": "The rpRefine factorial held-out seeds (91001-91010 x 916001-916005) stay reserved and are not used here.",
+  "nothing_tuned": "No method parameter, threshold or analysis rule changed: sem_native and a5_rpbit_l33_w4000 are those of heldout_a5_kaggle, putn_slope35 and putn_source those of heldout_putn; criteria 1, 2a and 3 and their thresholds are those of the 10 s registration; the ten checks are those of plan 5.3. Changes: the arms, the cap for PUTN (10 -> 20 s), the seeds, the registered contrasts and the verdict tool tools/analyze_rp_bit_a5_putn.py (criteria 1, 2a, 3 with the helpers and thresholds of tools/analyze_rp_bit_a5_sem.py, plus the ten checks of each A5 - PUTN contrast).",
+  "seen_before_registration": "Windows rehearsal of both gates of this config with the build-a5 binaries (results/a5_rpbit_putn_rehearsal_20261123; smoke fixtures and gate map seed 51001, not held-out; logs/a4_rpbit_a5_putn_20261123/rehearsal_*.log): smoke_a5_putn 28/28 verdicts, 24 successful (putn_source on tilted: endpoints rejected; SEM-RRT* and both PUTN arms on nodata_thin_obstacle: TIME_BUDGET at 2 s, as before), gate_a5_putn 20/20 verdicts, 17 successful (both PUTN arms on ridge_pass, putn_slope35 on mixed_obstacles), 0 correctness errors, every A5 trial successful, both gates pass the controller rule; SEM Python/C++ bit identity 10/10. On the 5 gate maps (Windows timing, not evidence): A5 0.373 s, SEM 5.656 s; putn_slope35 stopped on convergence 5/5 (mean 8.1 s on its safe runs), putn_source 3/5 (2 at the 20 s cap); A5 vs SEM 8/10 (pri_noninferior and pri_target_lower fail on 5 pairs, as on the gate of heldout_a5_kaggle); A5 - putn_slope35 7/10 (APL x2 and sti_lower: 3 pairs, upper bound exactly 0), A5 - putn_source 8/10 (APL x2). The expectations below take this into account."
+ },
+ "config": "configs/a4_rpbitstar_v1_a5_putn_kaggle.json",
+ "config_sha256": "20ce2aa3343917dabcacc27206875a3b2e9741c38674d3603257ffffb7a56945",
+ "phase_config_sha256": {
+  "smoke_a5_putn": "613dc0dfc1d859b6416c46b3f1b2ec2ae1327956bd6b373eba8b58d5b89902a1",
+  "gate_a5_putn": "b091054dcb481a305ebbcdc1f776d4eb4beb058e5e79dc8f0e4822d751b9e79b",
+  "heldout_a5_putn": "36e75955581c6ff1fe9664c6f62f2be0336fcf9d02c9d2f97e270cf1b42ffa68"
+ },
+ "gates": [
+  "smoke_a5_putn",
+  "gate_a5_putn"
+ ],
+ "heldout_phase": "heldout_a5_putn",
+ "planned_trials": {
+  "smoke_a5_putn": 28,
+  "gate_a5_putn": 20,
+  "heldout_a5_putn": 1000
+ },
+ "base_commit": "228d97c",
+ "base_commit_note": "HEAD when registered; the 26 sources frozen by the 20 s A5 registration are unchanged since a445226/245f712, the PUTN port files since 53c18bb (the PUTN held-out). source_sha256 is authoritative.",
+ "source_sha256": {
+  "src/RpBitA5.cpp": "250736ddfdd5d3cd90c8dc73f31649b9dff1a03300e66d3236ff902d30d2c422",
+  "include/terrain25d/RpBitA5.hpp": "31ace493975e20ad006edbca0b68b1a9abb2629df58e84dab0ff0351b9dede1a",
+  "apps/RpBitA5Worker.inc": "486889425a1e1f165c01a07c4562043f81497dc06080b75a82146a5db5d823dc",
+  "cmake/RpBitA5Targets.cmake": "e3227f559ba77a37120bac8da0df1903ba26d2f43ed766cd3a8c59375c17d469",
+  "src/RpBit.cpp": "d2eedd2da8622508c36321bfc4e83d1f63e7e85104aaf2a63bf26d10251b5eee",
+  "include/terrain25d/RpBit.hpp": "d597bf5f62da35ae46f160e2d7395af2099d0259e2f493eac125c92e9967095d",
+  "apps/RpBitWorker.inc": "27a93aa4bfe85d92daaf4609c1b226400f7e37d113d18fd2712e7ac480408b3d",
+  "cmake/RpBitTargets.cmake": "ea3864fc5f545db4e271ec95191349de077f5cf9e6fef205542708a38d10b482",
+  "src/SemRrtStar.cpp": "0abfd5ca1341fd13d5edeb39fdd0a47c1e0939055442e664bde758ce11a527c2",
+  "src/SemRrtStarC.cpp": "9abed8948096804914059ebb1f38dfd3dc04cb6cd5280891beaacee4f4b55512",
+  "include/terrain25d/SemRrtStar.hpp": "01c4a5f6f170b6078ef438b483cc3bfb99d869f4e3526ef6883683e3ac0a776b",
+  "include/terrain25d/SemRrtStarC.h": "bf6850ede96215758f8cc05ebed16f68b19a4f5cfb0b32b2c466f849b5bf0c4b",
+  "cmake/SemCppTargets.cmake": "cd13ba2c675f2d28e687d63b023d043ef2789b381d8431572ad4b8ffb4f28320",
+  "apps/terrain_benchmark.cpp": "36dc8a775594c546ddd4454710a5d765c3b617e48f52e479179187fbccb912c8",
+  "src/Terrain.cpp": "86f70e971fd95ab3d4ae91a7a0194645b06cd8663483acb450379872d2216426",
+  "include/terrain25d/Terrain.hpp": "23827e0aa885b63ca5b7e3e95a0ebd5c3a1c8aec6b3ffbd248ec3cd3a161f64f",
+  "CMakeLists.txt": "13c3c809f2fb9d57bd81f99649c9269d622032a473b40a909a5d3d70d697e3db",
+  "tools/rp_bit_protocol.py": "5c0089c46d421e9837d1ce6a659ee7a1d308a788fcd5d0765e835c1dde530dce",
+  "tools/run_rp_bit.py": "f98e17b934a1e1e59cb23a26f42da92951986e4fd2c6a45a5f0e655c89aa08c6",
+  "tools/run_sem_exposure.py": "f4698a39b7e4de94be5495934bf0085d6b8ed446737668c63022a46b8301a57d",
+  "tools/native_paper_worker.py": "dd3839befdaeb6c69afe2fd4b247996df4487fd37501e945d9c15b52438d25ba",
+  "tools/sem_native_cpp.py": "8999e16b7ef4ff467935f631421ec97e2c1b0366e3edc9f5f66b72dc5fca976d",
+  "tools/rp_bit_a5_field.py": "c4407220247e9e6e48048965225085a0c04cdf4137786699299c93bd56f98377",
+  "tools/rp_bit_validation.py": "9f81d2d259c8b98ccab94eac23f0b31a443306505fc557c94ccbcef3194d53d3",
+  "tools/analyze_rp_bit.py": "3c9d977423c1b698c39adb346e5d31461b0942f6f60bede6ade6962a088e1d99",
+  "tools/analyze_rp_bit_a5.py": "7125d1fdfd24ff41e99c5c90aabe8420b803825dca48b7646b6c8144036fea67",
+  "src/PutnStatic.cpp": "5270ba8c2211928053d02b6a8e4fbc9ff9e44b466eeb98429f15a55d8d6e4731",
+  "include/terrain25d/PutnStatic.hpp": "f53a8b78f026394699a62b43863ba9efec0db6f2d3a52a6d64f0861497585835",
+  "src/TerrainC.cpp": "b0a2543659d38fa4c8711fc1b4469c8be24b429a57f9b5f9f97d19ca4ec46685",
+  "include/terrain25d/TerrainC.h": "a9fbcdf903d13dc8541237732189b340462d8e8e855162561e895a5b9b2d3ff2",
+  "cmake/TerrainCompareTargets.cmake": "dcb6b4855d11a1a27a17d26c13a0a386aeb23821c8770cf5032690548b92f61b",
+  "tools/terrain_compare_bridge.py": "f232a4e1992517916bf94e432d98070fe37ed56c449ad80bdd4ea882a0752874",
+  "tools/native_point_cloud.py": "4f6bdeb234abb2b5bf6abe1bb6f1680e01a061cdb53a8da87ef2bedc76db4fc6",
+  "tools/analyze_rp_bit_a5_putn.py": "72b009af205d9d1232de3ff90d58fc66381d07e8d2345c66f6a6da17fe75ab3a"
+ },
+ "methods": {
+  "sem_native": "SEM-RRT* project reconstruction, C++ search engine (Python/scipy native raster as preprocessing), stops on convergence by the A4 rule, 20 s wall-clock cap; unchanged from heldout_a5_kaggle.",
+  "a5_rpbit_l33_w4000": "A5 primary, unchanged from heldout_a5_kaggle: A4 with C1 batch_growth (sample-counted window of 4000 samples on batches 500/500/1000/2000), C2 fast_validity, C3 lazy_refine and C4 seed; lambda 33, eps 0.1%; 20 s cap.",
+  "putn_slope35": "PUTN / PF-RRT* static port of the paper (patches/putn-static-adaptation.md), tau slope term = slope / 35 deg (the protocol slope cap, declared, not tuned), SEM stop rule; unchanged from heldout_putn; 20 s cap.",
+  "putn_source": "PUTN / PF-RRT* static port with the source parameters (map1.yaml; equivalent to a 10 deg slope cap), SEM stop rule; unchanged from heldout_putn; 20 s cap."
+ },
+ "convergence_stop": {
+  "rule": {
+   "relative_eps": 0.001,
+   "window": 4000
+  },
+  "sem": "At every iteration boundary after the first solution: stop once 4000 iterations pass without a >= 0.1% relative drop of the published native cost; otherwise the 20 s cap ends the run (termination TIME_BUDGET).",
+  "putn": "Same rule on the PUTN iterations and its native cost (heldout_putn).",
+  "a5": "Same test counted in random samples (4000) at batch boundaries; batch sizes 500/500/1000/2000 after the first solution.",
+  "validation": "tools/rp_bit_validation.py: the A5 checks (requested/effective options, batch schedule, stop, seed event, heuristic bound), the SEM stop checks and the PUTN checks (putn_convergence_stop_mismatch, putn_convergence_inconsistent, putn_tau_slope_cap_mismatch) are correctness errors."
+ },
+ "inputs": {
+  "families": [
+   "traversable_hill",
+   "ridge_pass",
+   "rolling_terrain",
+   "narrow_passage",
+   "mixed_obstacles"
+  ],
+  "map_seeds": [
+   141001,
+   141002,
+   141003,
+   141004,
+   141005,
+   141006,
+   141007,
+   141008,
+   141009,
+   141010
+  ],
+  "planner_seeds": [
+   1416001,
+   1416002,
+   1416003,
+   1416004,
+   1416005
+  ],
+  "pairs": 250,
+  "novelty": "map seeds 141001-141010 and planner seeds 1416001-1416005 appear in no earlier config, tool, test, document, log, report or result as a seed (whole work tree including ignored results, logs and reports searched 2026-11-23 with word boundaries: 1416001-1416005 occur only in this experiment's files; 141001-141010 occur elsewhere only as unrelated byte counts, timestamp fractions and iteration/edge/triangle counters). tests/test_rp_bit_tooling.py A5PutnConfigTests checks every config."
+ },
+ "timing_protocol": [
+  "Kaggle CPU session (no accelerator). execution.cores [0]: one timed lane, one trial at a time, so no two methods ever run concurrently.",
+  "One fresh process per trial, pinned to its lane core, one thread.",
+  "The four methods of a (map, planner seed) block run back to back on the same core; the method order rotates between blocks.",
+  "Time (judged) = solve_time_s: A5 from before potential construction to its own stop; SEM-RRT* from planner construction to its own stop or the 20 s cap; PUTN from planner construction to its own stop or the 20 s cap (voxel build from the point cloud is preprocessing, as the SEM raster).",
+  "Time before the solve clock (reported, not judged) = preprocessing_s + field_build_s. Library imports and host identification happen before these clocks for every pipeline (since 2026-11-21), so the PUTN numbers before the solve clock are not comparable with heldout_putn; solve times are.",
+  "Validation is not timed and runs only after the collection of a phase is complete, on execution.validation_cores [0, 1, 2, 3]."
+ ],
+ "gates_before_heldout": [
+  "The controller refuses to start if the config, a phase config or any file of source_sha256 differs from this registration.",
+  "Linux build of the delivered sources; 37 CTest groups: the 34 of heldout_a5_kaggle (31 of fairtime/selfstop plus rp_bit_a5_core, rp_bit_a5_worker, terrain_unit) plus putn_paper, putn_static and terrain_capi of heldout_putn.",
+  "smoke_a5_putn: 7 smoke fixtures, 2 s, all four methods; gate_a5_putn: the 5 families at map seed 51001, planner seed 516001, 20 s cap, all four methods. Both strictly validated.",
+  "Each gate needs complete verdicts, no correctness error in any method and every A5 trial successful.",
+  "sem_cpp_bit_identity: on the 5 gate_a5_putn maps, planner seeds 516001 and 516002, Python and C++ SEM-RRT* (stop off) each run 7425 iterations and must be identical (10/10) on the Linux runtime of the campaign.",
+  "A SEM-RRT* or PUTN planner failure in a gate is a result, not a gate failure; a correctness error of any method is.",
+  "Any failed gate stops the run before the held-out; the cause is reported, nothing is retuned."
+ ],
+ "primary_criteria": {
+  "source": "A5 plan section 3 (approved 2026-11-21) as applied by the 10 s registration (logs/a4_rpbit_a5_10s_20261122/registration.json), thresholds unchanged; 2b is not judged because A4 is not run (user decision of 2026-11-23). All three judged on the primary arm.",
+  "tools": {
+   "tools/analyze_rp_bit.py": "report.json: ten checks (criteria) against sem_native and the registered contrasts",
+   "tools/analyze_rp_bit_a5_putn.py": "a5_verdict.json / A5_VERDICT.md: applies the thresholds below and reports the PUTN contrasts"
+  },
+  "items": {
+   "1_correctness": "Every planned trial has a verdict; no correctness error in any method (fast validation of every trial, strict per-snapshot validation of the primary); the primary was strictly validated. The primary's PSR is reported but not required to be 250/250 (it is judged in 2a).",
+   "2a_ten_checks_vs_sem": "The ten checks of plan 5.3, primary minus sem_native: psr_pooled, psr_every_family, sti_lower, time_lower, j_sem_mean_lower, j_sem_upper95_below_zero, apl_noninferior, pri_noninferior (upper 95% bound of the pooled relative difference < +1%), apl_target_lower, pri_target_lower (mean paired difference < 0); hierarchical bootstrap map -> seed, 20000 replicates, seed 61016. All ten must pass.",
+   "3_speed_vs_sem": "On the slots where both end on a final safe path: mean sem_native solve_time_s / mean primary solve_time_s >= 5, and the primary is faster in >= 90% of those pairs. Both bounds inclusive. A SEM-RRT* run ended by the 20 s cap counts with its capped time."
+  },
+  "not_judged": {
+   "2b_j30_vs_a4": "A4 is not run in this experiment."
+  },
+  "pairing": "Paired metrics use the slots where both methods end with a final safe path; PSR counts every slot.",
+  "verdict": "The A5 claim against SEM-RRT* at the 20 s cap on unseen maps holds only if all three pass. Each item is reported separately; no item is dropped, added or re-thresholded after any held-out result is seen."
+ },
+ "putn_comparisons": {
+  "contrasts": [
+   [
+    "a5_rpbit_l33_w4000",
+    "putn_slope35"
+   ],
+   [
+    "a5_rpbit_l33_w4000",
+    "putn_source"
+   ],
+   [
+    "putn_slope35",
+    "putn_source"
+   ]
+  ],
+  "a5_minus_each_putn_arm": "The same ten checks of plan 5.3 with the PUTN arm as baseline (registered contrasts of report.json, same bootstrap), on the slots where both end on a final safe path; PSR counts every slot. Reported per arm as n/10 with the failed checks named; no overall pass/fail (as A4 minus each PUTN arm in heldout_putn).",
+  "putn_slope35_minus_putn_source": "Descriptive only.",
+  "descriptive": "PUTN / A5 mean solve time on the paired slots, PSR by family and termination reasons of every arm."
+ },
+ "secondary_descriptive": [
+  "Time before the solve clock per method, and the SEM/A5 ratio with it added (pooled and per family): reported, not judged.",
+  "SEM/A5 solve-time ratio per family.",
+  "Termination reasons and stop times of every method, in particular the runs ended by the 20 s cap; anytime table at T in {0.1, 0.25, 0.5, 1, 2, 5, 10, 20} s.",
+  "From the raw archive: A5 seed status by family, runs whose final path is the seed, first-publication quality, time split.",
+  "A Table II-style table (SEM-RRT* paper) of PSR, APL, PRI, STI and Time per family for the four methods, built from the verdicts after the run."
+ ],
+ "stated_expectation": [
+  "Against SEM-RRT*: 1 passes; 3 passes with SEM/A5 between about 5.3 and 6.3 (6.20 on heldout_a5_kaggle with a Xeon host, 5.54 for cell 1111 on heldout_a5_abl with an AMD EPYC host); within 2a, pri_target_lower is the check at risk (pooled PRI difference -0.03% with interval [-0.31%, +0.26%] on heldout_a5_kaggle; it passed at 10 s).",
+  "Against each PUTN arm: 8/10, failing apl_noninferior and apl_target_lower (PUTN ignores the SEM risk field and takes shorter paths), as A4 in heldout_putn; the other eight pass, time_lower by a wide margin (A5 below 1 s, PUTN several seconds).",
+  "PUTN at 20 s: more runs stop on convergence than at 10 s (on Kaggle at 10 s 4/250 and 3/250; on the Windows gate rehearsal at 20 s 5/5 and 3/5, but Windows runs PUTN faster than the Kaggle CPU), so PUTN mean solve time between about 10 and 20 s; putn_source fails nearly every ridge_pass slot (0/50 at 10 s); putn_slope35 is safe in no more mixed_obstacles slots than at 10 s (12/50), since its paths move closer to the obstacles with more time; PSR near 190/250 and 195/250 or lower.",
+  "Session about 4.5-6.5 hours (collection about 3-4.3 h at 40-60 s per (map, seed) block depending on how often PUTN converges, validation about 1 h, build and gates about 0.6 h); a PAUSED_TIME continuation is possible."
+ ],
+ "rules": [
+  "Started trials are never retried; no seeds are added; criteria and analysis are not changed after any held-out result is seen.",
+  "Strict per-snapshot validation of the primary method; fast independent validation of every trial (including the stop rules).",
+  "Results are reported as measured on Kaggle Linux; their Time is not compared with Windows numbers and not pooled with other held-outs."
+ ],
+ "deviations_from_a4_lock": [
+  "A4 core files (src/RpBit.cpp, include/terrain25d/RpBit.hpp, apps/RpBitWorker.inc, cmake/RpBitTargets.cmake) are unchanged.",
+  "apps/terrain_benchmark.cpp: dispatch lines of the rpRefine replay worker (factorial) and of the A5 worker; A4 output byte-identical on dev.",
+  "src/Terrain.cpp: Terrain::load parses in memory (std::from_chars, std::stod fallback); values and accepted inputs unchanged on all 167 maps.",
+  "Tooling: rp_bit_protocol.py, run_rp_bit.py, rp_bit_validation.py, run_sem_exposure.py, native_paper_worker.py and analyze_rp_bit.py changed after the lock (A5 kind, binary field, start-up outside the clocks); hashes in source_sha256."
+ ],
+ "delivery_plan": [
+  "kaggle_a4_rpbit: EXPERIMENTS['a5_putn'] with this registration and the 37 CTest groups, module kaggle_a4_rpbit/a5_putn.py; the reporting step runs tools/analyze_rp_bit_a5_putn.py.",
+  "Packager profile 'a5_putn' and bundle tests; Windows rehearsal of smoke and gate before delivery; delivery audit."
+ ],
+ "limitations": [
+  "PUTN is a static port built by this project from the paper, not the authors' code; it is scored with the SEM risk metrics (PRI, J30) that it does not optimise.",
+  "PUTN hardly ever stops on its own before the cap, so its Time is the cap and its quality is its anytime quality at 20 s; time_lower against PUTN is close to automatic.",
+  "Paired comparisons with a PUTN arm use only the slots where that arm is safe, i.e. they drop the families where it fails.",
+  "C3 and C4 were redesigned after seeing the dev maps; SEM-RRT* is a project reconstruction, not the authors' code.",
+  "Shared cloud VM: background load can add timing noise; the four methods of a block share the core and rotate order.",
+  "The stop window is matched in samples/iterations, not in time or work."
+ ],
+ "revision": 1
+}

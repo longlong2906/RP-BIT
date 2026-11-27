@@ -1,0 +1,54 @@
+{
+  "protocol_id": "a4_rpbitstar_v1",
+  "schema_version": 1,
+  "safety": {"risk_cap": 40.0, "slope_cap_deg": 35.0},
+  "execution": {
+    "cores": [0],
+    "validation_cores": [0, 1, 2, 3],
+    "process_watchdog_s": 600.0,
+    "reserve_bytes_per_worker": 419430400,
+    "retry_started_trials": false
+  },
+  "analysis": {
+    "baseline": "sem_native",
+    "checkpoints_s": [0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0],
+    "sem_equivalent_lambda": 30.0,
+    "noninferiority_margin": 0.01,
+    "bootstrap_replicates": 20000,
+    "bootstrap_seed": 61016,
+    "contrasts": [
+      ["a5_rpbit_l33_w4000", "putn_slope35"],
+      ["a5_rpbit_l33_w4000", "putn_source"],
+      ["putn_slope35", "putn_source"]
+    ]
+  },
+  "methods": {
+    "sem_native": {"kind": "sem_native", "engine": "cpp",
+                   "convergence_stop": {"relative_eps": 0.001, "window_iterations": 4000}},
+    "a5_rpbit_l33_w4000": {"kind": "rp_bit_a5", "lambda": 33.0, "refine": true, "window_samples": 4000, "batch_min": 500,
+                           "batch_growth": true, "fast_validity": true, "lazy_refine": true, "seed": true},
+    "putn_slope35": {"kind": "putn_native", "tau_slope_cap_deg": 35.0,
+                     "convergence_stop": {"relative_eps": 0.001, "window_iterations": 4000}},
+    "putn_source": {"kind": "putn_native",
+                    "convergence_stop": {"relative_eps": 0.001, "window_iterations": 4000}}
+  },
+  "phases": {
+    "smoke_a5_putn": {
+      "maps": "smoke", "map_seeds": [101], "planner_seeds": [11], "planning_budget_s": 2.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "a5_rpbit_l33_w4000", "putn_slope35", "putn_source"]
+    },
+    "gate_a5_putn": {
+      "maps": "generate", "map_seeds": [51001], "planner_seeds": [516001], "planning_budget_s": 20.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "a5_rpbit_l33_w4000", "putn_slope35", "putn_source"]
+    },
+    "heldout_a5_putn": {
+      "maps": "generate",
+      "map_seeds": [141001, 141002, 141003, 141004, 141005, 141006, 141007, 141008, 141009, 141010],
+      "planner_seeds": [1416001, 1416002, 1416003, 1416004, 1416005], "planning_budget_s": 20.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "a5_rpbit_l33_w4000", "putn_slope35", "putn_source"]
+    }
+  }
+}
