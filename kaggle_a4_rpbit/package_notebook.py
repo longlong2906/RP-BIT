@@ -29,6 +29,7 @@ A5_REGISTRATION = 'logs/a4_rpbit_a5_heldout_20261122/registration.json'
 A5_10S_REGISTRATION = 'logs/a4_rpbit_a5_10s_20261122/registration.json'
 A5_ABLATION_REGISTRATION = 'logs/a4_rpbit_a5_ablation_20261122/registration.json'
 A5_PUTN_REGISTRATION = 'logs/a4_rpbit_a5_putn_20261123/registration.json'
+LATTICE_REGISTRATION = 'logs/a4_rpbit_lattice_20261128/registration.json'
 
 
 def code_cell(source):
@@ -419,6 +420,44 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 đầu không bao giờ chạy lại. SEM-RRT* và PUTN là bản tái dựng của dự án, không phải mã của tác giả.
 '''
 
+LATTICE_INTRO = '''# Baseline lưới + rpRefine so với RP-BIT* và SEM-RRT* bản C++ — trần 20 s, trên Kaggle
+
+Notebook build lại RP-BIT* (A5), baseline lưới và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu vào
+**không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_lattice_20261128/registration.json`:
+5 họ × seed bản đồ 151001–151010 × planner seed 1516001–1516005 × 4 phương pháp = **1 000 lượt**.
+
+- RP-BIT* (A5 đầy đủ, nhánh `a5_rpbit_l33_w4000`) là nhánh chính.
+- `lattice_c4_l33`: giai đoạn lưới của RP-BIT* chạy riêng (A* trên tâm ô SEM rồi `rpRefine`), không có BIT*.
+- `lattice_safe_l33`: cùng A* nhưng mỗi bước lưới phải qua toàn bộ chính sách an toàn, rồi `rpRefine`.
+- SEM-RRT* chạy bằng bản C++, tự dừng theo luật 0,1% / 4 000 vòng lặp. Trần **20 s** cho mọi phương pháp.
+- Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
+  lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
+
+Thứ tự:
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 36 nhóm CTest (34 nhóm như held-out A5,
+   thêm `rp_lattice_core` và `rp_lattice_worker`).
+2. Chạy hai cổng `smoke_lattice` và `gate_lattice` (seed 51001). Ở cổng, `lattice_c4_l33` phải trùng nghiệm mồi của
+   RP-BIT* trên mọi slot (cùng trạng thái, cùng từng byte của đường).
+3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
+4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint. Dự kiến khoảng 2,5–3,5 giờ cho cả phiên.
+5. Validate nghiêm ngặt RP-BIT* và hai nhánh lưới, viết báo cáo và phán quyết theo luật A / B / C đã đăng ký
+   (`LATTICE_VERDICT.md`).
+
+Nếu một cổng không đạt, notebook dừng trước held-out.
+
+Cách chạy:
+1. Upload file `.b64` thành một Kaggle Dataset riêng tư rồi **Add Input** vào notebook này.
+2. Settings: **Accelerator = None**, **Internet = On**. Chạy **Save Version → Save & Run All (Commit)**.
+3. Kết quả nằm trong `/kaggle/working/a4_rpbit/`:
+   - `bootstrap_status.json`, `reports/heldout_lattice/REPORT.md` và `reports/heldout_lattice/LATTICE_VERDICT.md`;
+   - `results_light.tar.gz`: nhỏ, đủ để phân tích;
+   - `campaign.tar.gz` và `linux_runtime.tar`: lớn, để kiểm toán và chạy tiếp.
+
+Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Output của phiên trước làm Input, rồi đặt
+`PREVIOUS_OUTPUT` ở ô cấu hình thành thư mục chứa `campaign.tar.gz` và `linux_runtime.tar`. Lượt đã bắt
+đầu không bao giờ chạy lại. SEM-RRT* là bản tái dựng của dự án, không phải mã của tác giả.
+'''
+
 # One delivery per registered Kaggle run; 'heldout' is the spent 2026-11-16 delivery, kept reproducible.
 PROFILES = dict(
     heldout=dict(delivery=DELIVERY, payload=PAYLOAD, notebook=NOTEBOOK, config=protocol.KAGGLE_CONFIG,
@@ -487,7 +526,18 @@ PROFILES = dict(
                  phases=('smoke_a5_putn', 'gate_a5_putn', 'heldout_a5_putn'),
                  extra_files=(A5_PUTN_REGISTRATION, A5_ABLATION_REGISTRATION, A5_10S_REGISTRATION, A5_REGISTRATION,
                               PUTN_REGISTRATION, SELFSTOP_REGISTRATION, FAIRTIME_REGISTRATION,
-                              'logs/sem_cpp_20261117/dev_equivalence/summary.json', 'docs/A5_RP_BITSTAR.md')))
+                              'logs/sem_cpp_20261117/dev_equivalence/summary.json', 'docs/A5_RP_BITSTAR.md')),
+    lattice=dict(delivery='rp_lattice_kaggle_r1', payload='rp_lattice_source', notebook='rp_lattice_kaggle.ipynb',
+                 config=ROOT / 'configs/a4_rpbitstar_v1_lattice_kaggle.json', module='kaggle_a4_rpbit.lattice',
+                 heldout='heldout_lattice', seeds='151001-151010', intro=LATTICE_INTRO,
+                 # terrain_benchmark.cpp and CMakeLists.txt: one include and one dispatch line each for the lattice worker.
+                 changed_after_lock=CHANGED_AFTER_LOCK + ('CMakeLists.txt', 'tools/rp_bit_validation.py',
+                                                          'apps/terrain_benchmark.cpp'),
+                 phases=('smoke_lattice', 'gate_lattice', 'heldout_lattice'),
+                 extra_files=(LATTICE_REGISTRATION, A5_PUTN_REGISTRATION, A5_ABLATION_REGISTRATION, A5_10S_REGISTRATION,
+                              A5_REGISTRATION, PUTN_REGISTRATION, SELFSTOP_REGISTRATION, FAIRTIME_REGISTRATION,
+                              'logs/sem_cpp_20261117/dev_equivalence/summary.json', 'docs/A5_RP_BITSTAR.md',
+                              'docs/RP_LATTICE_BASELINE.md')))
 
 
 def create_notebook(payload_name, payload_sha256, profile=PROFILES['heldout']):

@@ -1432,6 +1432,214 @@ class A5PutnVerdictTests(unittest.TestCase):
             self.verdict([5.] * 4, [1.] * 4, contrasts=("putn_slope35",))
 
 
+class LatticeConfigTests(unittest.TestCase):
+    """Lattice + rpRefine baseline beside RP-BIT* and SEM-RRT*: dev on seen maps, Kaggle held-out on fresh seeds."""
+    PRIMARY = "a5_rpbit_l33_w4000"
+    ARMS = ["sem_native", PRIMARY, "lattice_c4_l33", "lattice_safe_l33"]
+    DEV = ROOT / "configs/a4_rpbitstar_v1_lattice_dev.json"
+    KAGGLE = ROOT / "configs/a4_rpbitstar_v1_lattice_kaggle.json"
+
+    def setUp(self):
+        self.dev, self.kaggle = protocol.load_config(self.DEV), protocol.load_config(self.KAGGLE)
+        self.a5 = protocol.load_config(protocol.A5_KAGGLE_CONFIG)
+
+    def test_arms_and_phases(self):
+        contrasts = [[self.PRIMARY, "lattice_c4_l33"], [self.PRIMARY, "lattice_safe_l33"], ["lattice_safe_l33", "lattice_c4_l33"]]
+        for config in (self.dev, self.kaggle):
+            methods = config["methods"]
+            self.assertEqual(list(methods), self.ARMS)
+            for name in ("sem_native", self.PRIMARY):
+                self.assertEqual(methods[name], self.a5["methods"][name], name)
+            # Same lambda as RP-BIT*; the two variants differ only in the step check.
+            self.assertEqual(methods["lattice_c4_l33"],
+                             dict(kind=protocol.LATTICE, variant="c4", **{"lambda": methods[self.PRIMARY]["lambda"]}))
+            self.assertEqual(methods["lattice_safe_l33"], dict(methods["lattice_c4_l33"], variant="safe"))
+            self.assertEqual(config["analysis"], dict(self.a5["analysis"], contrasts=contrasts))
+            for name, phase in config["phases"].items():
+                self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, self.PRIMARY), name)
+        self.assertEqual(self.kaggle["execution"], self.a5["execution"])
+        dev = self.dev["phases"]["dev_lattice"]
+        self.assertEqual((dev["maps"], dev["map_seeds"], dev["planner_seeds"], dev["planning_budget_s"]),
+                         ("dev", [41001, 41002, 41003], list(range(416001, 416006)), 20.))
+        self.assertEqual([len(protocol.inventory(self.dev, name)) for name in self.dev["phases"]], [28, 300])
+        phases = self.kaggle["phases"]
+        self.assertEqual(list(phases), ["smoke_lattice", "gate_lattice", "heldout_lattice"])
+        without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
+        self.assertEqual(without(phases["smoke_lattice"]), without(self.a5["phases"]["smoke_a5_kaggle"]))
+        self.assertEqual(without(phases["gate_lattice"]), without(self.a5["phases"]["gate_a5_kaggle"]))
+        held = phases["heldout_lattice"]
+        self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
+        fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
+        self.assertEqual(fresh, set(range(151001, 151011)) | set(range(1516001, 1516006)))
+        self.assertEqual([len(protocol.inventory(self.kaggle, name)) for name in phases], [28, 20, 1000])
+        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+            config = protocol.load_config(path)
+            for name, phase in config["phases"].items():
+                if (path, name) != (self.KAGGLE, "heldout_lattice"):
+                    self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
+
+    def test_requests_carry_no_bitstar_keys(self):
+        info = dict(map_path=str(ROOT / "tests/fixtures/map.t25d"), cloud_path=str(ROOT / "tests/fixtures/cloud.npy"),
+                    cloud_sha256="cloud", map_sha256="map", start=[2., 10.], goal=[18., 10.])
+        arguments = dict(field_path=ROOT / "tests/fixtures/planner_field.txt", bridge=ROOT / "tests/fixtures/libbridge.dll",
+                         field_metadata=dict(field_sha256="field", cloud_sha256="cloud", builder_source_sha256="builder"))
+        entries = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "gate_lattice")[:4]}
+        a5 = protocol.request_for(entries[self.PRIMARY], info, self.kaggle, **arguments)
+        for variant in ("c4", "safe"):
+            name = f"lattice_{variant}_l33"
+            request = protocol.request_for(entries[name], info, self.kaggle, **arguments)
+            # Exactly the fields the lattice worker accepts (apps/RpLatticeWorker.inc).
+            self.assertEqual(set(request), {"planner_id", "variant_id", "planner_seed", "objective_type", "sem_exposure", "map_path",
+                                            "start", "goal", "planning_budget_s", "collision_index", "cloud_phase_handshake",
+                                            "safe_length", "rp_lattice"})
+            self.assertEqual((request["planner_id"], request["variant_id"], request["rp_lattice"]), ("rp_lattice", name, {"variant": variant}))
+            for key in ("map_path", "start", "goal", "planning_budget_s", "safe_length", "sem_exposure", "planner_seed", "objective_type"):
+                self.assertEqual(request[key], a5[key], key)
+
+    def test_invalid_lattice_methods(self):
+        for change in (dict(variant="fast"), dict(variant=None), {"lambda": 33}, {"lambda": -1.}, dict(seed=True)):
+            config = copy.deepcopy(self.dev)
+            method = {k: v for k, v in dict(config["methods"]["lattice_c4_l33"], **change).items() if v is not None}
+            config["methods"]["lattice_c4_l33"] = method
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "config.json"
+                path.write_text(json.dumps(config), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "invalid lattice method"):
+                    protocol.load_config(path)
+
+    def test_runner_sends_lattice_to_the_cpp_worker_with_the_binary_field(self):
+        import rp_bit_a5_field
+        seen, exchange = {}, {}
+
+        def collect(task, *, request_builder, is_native, field_exchange):
+            for name in task["config"]["methods"]:
+                seen[name], exchange[name] = is_native(dict(method=name)), field_exchange(dict(method=name))
+        with mock.patch("run_sem_exposure._collect_trial", collect):
+            runner._collect(dict(config=self.kaggle))
+        self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.ARMS})
+        binary = (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
+        self.assertEqual(exchange, {name: None if name == protocol.NATIVE else binary for name in self.ARMS})
+
+    def test_held_out_needs_the_flag(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(SystemExit, "held-out requires"):
+                runner.run(Path(folder) / "out", "heldout_lattice", "missing", "missing", config_path=self.KAGGLE)
+            self.assertFalse((Path(folder) / "out").exists())
+
+
+class ValidationLatticeTests(unittest.TestCase):
+    """A lattice trial ran the registered variant and published at most one path, consistent with its status."""
+
+    def verdict(self, request_update=None, worker_update=None, events=1, variant="safe"):
+        import rp_bit_validation as validation
+        config = dict(methods={"lattice": dict(kind=protocol.LATTICE, variant=variant, **{"lambda": 33.})},
+                      analysis=dict(sem_equivalent_lambda=30., checkpoints_s=[1.]))
+        entry = dict(trial_id="m__s1__lattice", method="lattice")
+        request = dict(dict(planning_budget_s=5., start=[0., 0.], goal=[1., 1.], rp_lattice=dict(variant=variant)), **(request_update or {}))
+        worker = dict(planner_status="EXACT_SOLUTION" if events else "NO_SOLUTION", lattice_status="published" if events else "lattice_unsafe",
+                      requested_rp_lattice=dict(variant=variant),
+                      effective_rp_lattice=dict(variant=variant, expansion_limit=60000 if variant == "c4" else 160000),
+                      effective_policy=dict(planner_class="rp_lattice_" + variant), lattice_step_checks=0 if variant == "c4" else 900)
+        worker.update(worker_update or {})
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            for name, body in (("execution.json", dict(status="COMPLETED")), ("request.json", request), ("worker.json", worker)):
+                (directory / name).write_text(json.dumps(body), encoding="utf-8")
+            lines = [dict(event_type="improvement", snapshot_id=f"snapshot_{i}", elapsed_s=.2, objective_value=10.,
+                          event_origin="rp_lattice_refined") for i in range(events)]
+            (directory / "progress.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+            with mock.patch.object(validation, "score_path", lambda *args: dict(safe=True)), \
+                    mock.patch.object(validation, "_csv_path", lambda path: []):
+                return validation.validate_trial(directory, entry, {}, config, oracle=None, field=None)["correctness_errors"]
+
+    def test_variant_and_publication(self):
+        self.assertEqual(self.verdict(), [])
+        self.assertEqual(self.verdict(variant="c4"), [])
+        self.assertEqual(self.verdict(events=0), [])           # no safe lattice path is a result, not an error
+        self.assertEqual(self.verdict(worker_update=dict(requested_rp_lattice=dict(variant="c4"))), ["requested_rp_lattice_mismatch"])
+        mismatch = ["effective_rp_lattice_mismatch"]
+        self.assertEqual(self.verdict(worker_update=dict(effective_rp_lattice=dict(variant="c4"))), mismatch)
+        self.assertEqual(self.verdict(worker_update=dict(effective_policy=dict(planner_class="rp_lattice_c4"))), mismatch)
+        self.assertEqual(self.verdict(variant="c4", worker_update=dict(effective_rp_lattice=dict(variant="c4", expansion_limit=1))), mismatch)
+        inconsistent = ["rp_lattice_publication_inconsistent"]
+        self.assertEqual(self.verdict(events=2), inconsistent)
+        self.assertEqual(self.verdict(worker_update=dict(lattice_status="lattice_unsafe")), inconsistent)
+        self.assertEqual(self.verdict(events=0, worker_update=dict(lattice_status="published")), inconsistent)
+        self.assertEqual(self.verdict(worker_update=dict(lattice_status="improvised")), inconsistent)
+        self.assertEqual(self.verdict(variant="c4", worker_update=dict(lattice_step_checks=3)), inconsistent)
+
+
+class LatticeVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_lattice.py: the registered A / B / C reading and the paper framing it implies."""
+    PRIMARY, C4, SAFE = LatticeConfigTests.PRIMARY, "lattice_c4_l33", "lattice_safe_l33"
+
+    def setUp(self):
+        import analyze_rp_bit_lattice
+        self.tool = analyze_rp_bit_lattice
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def verdict(self, *, safe_j=1.0005, safe_time=.2, safe_fail=(), c4_fail=(), maps=10, strict=True, arms=None):
+        """Map i, one planner seed: RP-BIT* J = 100, 0.8 s; the lattice arms J = 100 * safe_j, safe_time s, failing on the listed maps."""
+        arms = arms or ("sem_native", self.PRIMARY, self.C4, self.SAFE)
+        phase = Path(self.folder.name) / f"phase{len(list(Path(self.folder.name).iterdir()))}"
+        phase.mkdir()
+        config = protocol.load_config(LatticeConfigTests.KAGGLE)
+        config["phases"] = dict(p=dict(config["phases"]["gate_lattice"], methods=list(arms)))
+        config["methods"]["a4_rpbit_l33_m20"] = protocol.load_config(protocol.A5_KAGGLE_CONFIG)["methods"]["a4_rpbit_l33_m20"]
+        entries, fast, full = [], [], []
+        for slot in range(maps):
+            for method in arms:
+                trial = f"m{slot}__s1__{method}"
+                entries.append(dict(trial_id=trial, map_id=f"m{slot}", family="ridge_pass" if slot % 2 else "narrow_passage",
+                                    planner_seed=1, method=method))
+                failed = (method == self.SAFE and slot in safe_fail) or (method == self.C4 and slot in c4_fail)
+                row = dict(trial_id=trial, success=not failed, final_j_sem=100. * (safe_j if method.startswith("lattice") else 1.),
+                           solve_time_s={"sem_native": 4., self.PRIMARY: .8}.get(method, safe_time), preprocessing_s=.1,
+                           field_build_s=.2, full_validation=False, termination_reason="DONE")
+                fast.append(row)
+                if method != "sem_native":
+                    full.append(dict(row, full_validation=strict or method == self.PRIMARY))
+        manifest = dict(protocol_id=protocol.PROTOCOL_ID, phase="p", config=config, entries=entries, config_sha256="c", binary_sha256="b")
+        (phase / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (phase / "summary.json").write_text(json.dumps(dict(rows=fast)), encoding="utf-8")
+        (phase / "summary_full.json").write_text(json.dumps(dict(rows=full)), encoding="utf-8")
+        report = dict(sources=analysis.load([phase])[3], complete=True, correctness_failures=0,
+                      criteria=[dict(method=name, **{key: True for key in self.tool.CHECKS}) for name in arms if name != "sem_native"])
+        return self.tool.build(phase, report)
+
+    def test_outcomes_and_framing(self):
+        out = self.verdict()
+        self.assertTrue(out["criteria"]["1_correctness"]["pass"])
+        safe = out["decision"][self.SAFE]
+        self.assertEqual((safe["outcome"], safe["lattice_faster"], out["paper_framing"]), ("B", True, "reframe"))
+        self.assertAlmostEqual(safe["j30_relative"], 1 / 1.0005 - 1)
+        self.assertEqual((safe["psr_difference"], safe["safe_pairs"]), (0., 10))
+        # B, but the lattice is slower: the story stays, with the same-quality claim.
+        self.assertEqual(self.verdict(safe_time=2.)["paper_framing"], "keep_with_same_quality_faster_claim")
+        # RP-BIT* better by more than 0.1% of J with confidence: A.
+        out = self.verdict(safe_j=1.01)
+        self.assertEqual((out["decision"][self.SAFE]["outcome"], out["paper_framing"]), ("A", "keep"))
+        # The lattice fails on most maps: A by PSR.
+        self.assertEqual(self.verdict(safe_fail=(0, 1, 2, 3, 4, 5))["decision"][self.SAFE]["outcome"], "A")
+        # One failing map out of ten: neither bound settles it, C.
+        out = self.verdict(c4_fail=(3,))
+        c4 = out["decision"][self.C4]
+        self.assertEqual((c4["outcome"], c4["lattice_safe"], c4["psr_difference"]), ("C", 9, .1))
+        self.assertEqual(c4["psr_difference_bootstrap"]["lower95_one_sided"], 0.)
+        self.assertEqual(out["paper_framing"], "reframe")      # the framing follows the safe arm only
+        text = self.tool.markdown(out)
+        for line in ("Hướng paper (theo nhánh `lattice_safe_l33`): **reframe**", "| `lattice_c4_l33` | 10/10 / 9/10 |", "**C** |"):
+            self.assertIn(line, text)
+
+    def test_correctness_and_arm_set(self):
+        self.assertFalse(self.verdict(strict=False)["criteria"]["1_correctness"]["pass"])
+        with self.assertRaisesRegex(ValueError, "the c4 and safe lattice arms"):
+            self.verdict(arms=("sem_native", self.PRIMARY, self.SAFE))
+        with self.assertRaisesRegex(ValueError, "the c4 and safe lattice arms"):
+            self.verdict(arms=("sem_native", "a4_rpbit_l33_m20", self.PRIMARY, self.C4, self.SAFE))
+
+
 class AnalysisTests(unittest.TestCase):
     def test_report_on_labeled_fixture(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -38,7 +38,11 @@ A5_DEV_CONFIG = ROOT / "configs/a4_rpbitstar_v1_a5_dev.json"
 # A5 held-out on Kaggle: the primary A5 arm, its C1 + C2 arm, the locked A4 and the self-stop SEM-RRT*, 20 s, fresh seeds.
 A5_KAGGLE_CONFIG = ROOT / "configs/a4_rpbitstar_v1_a5_kaggle.json"
 A5_SWITCHES = ("refine", "batch_growth", "fast_validity", "lazy_refine", "seed")
-KINDS = ("sem_native", "sem_exposure", "rp_bit", DERIVED, PUTN, A5)
+# rp_lattice: baseline "lattice + rpRefine" without BIT* (src/RpLattice.cpp); variant c4 = A5's seed stage alone,
+# safe = the same search on safety-checked lattice steps.
+LATTICE = "rp_lattice"
+LATTICE_VARIANTS = ("c4", "safe")
+KINDS = ("sem_native", "sem_exposure", "rp_bit", DERIVED, PUTN, A5, LATTICE)
 NATIVE_KINDS = ("sem_native", PUTN)
 DECISION_RULE = "refine_attribution_v1"
 FAMILIES = ("traversable_hill", "ridge_pass", "rolling_terrain", "narrow_passage", "mixed_obstacles")
@@ -77,6 +81,10 @@ def load_config(path=CONFIG):
                     or any(type(size) is not int for size in sizes) or sizes[0] < 0 or sizes[1] <= 0
                     or ((method["seed"] or method["lazy_refine"]) and not method["refine"])):
                 raise ValueError("invalid A5 method: " + name)
+        if method["kind"] == LATTICE and (
+                set(method) != {"kind", "lambda", "variant"} or method["variant"] not in LATTICE_VARIANTS
+                or type(method["lambda"]) is not float or not math.isfinite(method["lambda"]) or method["lambda"] < 0):
+            raise ValueError("invalid lattice method: " + name)
         if method["kind"] == DERIVED:
             times = method.get("refine_at_s")
             if (set(method) != {"kind", "source", "lambda", "refine_at_s"} or method["source"] != NATIVE
@@ -199,6 +207,15 @@ def request_for(entry, info, config, phase=None, field_path=None, field_metadata
                       sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
                       rp_refine_replay=replay_spec(source, method))
         return replay
+    if method["kind"] == LATTICE:
+        # No BIT* keys: the lattice worker accepts exactly the safety, objective and query fields.
+        lattice = {key: request[key] for key in ("map_path", "start", "goal", "planning_budget_s", "collision_index",
+                                                 "cloud_phase_handshake", "safe_length")}
+        lattice.update(planner_id=LATTICE, variant_id=entry["method"], planner_seed=entry["planner_seed"],
+                       objective_type="surface_length_sem_exposure",
+                       sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
+                       rp_lattice={"variant": method["variant"]})
+        return lattice
     request.update(variant_id=entry["method"], planner_seed=entry["planner_seed"],
         objective_type="surface_length_sem_exposure",
         sem_exposure={"lambda": method["lambda"], "risk_scale": 40.})

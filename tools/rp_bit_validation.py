@@ -13,7 +13,7 @@ from pathlib import Path
 from corridor_v3_validation import risk_metrics
 from corridor_v4_execution import file_hash, read
 from pri_portfolio_validation import sharp_turns
-from rp_bit_protocol import A5, A5_SWITCHES, NATIVE_KINDS, PUTN
+from rp_bit_protocol import A5, A5_SWITCHES, LATTICE, NATIVE_KINDS, PUTN
 from run_safe_length import _csv_path, _events
 from sem_exposure_validation import objective_metrics, validate_geometry
 
@@ -115,6 +115,28 @@ def _a5_checks(request, worker, usable):
     early = any(finite(entry.get("stale_samples")) and window and entry["stale_samples"] >= window for entry in log[:-1])
     if not consistent or converged != full or early:
         errors.append("a5_convergence_inconsistent")
+    return errors
+
+
+LATTICE_STATUSES = ("published", "no_lattice_path", "lattice_path_undefined", "lattice_unsafe", "time_budget")
+
+
+def _lattice_checks(request, worker, usable):
+    """The lattice baseline ran the registered variant and published at most one path, consistent with its status."""
+    errors, variant = [], request["rp_lattice"]["variant"]
+    if worker.get("requested_rp_lattice") != request["rp_lattice"]:
+        errors.append("requested_rp_lattice_mismatch")
+    effective = worker.get("effective_rp_lattice") or {}
+    planner = (worker.get("effective_policy") or {}).get("planner_class")
+    if (effective.get("variant") != variant or planner != "rp_lattice_" + variant
+            or (variant == "c4" and effective.get("expansion_limit") != 60000)):
+        errors.append("effective_rp_lattice_mismatch")
+    status = worker.get("lattice_status")
+    published = status == "published"
+    if (status not in LATTICE_STATUSES or [e.get("event_origin") for e in usable] != (["rp_lattice_refined"] if published else [])
+            or (worker.get("planner_status") == "EXACT_SOLUTION") != published
+            or (variant == "c4" and worker.get("lattice_step_checks") != 0)):
+        errors.append("rp_lattice_publication_inconsistent")
     return errors
 
 
@@ -313,6 +335,8 @@ def validate_trial(directory, entry, info, config, *, oracle, field, full=False)
             errors.append("refinement_event_with_refine_off")
     if kind == A5:
         errors.extend(_a5_checks(request, worker, usable))
+    if kind == LATTICE:
+        errors.extend(_lattice_checks(request, worker, usable))
     if kind == "sem_refine":
         errors.extend(_replay_checks(directory, entry, request, worker, config["methods"][entry["method"]]))
         row["replay"] = _replay_summary(worker)
@@ -327,7 +351,7 @@ def validate_trial(directory, entry, info, config, *, oracle, field, full=False)
         # only a disagreement between the two independent verdicts is.
         if not strict["correctness_errors"] and bool(strict["success"]) != safe:
             errors.append("strict_and_fast_verdicts_disagree")
-        if kind in ("rp_bit", "sem_refine", A5):
+        if kind in ("rp_bit", "sem_refine", A5, LATTICE):
             row["events_j_sem"] = [[e["elapsed_s"], scored(e).get("j_sem")] for e in usable]
     row["success"] = safe and not errors
     row["attained_safe"] = row["success"]

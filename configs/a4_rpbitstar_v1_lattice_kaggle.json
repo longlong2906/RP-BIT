@@ -1,0 +1,52 @@
+{
+  "protocol_id": "a4_rpbitstar_v1",
+  "schema_version": 1,
+  "safety": {"risk_cap": 40.0, "slope_cap_deg": 35.0},
+  "execution": {
+    "cores": [0],
+    "validation_cores": [0, 1, 2, 3],
+    "process_watchdog_s": 600.0,
+    "reserve_bytes_per_worker": 419430400,
+    "retry_started_trials": false
+  },
+  "analysis": {
+    "baseline": "sem_native",
+    "checkpoints_s": [0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0],
+    "sem_equivalent_lambda": 30.0,
+    "noninferiority_margin": 0.01,
+    "bootstrap_replicates": 20000,
+    "bootstrap_seed": 61016,
+    "contrasts": [
+      ["a5_rpbit_l33_w4000", "lattice_c4_l33"],
+      ["a5_rpbit_l33_w4000", "lattice_safe_l33"],
+      ["lattice_safe_l33", "lattice_c4_l33"]
+    ]
+  },
+  "methods": {
+    "sem_native": {"kind": "sem_native", "engine": "cpp",
+                   "convergence_stop": {"relative_eps": 0.001, "window_iterations": 4000}},
+    "a5_rpbit_l33_w4000": {"kind": "rp_bit_a5", "lambda": 33.0, "refine": true, "window_samples": 4000, "batch_min": 500,
+                           "batch_growth": true, "fast_validity": true, "lazy_refine": true, "seed": true},
+    "lattice_c4_l33": {"kind": "rp_lattice", "lambda": 33.0, "variant": "c4"},
+    "lattice_safe_l33": {"kind": "rp_lattice", "lambda": 33.0, "variant": "safe"}
+  },
+  "phases": {
+    "smoke_lattice": {
+      "maps": "smoke", "map_seeds": [101], "planner_seeds": [11], "planning_budget_s": 2.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "a5_rpbit_l33_w4000", "lattice_c4_l33", "lattice_safe_l33"]
+    },
+    "gate_lattice": {
+      "maps": "generate", "map_seeds": [51001], "planner_seeds": [516001], "planning_budget_s": 20.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "a5_rpbit_l33_w4000", "lattice_c4_l33", "lattice_safe_l33"]
+    },
+    "heldout_lattice": {
+      "maps": "generate",
+      "map_seeds": [151001, 151002, 151003, 151004, 151005, 151006, 151007, 151008, 151009, 151010],
+      "planner_seeds": [1516001, 1516002, 1516003, 1516004, 1516005], "planning_budget_s": 20.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "a5_rpbit_l33_w4000", "lattice_c4_l33", "lattice_safe_l33"]
+    }
+  }
+}

@@ -6,7 +6,9 @@ of SEM-RRT* on the gate maps -> record -> held-out collection in checkpointed ch
 validation of the primary method -> reports -> stop. Registrations: EXPERIMENTS (fairtime:
 logs/a4_rpbit_fairtime_20261117, selfstop: logs/a4_rpbit_selfstop_20261117, putn: logs/a4_rpbit_putn_20261119,
 a5: logs/a4_rpbit_a5_heldout_20261122, a5_10s: logs/a4_rpbit_a5_10s_20261122, a5_ablation:
-logs/a4_rpbit_a5_ablation_20261122, a5_putn: logs/a4_rpbit_a5_putn_20261123); a started trial is never retried.
+logs/a4_rpbit_a5_ablation_20261122, a5_putn: logs/a4_rpbit_a5_putn_20261123, lattice: logs/a4_rpbit_lattice_20261128);
+a started trial is never retried. A spent registration (run on Kaggle; its frozen sources were edited afterwards and stay
+at its `spent` commit) is checked on its config and phases only and is never run again.
 """
 from __future__ import annotations
 
@@ -59,7 +61,7 @@ EXPERIMENTS = dict(
             heldout='heldout_a5_kaggle', gates=('smoke_a5_kaggle', 'gate_a5_kaggle'),
             identity_gate=dict(IDENTITY_GATE, phase='gate_a5_kaggle'), record='a5_rpbit_heldout_record_v1',
             module='kaggle_a4_rpbit.a5', ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit'),
-            a5_verdict='tools/analyze_rp_bit_a5.py', title='A5 so với SEM-RRT* C++ và A4, trần 20 s, Kaggle `heldout_a5_kaggle`'),
+            a5_verdict='tools/analyze_rp_bit_a5.py', spent='245f712', title='A5 so với SEM-RRT* C++ và A4, trần 20 s, Kaggle `heldout_a5_kaggle`'),
     # Only the A5 primary and the self-stop SEM-RRT*, 10 s cap, fresh seeds (logs/a4_rpbit_a5_10s_20261122); same
     # sources and CTest set as a5; the verdict judges criteria 1, 2a and 3 (no A4, so no 2b).
     a5_10s=dict(config=ROOT / 'configs/a4_rpbitstar_v1_a5_10s_kaggle.json',
@@ -67,7 +69,7 @@ EXPERIMENTS = dict(
                 heldout='heldout_a5_10s', gates=('smoke_a5_10s', 'gate_a5_10s'),
                 identity_gate=dict(IDENTITY_GATE, phase='gate_a5_10s'), record='a5_rpbit_10s_heldout_record_v1',
                 module='kaggle_a4_rpbit.a5_10s', ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit'),
-                a5_verdict='tools/analyze_rp_bit_a5_sem.py', title='A5 so với SEM-RRT* C++, trần 10 s, Kaggle `heldout_a5_10s`'),
+                a5_verdict='tools/analyze_rp_bit_a5_sem.py', spent='8a02b01', title='A5 so với SEM-RRT* C++, trần 10 s, Kaggle `heldout_a5_10s`'),
     # Ablation: the 2^4 factorial of C1-C4 (cell 0000 = A4, 1111 = A5 primary) beside the self-stop SEM-RRT*, 20 s cap,
     # fresh seeds (logs/a4_rpbit_a5_ablation_20261122); the gates also require equal final paths in every C2-only pair
     # and between cell 0000 and A4, and the report adds the factorial analysis.
@@ -77,7 +79,7 @@ EXPERIMENTS = dict(
                      identity_gate=dict(IDENTITY_GATE, phase='gate_a5_abl'), record='a5_rpbit_ablation_record_v1',
                      module='kaggle_a4_rpbit.a5_ablation',
                      ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit'),
-                     a5_verdict='tools/analyze_rp_bit_a5_ablation.py', path_identity=True,
+                     a5_verdict='tools/analyze_rp_bit_a5_ablation.py', path_identity=True, spent='b432f0c',
                      title='Ablation A5 (giai thừa 2⁴ của C1–C4) và SEM-RRT* C++, trần 20 s, Kaggle `heldout_a5_abl`'),
     # The A5 primary against the self-stop SEM-RRT* and the two PUTN arms of putn, 20 s cap, fresh seeds
     # (logs/a4_rpbit_a5_putn_20261123); CTest set of a5 plus the PUTN tests of putn; the verdict judges criteria 1, 2a
@@ -89,8 +91,21 @@ EXPERIMENTS = dict(
                  module='kaggle_a4_rpbit.a5_putn',
                  ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit', 'putn_paper', 'putn_static',
                                          'terrain_capi'),
-                 a5_verdict='tools/analyze_rp_bit_a5_putn.py',
-                 title='A5 so với SEM-RRT* C++ và PUTN (hai nhánh), trần 20 s, Kaggle `heldout_a5_putn`'))
+                 a5_verdict='tools/analyze_rp_bit_a5_putn.py', spent='f268177',
+                 title='A5 so với SEM-RRT* C++ và PUTN (hai nhánh), trần 20 s, Kaggle `heldout_a5_putn`'),
+    # Baseline lattice + rpRefine (arms c4 and safe, no BIT*) beside RP-BIT* (the A5 primary) and the self-stop SEM-RRT*,
+    # 20 s cap, fresh seeds (logs/a4_rpbit_lattice_20261128); CTest set of a5 plus the lattice tests; the gates also require
+    # the c4 arm to end where RP-BIT*'s own seed stage does; RP-BIT* and both lattice arms are strictly validated; the
+    # verdict reads the registered A / B / C rule (tools/analyze_rp_bit_lattice.py).
+    lattice=dict(config=ROOT / 'configs/a4_rpbitstar_v1_lattice_kaggle.json',
+                 registration=ROOT / 'logs/a4_rpbit_lattice_20261128/registration.json',
+                 heldout='heldout_lattice', gates=('smoke_lattice', 'gate_lattice'),
+                 identity_gate=dict(IDENTITY_GATE, phase='gate_lattice'), record='rp_lattice_heldout_record_v1',
+                 module='kaggle_a4_rpbit.lattice',
+                 ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit', 'rp_lattice_core', 'rp_lattice_worker'),
+                 a5_verdict='tools/analyze_rp_bit_lattice.py', seed_identity=True,
+                 strict=('a5_rpbit_l33_w4000', 'lattice_c4_l33', 'lattice_safe_l33'),
+                 title='Baseline lưới + rpRefine so với RP-BIT* và SEM-RRT* C++, trần 20 s, Kaggle `heldout_lattice`'))
 
 
 def check_registration(config_path, config, experiment=EXPERIMENTS['fairtime']):
@@ -102,6 +117,8 @@ def check_registration(config_path, config, experiment=EXPERIMENTS['fairtime']):
         raise ValueError('configuration differs from the registration')
     if registered['heldout_phase'] != experiment['heldout'] or registered['gates'] != list(experiment['gates']):
         raise ValueError('phases differ from the registration')
+    if experiment.get('spent'):
+        return registered  # its sources are frozen at the `spent` commit, not in this tree
     changed = [name for name, value in registered.get('source_sha256', {}).items() if file_hash(ROOT / name) != value]
     if changed:
         raise ValueError('source differs from the registration: ' + ', '.join(changed))
@@ -115,6 +132,17 @@ def path_identity(verdict, directory):
     differing = [line for key, row in verdict['path_identity'].items() if key != 'basis' for line in row['differing']]
     if differing:
         verdict['problems'] += ['final path differs: ' + line for line in differing]
+        verdict['passed'] = False
+    return verdict
+
+
+def seed_identity(verdict, directory):
+    """Lattice gates: the c4 arm must end where RP-BIT*'s own seed stage does (same status, same path bytes)."""
+    from analyze_rp_bit_lattice import identity_check
+    verdict['c4_equals_rp_bit_seed'] = identity_check(directory)
+    differing = verdict['c4_equals_rp_bit_seed']['differing']
+    if differing:
+        verdict['problems'] += ['c4 differs from the RP-BIT* seed: ' + line for line in differing]
         verdict['passed'] = False
     return verdict
 
@@ -152,6 +180,8 @@ def run_record(campaign, config_path, config, identity, machine, equivalence, ex
 
 def pipeline(args, campaign, output, python, env, started, work_epoch, hard_deadline):
     experiment = EXPERIMENTS[args.experiment]
+    if experiment.get('spent'):
+        raise ValueError(f"{args.experiment} is a spent registration (sources frozen at commit {experiment['spent']})")
     HELDOUT, GATES = experiment['heldout'], experiment['gates']
     config_path = experiment['config'].resolve()
     config = protocol.load_config(config_path)
@@ -208,6 +238,8 @@ def pipeline(args, campaign, output, python, env, started, work_epoch, hard_dead
         verdict = base.gate_verdict(results / name, config, name)
         if experiment.get('path_identity'):
             verdict = path_identity(verdict, results / name)
+        if experiment.get('seed_identity'):
+            verdict = seed_identity(verdict, results / name)
         atomic_json(receipt, verdict)
         if not verdict['passed']:
             base.status(campaign, 'GATE_FAILED', phase=name, problems=verdict['problems'][:20])
@@ -259,7 +291,8 @@ def pipeline(args, campaign, output, python, env, started, work_epoch, hard_dead
     base.status(campaign, 'STRICT_VALIDATION', phase=HELDOUT)
     checkpoint()
     run_logged('strict_' + HELDOUT, [python, '-B', 'tools/run_rp_bit.py', 'validate', '--phase', HELDOUT,
-               '--output', results, '--full-validation', '--methods', config['phases'][HELDOUT]['primary_method']],
+               '--output', results, '--full-validation', '--methods',
+               *experiment.get('strict', (config['phases'][HELDOUT]['primary_method'],))],
                campaign, hard_deadline, env)
     base.status(campaign, 'REPORTING', phase=HELDOUT)
     reports = campaign / 'reports'

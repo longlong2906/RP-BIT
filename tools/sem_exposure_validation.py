@@ -239,7 +239,10 @@ def validate_trial(directory, request, info, execution, *, oracle=None, field=No
     policy = request.get("safe_length", {})
     # A4 refine-attribution: SEM-RRT* incumbents replayed with rpRefine, under the same safety domain.
     replay = "rp_refine_replay" in request
-    if (request.get("planner_id") != ("rp_refine_replay" if replay else "bitstar_a3") or policy.get("policy_id") != "a3t_safe_length_v1"
+    # Lattice + rpRefine baseline (no BIT*), under the same safety domain.
+    lattice = "rp_lattice" in request
+    if (request.get("planner_id") != ("rp_refine_replay" if replay else "rp_lattice" if lattice else "bitstar_a3")
+            or policy.get("policy_id") != "a3t_safe_length_v1"
             or policy.get("risk_cap") != 40. or policy.get("slope_cap_deg") != 35.
             or policy.get("atlas_sampling") is not True or "corridor_policy" in policy):
         raise ValueError("unregistered SEM exposure safety domain")
@@ -281,6 +284,11 @@ def validate_trial(directory, request, info, execution, *, oracle=None, field=No
     if replay:
         for key, expected in (("motion_objective", OBJECTIVE), ("planner_class", "rp_refine_replay_of_sem_native")):
             if effective.get(key) != expected:
+                errors.append("effective_planner_policy_mismatch:"+key)
+    elif lattice:
+        expected = "rp_lattice_" + str((request.get("rp_lattice") or {}).get("variant"))
+        for key, value in (("motion_objective", OBJECTIVE), ("planner_class", expected), ("bitstar", False)):
+            if effective.get(key) != value:
                 errors.append("effective_planner_policy_mismatch:"+key)
     elif worker.get("solve_started_utc") or worker.get("planner_status") == "EXACT_SOLUTION":
         for key in ("samples_per_batch", "batch_after_first_solution"):

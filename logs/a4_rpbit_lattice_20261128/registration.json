@@ -1,0 +1,237 @@
+{
+ "record": "rp_lattice_heldout_registration_v1",
+ "protocol_id": "a4_rpbitstar_v1",
+ "created_utc": "2026-11-27T19:00:28.137555+00:00",
+ "purpose": "Registered before any trial of the held-out phase of this experiment. The Kaggle controller refuses a config or a listed source whose hash differs and writes heldout_deviation_record.json with the Linux identity before the first held-out trial.",
+ "user_decision_2026_11_28": "Asked whether RP-BIT* can become an IEEE Access paper, Claude named a lattice + rpRefine baseline (without BIT*) as the first must-have experiment, because the lattice seed of RP-BIT* is already within about 0.05-0.07% of the final J on the earlier held-outs. The user asked for a plan of that experiment as a Kaggle held-out. In the question dialog the user chose the four proposed options: two lattice arms (c4 = the lattice stage of RP-BIT* run alone; safe = the same search on lattice steps that pass the full safety policy); SEM-RRT* in the same run; a decision rule registered before the run; the A5 vs SEM + PUTN registration committed on its own first (f268177). The user approved the written plan (C:/Users/Long/.claude/plans/l-n-plan-th-c-nghi-m-sunny-raven-of-e19f1829-f6d5-42ea-af06-e8f268c0ae94.md), which states the rule below with two margins added by Claude (0.1% of J30, 1 percentage point of PSR) because with zero margins outcome A holds for c4 by construction. Proposed by Claude in the plan: fresh seeds 151001-151010 x 1516001-1516005, the gates and timing protocol of the earlier held-outs, a gate that c4 ends on RP-BIT*'s own seed, strict validation of RP-BIT* and both lattice arms.",
+ "question": "On fresh maps, on one Kaggle core, under a 20 s cap: is RP-BIT* (the A5 primary arm) better than a lattice planner with the same objective, potential and rpRefine but no BIT* (outcome A), is the lattice planner not worse (outcome B), or neither (outcome C); and, for the safety-checked lattice arm, is it faster than RP-BIT*?",
+ "relation_to_previous": {
+  "heldout_kaggle": "Spent (2026-11-16): A4 vs Python SEM-RRT* with a fixed 7425 iterations; never pooled.",
+  "heldout_fairtime": "Spent (2026-11-17): A4 vs C++ SEM-RRT* with the full 20 s; never pooled.",
+  "heldout_selfstop": "Spent (2026-11-17): A4 and self-stopping C++ SEM-RRT*, 20 s cap; never pooled.",
+  "heldout_putn": "Spent (2026-11-19, kernel notebook11a18abc92): A4, SEM-RRT* and two PUTN arms, 10 s cap; never pooled.",
+  "heldout_a5_kaggle": "Spent (2026-11-22, kernel notebook48a9ab731c): SEM-RRT*, A4, the A5 primary and its C1 + C2 arm, 20 s cap; all four criteria passed, SEM/A5 6.20. Its A5 seed: published 245/250 (5 seed_unsafe, all ridge_pass), final path = seed in 47/250, BIT* gain over the seed mean 0.048% (J33). Never pooled.",
+  "heldout_a5_10s": "Spent (2026-11-23, kernel notebook4b027d69a4): A5 primary and SEM-RRT*, 10 s cap; criteria 1, 2a and 3 passed, SEM/A5 5.33. Seed: published 235/250 (15 seed_unsafe: ridge_pass 10, mixed_obstacles 5), final path = seed in 39/250, gain over the seed mean 0.066%. Never pooled.",
+  "heldout_a5_abl": "Spent (2026-11-23, kernel notebook35fba604a3): 2^4 factorial of C1-C4 beside SEM-RRT*, 20 s cap. Never pooled.",
+  "heldout_a5_putn": "Spent (2026-11-23, kernel notebook3793b3511b; analyzed, not yet ingested): A5 primary, SEM-RRT* and two PUTN arms, 20 s cap; not passed (2a 8/10: APL fails on two mixed_obstacles maps), SEM/A5 5.13. Never pooled.",
+  "spent_registrations": {
+   "note": "Files frozen by the four A5 registrations were edited after their runs, for this baseline only (one include and one dispatch line in apps/terrain_benchmark.cpp and CMakeLists.txt; the rp_lattice kind in tools/rp_bit_protocol.py, tools/run_rp_bit.py and tools/rp_bit_validation.py). Each of them was run from its own delivered payload, and every source it froze equals the blob of the commit below. The controller marks them spent: they are checked on config and phases only and never run again.",
+   "checks": {
+    "heldout_a5_kaggle": {
+     "registration": "logs/a4_rpbit_a5_heldout_20261122/registration.json",
+     "commit": "245f712",
+     "sources": 26,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    },
+    "heldout_a5_10s": {
+     "registration": "logs/a4_rpbit_a5_10s_20261122/registration.json",
+     "commit": "8a02b01",
+     "sources": 27,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    },
+    "heldout_a5_abl": {
+     "registration": "logs/a4_rpbit_a5_ablation_20261122/registration.json",
+     "commit": "b432f0c",
+     "sources": 27,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    },
+    "heldout_a5_putn": {
+     "registration": "logs/a4_rpbit_a5_putn_20261123/registration.json",
+     "commit": "f268177",
+     "sources": 34,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    }
+   }
+  },
+  "factorial": "The rpRefine factorial held-out seeds (91001-91010 x 916001-916005) stay reserved and are not used here.",
+  "nothing_tuned": "sem_native and a5_rpbit_l33_w4000 are those of heldout_a5_kaggle; the lattice arms use the lambda of RP-BIT* (33) and rpRefine with its default options, as the A5 seed; the c4 search is the A5 seed search (expansion limit 60000). No parameter of the lattice arms was changed after the dev run.",
+  "seen_before_registration": "Seen before registration (all on Windows with the build-lattice binaries, none of it held-out, timing not evidence). (1) Dev on the seen maps (configs/a4_rpbitstar_v1_lattice_dev.json, results/a4_rpbit_lattice_dev_20261128, reports/a4_rpbit_lattice_dev_20261128): smoke_lattice_dev 28 trials, 27 successful (sem_native on nodata_thin_obstacle at 2 s), 0 correctness errors; dev_lattice 300/300 successful, 0 correctness errors, RP-BIT* and both lattice arms strictly validated. PSR 75/75 for all four methods. Mean solve time: SEM-RRT* 2.739 s, RP-BIT* 0.441 s, lattice_c4_l33 0.075 s, lattice_safe_l33 0.081 s. The two lattice arms end on the same path in 75/75 slots (no SEM-unknown wall on a dev lattice path); d = -0.133% [-0.197%, -0.072%] for both (RP-BIT* never worse; better by more than 0.1% in 23/75 slots, at most 0.457%), lattice faster in 75/75 pairs, so outcome C for both arms by the rule of this registration. RP-BIT*'s gain over its seed on dev: mean 0.127% (J33), against 0.048% and 0.066% on the 20 s and 10 s held-outs. Regression: sem_native and RP-BIT* final paths byte-identical to A5 dev r3 (results/a4_rpbit_a5_dev_r3_20261121) in 75/75 slots each; lattice_c4_l33 equal to RP-BIT*'s seed (status and path bytes) in 75/75. No stop condition of the plan occurred and no lattice parameter was changed after the dev run. (2) Rehearsal of both gates of this config (results/rp_lattice_rehearsal_20261128, logs/a4_rpbit_lattice_20261128/rehearsal_*.log): smoke_lattice 28/28 verdicts, 27 successful (sem_native on nodata_thin_obstacle, TIME_BUDGET at 2 s), gate_lattice 20/20 successful, 0 correctness errors; both gates pass the controller rule including the c4 = RP-BIT* seed check (7/7 and 5/5); SEM Python/C++ bit identity 10/10. On the 5 gate maps: RP-BIT* 0.528 s, lattice 0.111 / 0.115 s, SEM 6.453 s; d -0.024% [-0.037%, -0.001%], outcome B for both arms (5 slots only). (3) Seed novelty: ripgrep with word boundaries over the whole work tree including ignored results, logs and reports (build directories, .deps and .git excluded): 151001-151010 and 1516001-1516005 occur only in this experiment's files, and elsewhere only as fractions of seconds in UTC timestamps and one height_cache_hits counter; five directories could not be read (access denied: .pytest_cache and four A3 report folders dated 2026-09-28 to 2026-09-30, which predate every RP-BIT* seed range)."
+ },
+ "config": "configs/a4_rpbitstar_v1_lattice_kaggle.json",
+ "config_sha256": "a3b2cf7878dad76fc49fbbe7b375e17d6ec8e3d4f84ba034d60631722d27d049",
+ "phase_config_sha256": {
+  "smoke_lattice": "531fb0e445fc7900b120bb03c1e0a2d4d2602c9f1cea5cd08d8afa9be064fae4",
+  "gate_lattice": "25cb6da1110a018d35e78baa93adfcb281839cf23660a15a65dde41c1a357886",
+  "heldout_lattice": "4c0dc166751d3442877e8d6705675bb978fc62edb670ceba9e7a9aac66d92306"
+ },
+ "gates": [
+  "smoke_lattice",
+  "gate_lattice"
+ ],
+ "heldout_phase": "heldout_lattice",
+ "planned_trials": {
+  "smoke_lattice": 28,
+  "gate_lattice": 20,
+  "heldout_lattice": 1000
+ },
+ "base_commit": "f268177",
+ "base_commit_note": "HEAD when registered; the lattice baseline is not committed yet. source_sha256 is authoritative.",
+ "source_sha256": {
+  "src/RpBitA5.cpp": "250736ddfdd5d3cd90c8dc73f31649b9dff1a03300e66d3236ff902d30d2c422",
+  "include/terrain25d/RpBitA5.hpp": "31ace493975e20ad006edbca0b68b1a9abb2629df58e84dab0ff0351b9dede1a",
+  "apps/RpBitA5Worker.inc": "486889425a1e1f165c01a07c4562043f81497dc06080b75a82146a5db5d823dc",
+  "cmake/RpBitA5Targets.cmake": "e3227f559ba77a37120bac8da0df1903ba26d2f43ed766cd3a8c59375c17d469",
+  "src/RpBit.cpp": "d2eedd2da8622508c36321bfc4e83d1f63e7e85104aaf2a63bf26d10251b5eee",
+  "include/terrain25d/RpBit.hpp": "d597bf5f62da35ae46f160e2d7395af2099d0259e2f493eac125c92e9967095d",
+  "apps/RpBitWorker.inc": "27a93aa4bfe85d92daaf4609c1b226400f7e37d113d18fd2712e7ac480408b3d",
+  "cmake/RpBitTargets.cmake": "ea3864fc5f545db4e271ec95191349de077f5cf9e6fef205542708a38d10b482",
+  "src/SemRrtStar.cpp": "0abfd5ca1341fd13d5edeb39fdd0a47c1e0939055442e664bde758ce11a527c2",
+  "src/SemRrtStarC.cpp": "9abed8948096804914059ebb1f38dfd3dc04cb6cd5280891beaacee4f4b55512",
+  "include/terrain25d/SemRrtStar.hpp": "01c4a5f6f170b6078ef438b483cc3bfb99d869f4e3526ef6883683e3ac0a776b",
+  "include/terrain25d/SemRrtStarC.h": "bf6850ede96215758f8cc05ebed16f68b19a4f5cfb0b32b2c466f849b5bf0c4b",
+  "cmake/SemCppTargets.cmake": "cd13ba2c675f2d28e687d63b023d043ef2789b381d8431572ad4b8ffb4f28320",
+  "apps/terrain_benchmark.cpp": "0d5dcaac8ea83e852f0018e3a1ba5c1a1c577cb3a37f27168434188e24aff1b6",
+  "src/Terrain.cpp": "86f70e971fd95ab3d4ae91a7a0194645b06cd8663483acb450379872d2216426",
+  "include/terrain25d/Terrain.hpp": "23827e0aa885b63ca5b7e3e95a0ebd5c3a1c8aec6b3ffbd248ec3cd3a161f64f",
+  "CMakeLists.txt": "85153b6150de721da0f5f86d0023952d7a452ecabb3824e90cf2ec4ad22e352e",
+  "tools/rp_bit_protocol.py": "f22fc927d25fbc1acf6edc79c1ff85723bcf241e1b699851638390b6f11f9773",
+  "tools/run_rp_bit.py": "3ee3315b989f088f0bdec4224d234c72845f5f74d6ddc98a7b7e059a0a7b6008",
+  "tools/run_sem_exposure.py": "f4698a39b7e4de94be5495934bf0085d6b8ed446737668c63022a46b8301a57d",
+  "tools/native_paper_worker.py": "dd3839befdaeb6c69afe2fd4b247996df4487fd37501e945d9c15b52438d25ba",
+  "tools/sem_native_cpp.py": "8999e16b7ef4ff467935f631421ec97e2c1b0366e3edc9f5f66b72dc5fca976d",
+  "tools/rp_bit_a5_field.py": "c4407220247e9e6e48048965225085a0c04cdf4137786699299c93bd56f98377",
+  "tools/rp_bit_validation.py": "bb3164f4a6f67fd8bbb5625205af102a2a37fdd7131002179a323370c859c8ff",
+  "tools/analyze_rp_bit.py": "3c9d977423c1b698c39adb346e5d31461b0942f6f60bede6ade6962a088e1d99",
+  "tools/analyze_rp_bit_a5.py": "7125d1fdfd24ff41e99c5c90aabe8420b803825dca48b7646b6c8144036fea67",
+  "src/RpLattice.cpp": "289be7931876ae6016da113596835cd4eb5eb3235356f427cbd9fde0877302b0",
+  "include/terrain25d/RpLattice.hpp": "5dc4981b5d789dee1a31b4dfb6c20ff0d2eef63d9b272bc184a8f1cea911f5bf",
+  "apps/RpLatticeWorker.inc": "e07cfcc6420f5c83a9651d8f79d0b31f3545404f4df2c9bf3acc58ea9befaf50",
+  "cmake/RpLatticeTargets.cmake": "e3866fd0d2cd6ca23a2beace3e0ffd957843ca51b01ee71fea424034f51ab943",
+  "tools/sem_exposure_validation.py": "0bae91df7e3d2f60f3a4e31ed27537748256b88657ea8f22f14391a7e7687e6f",
+  "tools/analyze_rp_bit_lattice.py": "99fa5aef4a2d27b9b1313d3b712dc3070c38904d5cd64cffe2aa9e9965d2bbfa"
+ },
+ "methods": {
+  "sem_native": "SEM-RRT* project reconstruction, C++ search engine, stops on convergence (0.1% over 4000 iterations), 20 s cap; unchanged from heldout_a5_kaggle.",
+  "a5_rpbit_l33_w4000": "RP-BIT* = the A5 primary, unchanged from heldout_a5_kaggle: real OMPL BIT* on J with lambda 33, risk potential bounds and sampler, C1-C4 (its lattice seed is the c4 arm below), rpRefine; stops on a 4000-sample window, 20 s cap.",
+  "lattice_c4_l33": "Lattice + rpRefine, no BIT*, no random numbers (src/RpLattice.cpp): the A5 seed search alone -- A* over open SEM cell centres, 8-connected, guided by the goal risk potential / kappa, at most 60000 expansions, lattice steps not safety-checked -- then rpRefine shortcut-only merge and rpRefine; publishes one path if every edge passes SafetyPolicy within the 20 s cap.",
+  "lattice_safe_l33": "As lattice_c4_l33, but a lattice step (and the start/goal connectors) is used only if it passes the full SafetyPolicy (SEM cells, footprint geometry, swept slope; the exact slope test is skipped only where the C2 envelope certifies it), and the expansion limit is the cell count."
+ },
+ "inputs": {
+  "families": [
+   "traversable_hill",
+   "ridge_pass",
+   "rolling_terrain",
+   "narrow_passage",
+   "mixed_obstacles"
+  ],
+  "map_seeds": [
+   151001,
+   151002,
+   151003,
+   151004,
+   151005,
+   151006,
+   151007,
+   151008,
+   151009,
+   151010
+  ],
+  "planner_seeds": [
+   1516001,
+   1516002,
+   1516003,
+   1516004,
+   1516005
+  ],
+  "pairs": 250,
+  "novelty": "map seeds 151001-151010 and planner seeds 1516001-1516005 appear in no earlier config, tool, test, document, log, report or result as a seed (whole work tree including ignored results, logs and reports, searched 2026-11-28 with word boundaries; see seen_before_registration). tests/test_rp_bit_tooling.py LatticeConfigTests checks every config."
+ },
+ "timing_protocol": [
+  "Kaggle CPU session (no accelerator). execution.cores [0]: one timed lane, one trial at a time, so no two methods ever run concurrently.",
+  "One fresh process per trial, pinned to its lane core, one thread.",
+  "The four methods of a (map, planner seed) block run back to back on the same core; the method order rotates between blocks.",
+  "Time (judged where the rule uses it) = solve_time_s: RP-BIT* from before the safety policy and potentials are built to its own stop; the lattice arms from before the safety policy and goal potential are built to their single publication or failure; SEM-RRT* from planner construction to its own stop or the 20 s cap.",
+  "Time before the solve clock (reported, not judged) = preprocessing_s + field_build_s; RP-BIT* and the lattice arms read the same binary SEM field container.",
+  "Validation is not timed and runs only after the collection of a phase is complete, on execution.validation_cores [0, 1, 2, 3]."
+ ],
+ "gates_before_heldout": [
+  "The controller refuses to start if the config, a phase config or any file of source_sha256 differs from this registration.",
+  "Linux build of the delivered sources; 36 CTest groups: the 34 of heldout_a5_kaggle plus rp_lattice_core and rp_lattice_worker.",
+  "smoke_lattice: 7 smoke fixtures, 2 s, all four methods; gate_lattice: the 5 families at map seed 51001, planner seed 516001, 20 s cap, all four methods. Both strictly validated.",
+  "Each gate needs complete verdicts, no correctness error in any method and every RP-BIT* trial successful.",
+  "Each gate also needs lattice_c4_l33 to end where RP-BIT*'s own seed stage does in every slot: the same status (published / no_lattice_path / lattice_path_undefined / lattice_unsafe = seed_unsafe) and, where published, the same path bytes (kaggle_a4_rpbit/fairtime.py seed_identity).",
+  "sem_cpp_bit_identity: on the 5 gate_lattice maps, planner seeds 516001 and 516002, Python and C++ SEM-RRT* (stop off) each run 7425 iterations and must be identical (10/10) on the Linux runtime of the campaign.",
+  "A SEM-RRT* or lattice planner failure in a gate is a result, not a gate failure; a correctness error of any method is.",
+  "Any failed gate stops the run before the held-out; the cause is reported, nothing is retuned."
+ ],
+ "primary_criteria": {
+  "source": "Approved plan of 2026-11-28 (step 5); tools/analyze_rp_bit_lattice.py applies it.",
+  "tools": {
+   "tools/analyze_rp_bit.py": "report.json: ten checks against sem_native and the registered contrasts",
+   "tools/analyze_rp_bit_lattice.py": "lattice_verdict.json / LATTICE_VERDICT.md: criterion 1, the A / B / C rule and the framing"
+  },
+  "items": {
+   "1_correctness": "Every planned trial has a verdict; no correctness error in any method; RP-BIT*, lattice_c4_l33 and lattice_safe_l33 strictly validated (every snapshot); PSR is reported, not required.",
+   "rule_per_lattice_arm": "For each lattice arm L, paired over the 250 slots, hierarchical bootstrap map -> seed (20000 replicates, seed 61016), one-sided 95% bounds: dPSR = PSR(RP-BIT*) - PSR(L) over every slot; d = (sum J30(RP-BIT*) - sum J30(L)) / sum J30(L) over the slots where both final paths are safe. A (BIT* adds something): lower95(dPSR) > 0 or upper95(d) < -0.1%. B (L is not worse): upper95(dPSR) <= 1 percentage point and lower95(d) >= -0.1%. C: otherwise. A is read before B.",
+   "paper_framing": "Decided by lattice_safe_l33 only (the strongest lattice baseline): A -> keep the current story; B and L faster (upper95 of mean T(L) - T(RP-BIT*) over the safe pairs < 0) -> reframe: risk potential + rpRefine as the main contributions, BIT* as the anytime, asymptotically optimal layer; B and L not faster -> keep, with the claim \"same quality as a safety-checked lattice planner, faster\"; C -> keep, report the comparison as inconclusive. lattice_c4_l33 is reported (what BIT* adds over its own seed) and does not decide."
+  },
+  "pairing": "Paired J30 and Time use the slots where both methods end with a final safe path; PSR counts every slot.",
+  "verdict": "Reported per arm; no item is dropped, added or re-thresholded after any held-out result is seen."
+ },
+ "secondary_descriptive": [
+  "lattice_c4_l33 against RP-BIT*'s own seed on every held-out slot (status and path bytes).",
+  "Every arm against sem_native: the ten checks of plan 5.3 as n/10, solve-time ratio (mean, median of pair ratios, by family), with and without the time before the solve clock.",
+  "Lattice status by family, expansions, step checks and time split of each lattice arm; RP-BIT* seed status and time split.",
+  "J30 slot counts (RP-BIT* better or worse by more than 0.1%) and the per-family PSR of every arm.",
+  "A Table II-style table (SEM-RRT* paper) of PSR, APL, PRI, STI and Time per family for the four methods, built after the run."
+ ],
+ "stated_expectation": [
+  "Correctness passes; c4 equals the RP-BIT* seed in every slot, so it fails exactly where the seed failed on the earlier held-outs (roughly 2-6% of slots, ridge_pass and mixed_obstacles), and RP-BIT* has 250/250 or close.",
+  "lattice_safe_l33: PSR about 250/250 (it checks the unknown walls that make the c4 seed unsafe); d between about -0.05% and -0.13% (held-out BIT* gain over the seed 0.048-0.066% in J33; dev d -0.133%), so B if the held-out gain is like the earlier held-outs, C if it is like dev; lattice about 5 times faster than RP-BIT* (dev 0.081 vs 0.441 s on Windows), so B would mean \"reframe\".",
+  "lattice_c4_l33: dPSR 2-6 percentage points with failures clustered on few maps, so C or A; d as for the safe arm.",
+  "Session about 2-3 hours (build and gates about 0.6 h, collection about 1 h at about 14 s per (map, seed) block, validation with three strictly validated arms about 1 h)."
+ ],
+ "rules": [
+  "Started trials are never retried; no seeds are added; criteria and analysis are not changed after any held-out result is seen.",
+  "Strict per-snapshot validation of RP-BIT* and both lattice arms; fast independent validation of every trial.",
+  "Results are reported as measured on Kaggle Linux; their Time is not compared with Windows numbers and not pooled with other held-outs."
+ ],
+ "deviations_from_a4_lock": [
+  "A4 core files (src/RpBit.cpp, include/terrain25d/RpBit.hpp, apps/RpBitWorker.inc, cmake/RpBitTargets.cmake) are unchanged.",
+  "apps/terrain_benchmark.cpp: dispatch lines of the rpRefine replay worker (factorial) and of the A5 worker; A4 output byte-identical on dev.",
+  "src/Terrain.cpp: Terrain::load parses in memory (std::from_chars, std::stod fallback); values and accepted inputs unchanged on all 167 maps.",
+  "Tooling: rp_bit_protocol.py, run_rp_bit.py, rp_bit_validation.py, run_sem_exposure.py, native_paper_worker.py and analyze_rp_bit.py changed after the lock (A5 kind, binary field, start-up outside the clocks); hashes in source_sha256.",
+  "apps/terrain_benchmark.cpp and CMakeLists.txt: one include and one dispatch line of the lattice worker; RP-BIT* and SEM-RRT* final paths byte-identical to A5 dev r3 on 75/75 dev slots each.",
+  "Tooling: rp_bit_protocol.py, run_rp_bit.py, rp_bit_validation.py and sem_exposure_validation.py accept the rp_lattice kind; hashes in source_sha256."
+ ],
+ "delivery_plan": [
+  "kaggle_a4_rpbit: EXPERIMENTS['lattice'] with this registration, the 36 CTest groups, the c4 seed gate and strict validation of RP-BIT* and both lattice arms, module kaggle_a4_rpbit/lattice.py; the reporting step runs tools/analyze_rp_bit_lattice.py.",
+  "Packager profile 'lattice' and bundle tests; Windows rehearsal of smoke and gate before delivery; delivery audit."
+ ],
+ "limitations": [
+  "The lattice arms are this project's baselines built from RP-BIT*'s own potential and rpRefine; another grid planner (finer lattice, any-angle search) could do better or worse.",
+  "The c4 search keeps the A5 expansion limit (60000); safe has none below the cell count.",
+  "The dev maps showed no difference between c4 and safe (no unknown wall on a lattice path); the held-out may.",
+  "C3 and C4 of RP-BIT* were redesigned after seeing the dev maps; SEM-RRT* is a project reconstruction, not the authors' code.",
+  "Shared cloud VM: background load can add timing noise; the four methods of a block share the core and rotate order."
+ ],
+ "revision": 1
+}
