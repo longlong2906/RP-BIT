@@ -2,7 +2,8 @@
 
 Baseline này trả lời câu hỏi reviewer nhiều khả năng sẽ đặt ra: tìm kiếm trên lưới rồi làm mượt có đủ không, cần BIT*
 để làm gì? Kế hoạch được người dùng duyệt ngày 28/11/2026. Tài liệu mô tả planner, lập luận đúng đắn, cách chạy,
-kết quả dev trên bản đồ **đã thấy** và bản đăng ký held-out trên Kaggle.
+kết quả dev trên bản đồ **đã thấy**, bản đăng ký held-out trên Kaggle và kết quả của lượt đó: `lattice_safe_l33` ra
+kết cục **C (chưa kết luận)**, `lattice_c4_l33` ra **A** (mục 8).
 
 Trong tài liệu này, RP-BIT* là nhánh `a5_rpbit_l33_w4000` (`docs/A5_RP_BITSTAR.md`). Planner mới không sửa RP-BIT*,
 A4 hay SEM-RRT*.
@@ -153,7 +154,7 @@ trần 60 000 của `c4`.
 Không điều kiện dừng nào của kế hoạch xảy ra: không có lỗi correctness, hồi quy không lệch, `lattice_safe` không chạm
 trần thời gian. Vì vậy thí nghiệm chuyển sang đăng ký (mục 7).
 
-## 7. Đăng ký held-out trên Kaggle (28/11/2026; chưa chạy)
+## 7. Đăng ký held-out trên Kaggle (28/11/2026; đã chạy, kết quả ở mục 8)
 
 - **Biên bản:** `logs/a4_rpbit_lattice_20261128/registration.json` (sha256 `c7679539…`), viết bằng
   `write_registration.py` trong cùng thư mục. Biên bản ghi hash của cấu hình, từng pha và 32 file nguồn: 26 file mà
@@ -221,3 +222,90 @@ nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của t�
 - `lattice_safe_l33` có PSR khoảng 250/250. d nằm trong khoảng −0,05% đến −0,13%, nên kết cục B nếu held-out giống các
   held-out trước, C nếu giống dev. Lưới nhanh hơn RP-BIT* khoảng 5 lần, nên nếu ra B thì nghĩa là đổi trọng tâm paper.
 - Phiên Kaggle khoảng 2–3 giờ.
+
+## 8. Kết quả held-out trên Kaggle (28/11/2026)
+
+**Lượt chạy và kiểm chứng.**
+- Kernel `notebookdeb7b210eb`, Xeon 2,2 GHz, một phiên khoảng 2,45 giờ (19:04–21:31 UTC ngày 27/11). Thu thập chia hai
+  đoạn trong cùng phiên.
+- Cổng trên Linux: 36/36 nhóm CTest. `smoke_lattice` thành công 27/28 (lượt hỏng là SEM-RRT* trên
+  `nodata_thin_obstacle`, trần 2 s), `gate_lattice` 20/20, 0 lỗi correctness. `c4` trùng nghiệm mồi của RP-BIT* ở 7/7 và
+  5/5 slot; SEM Python và C++ trùng từng bit 10/10.
+- Held-out: đủ 1 000/1 000 verdict, 0 lỗi correctness, 983 lượt thành công. Mỗi lượt bắt đầu đúng một lần trên CPU 0,
+  không lúc nào hai lượt chạy cùng nhau. RP-BIT* và cả hai nhánh lưới được validate nghiêm ngặt, 250 lượt mỗi nhánh.
+- Biên bản chạy ghi lúc 19:32:51 UTC, trước lượt held-out đầu tiên (19:36:12). Biên bản đăng ký, cấu hình và cả 32 file
+  nguồn trùng blob của commit `f9e84aa`. Hash của các pha và binary Linux trùng ở mọi chỗ ghi.
+- Báo cáo dựng lại trên máy cục bộ bằng công cụ của chính commit `f9e84aa` trùng báo cáo Kaggle ở mọi giá trị, chỉ khác
+  đường dẫn thư mục. Phải dùng đúng commit này vì `rp_bit_protocol.py` đã được sửa sau đó cho S6.
+- Biên nhận: `logs/a4_rpbit_lattice_20261128/heldout_receipt.json`. Verdict và báo cáo ở
+  `results/a4_rpbit_lattice_kaggle_20261128/` và `reports/a4_rpbit_lattice_kaggle_20261128/heldout_lattice/` (gồm
+  `TABLE2_STYLE.md`). Chúng chỉ có trên máy. Kho trial thô 2,53 GB nằm trong
+  `C:\Users\Long\Downloads\notebookdeb7b210eb_output`.
+
+**Kết quả theo luật đã đăng ký** (RP-BIT* trừ lưới; trong ngoặc là cận một phía 95%). Tiêu chí 1 **đạt**.
+
+| Nhánh lưới | PSR RP-BIT* / lưới | ΔPSR (điểm %) | Cặp | d (J₃₀ gộp) | Kết cục |
+|---|---|---|---:|---|---|
+| `lattice_c4_l33` | 250/250 / 235/250 | +6,0 [+2,0; +12,0] | 235 | −0,050% [−0,064%; −0,037%] | **A** |
+| `lattice_safe_l33` | 250/250 / 250/250 | 0 [0; 0] | 250 | −0,068% [−0,129%; −0,031%] | **C** |
+
+**Hướng paper: `keep_inconclusive`**, do `lattice_safe_l33` quyết định. Theo luật đã đăng ký, giữ câu chuyện hiện tại và
+báo cáo phép so với lưới là **chưa kết luận**.
+
+- **`lattice_safe_l33` là C.** J₃₀ gộp của RP-BIT* thấp hơn 0,068%, nhưng cận trên (−0,031%) không đủ cho A, còn cận
+  dưới (−0,129%) vượt biên −0,1% của B. RP-BIT* tốt hơn ở 210/250 slot, bằng ở 29 và kém ở 11. Chênh lệch vượt 0,1% ở 35
+  slot nghiêng về RP-BIT* và 1 slot nghiêng về lưới.
+- **`ridge_pass_151007` phân tán mạnh.** So với lưới, J₃₀ của RP-BIT* tốt hơn khoảng 1% ở bốn planner seed, nhưng kém
+  1,79% ở seed 1516004. Đây là chênh lệch lớn nhất theo mỗi chiều. Bản đồ này được giữ nguyên trong mọi phép tính.
+- **`lattice_c4_l33` là A chỉ nhờ PSR.** Điều kiện d của A không đạt: cận trên −0,037% không dưới −0,1%. Nhánh này hỏng
+  15/250 lượt vì đường lưới không an toàn, đúng ở mọi planner seed của `ridge_pass_151007`, `ridge_pass_151010` và
+  `mixed_obstacles_151005`. Nó trùng nghiệm mồi của RP-BIT* ở 250/250 slot; BIT* cải thiện nghiệm mồi trung bình 0,055%.
+
+**Thời gian** (chỉ mô tả, không quyết định kết cục). Lưới nhanh hơn RP-BIT* ở **mọi cặp**, và cận trên của
+T(lưới) − T(RP-BIT*) đều âm. Tỉ số là RP-BIT* / lưới:
+
+| Nhánh lưới | Cặp | Time RP-BIT* / lưới (s) | Tỉ số trung bình | Tỉ số trung vị | TB nhân theo cặp |
+|---|---:|---|---:|---:|---:|
+| `lattice_c4_l33` | 235 | 0,782 / 0,152 | 5,14 | 4,77 | 4,99 |
+| `lattice_safe_l33` | 250 | 0,798 / 0,169 | **4,71** | **4,39** | 4,55 |
+
+Khi nói "khoảng 4,4 lần" là nói tỉ số trung vị. Biên bản S6 ghi 4,39 cạnh hai thời gian trung bình 0,169 s và 0,798 s;
+tỉ số của hai trung bình đó là 4,71. Biên bản đó đã khóa nên không sửa.
+
+So với `lattice_safe_l33`, từng họ (RP-BIT* trừ lưới; tỉ số Time là RP-BIT* / lưới):
+
+| Họ | d (J₃₀) | APL | PRI | Tỉ số Time |
+|---|---:|---:|---:|---:|
+| traversable_hill | −0,004% | 0,00% | −0,01% | 4,50 |
+| ridge_pass | −0,092% | −1,92% | +3,14% | 3,13 |
+| rolling_terrain | −0,052% | +0,76% | −1,09% | 5,19 |
+| narrow_passage | −0,103% | +0,09% | 0,00% | 5,59 |
+| mixed_obstacles | −0,036% | +0,56% | −0,53% | 5,28 |
+
+Ở `ridge_pass`, RP-BIT* đi ngắn hơn nhưng PRI cao hơn lưới 3,14%. Vì vậy **không được nói RP-BIT* tốt hơn lưới ở mọi
+chỉ số**.
+
+**So với SEM-RRT*** (chỉ mô tả ở lượt này): SEM / RP-BIT* = 4,678 / 0,800 = 5,85 trên 248 cặp, RP-BIT* nhanh hơn ở
+248/248 cặp và đạt 10/10 kiểm tra của mục 5.3. SEM không an toàn ở 2/250 lượt (`mixed_obstacles_151006`) và chạm trần 20 s
+ở 1 lượt.
+
+**Bảng theo kiểu Table II của bài SEM-RRT*** (trung bình ± độ lệch chuẩn trên các đường hợp lệ của từng nhánh, không
+ghép cặp; bản đủ theo họ ở `TABLE2_STYLE.md`):
+
+| Phương pháp (250 lượt) | PSR ↑ | APL [m] ↓ | PRI ↓ | STI ↓ | Time [ms] ↓ |
+|---|---:|---:|---:|---:|---:|
+| SEM-RRT* | 99,2% (248/250) | 40,15 ± 8,28 | 3,87 ± 2,87 | 0,075 ± 0,076 | 4678 ± 3403 |
+| RP-BIT* | **100%** (250/250) | 39,89 ± 8,27 | 3,87 ± 2,86 | 0,003 ± 0,009 | 798 ± 298 |
+| `lattice_c4_l33` | 94% (235/250) | 39,57 ± 7,98 | 3,61 ± 2,47 | 0,003 ± 0,009 | 152 ± 29 |
+| `lattice_safe_l33` | **100%** (250/250) | 39,92 ± 8,18 | 3,84 ± 2,74 | 0,003 ± 0,009 | 169 ± 34 |
+
+APL, PRI và Time thấp của `lattice_c4_l33` **không so trực tiếp được**: nhánh này bỏ ba bản đồ mà nó không giải được.
+
+**So với dự đoán ghi trước** (mục 7):
+- Đúng: tiêu chí 1 đạt, `lattice_safe_l33` có PSR 250/250, d nằm trong khoảng −0,05% đến −0,13%, `c4` hỏng 6% ở
+  `ridge_pass` và `mixed_obstacles`, và phiên mất 2–3 giờ. Hai kết cục C và A đều nằm trong các khả năng đã nêu.
+- Lưới nhanh hơn 4,4–4,7 lần, gần mức "khoảng 5 lần" đã dự đoán.
+
+**Giới hạn.** Kết quả này chỉ so RP-BIT* với hai planner lưới do dự án tự dựng, trên địa hình tổng hợp. Kết cục C không
+chứng minh hai phương pháp tương đương, cũng không chứng minh RP-BIT* tốt hơn. Dù thế nào, paper cũng không được viết
+RP-BIT* "nhanh nhất".

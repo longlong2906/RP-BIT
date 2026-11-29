@@ -7,7 +7,8 @@ người dùng chấp nhận thay đổi đó cùng ngày. Held-out trên Kaggle
 nhánh chính đạt cả bốn tiêu chí, SEM / A5 = 6,20 (mục 6.11). Held-out thứ hai, trần 10 s, chỉ A5 và SEM-RRT*,
 cũng đạt cả ba tiêu chí đã đăng ký: SEM / A5 = 5,33 (mục 6.14). Ablation giai thừa 2⁴ (đăng ký ở mục 6.13) đã chạy:
 cả bốn cơ chế đều giảm Time mà không làm kém chất lượng; phần Shapley của C1, C2, C3, C4 là 46%, 34%, 13% và 7%
-(mục 6.15). Held-out so A5 với SEM-RRT* và PUTN ở trần 20 s đã đăng ký ngày 23/11/2026, chưa chạy (mục 6.16).
+(mục 6.15). Held-out so A5 với SEM-RRT* và PUTN ở trần 20 s (đăng ký ở mục 6.16) **không đạt**: 2a chỉ đạt 8/10 vì A5
+đi đường dài hơn SEM-RRT* (APL gộp +1,72%, cận trên +4,13%), dù tiêu chí 1 và 3 đạt (mục 6.17).
 
 ## 1. Mục tiêu và những gì giữ nguyên
 
@@ -187,7 +188,7 @@ python -B tools/analyze_rp_bit.py --input results/<thư mục>/dev_a5 --output r
 Chạy `ctest` từ PowerShell. Trong Git Bash, `safe_length_unit` và `safe_length_oracle` nạp nhầm DLL runtime của Git
 và báo lỗi giả (đã gặp ngày 21/11/2026; hai test đó đạt khi chạy lại từ PowerShell).
 
-## 6. Kết quả: dev ngày 21/11/2026 trên bản đồ đã thấy (6.1–6.9), held-out Kaggle ngày 22/11/2026 (6.11, 6.14, 6.15)
+## 6. Kết quả: dev ngày 21/11/2026 trên bản đồ đã thấy (6.1–6.9), held-out Kaggle ngày 22–23/11/2026 (6.11, 6.14, 6.15, 6.17)
 
 Mọi số do oracle Python độc lập tính lại từ bản đồ và point cloud gốc. SEM-RRT* là bản C++ của dự án, tự dừng theo
 đúng luật của A4. Time là thời gian solve tới lúc tự dừng; với A4 và A5 nó gồm dựng potential, BIT* và tinh chỉnh.
@@ -873,7 +874,7 @@ thấp hơn 1,06%.
 - Held-out này đã dùng: không chạy lại, không thêm seed, không gộp với các held-out trước; Time trên Kaggle không so
   với số đo trên Windows.
 
-### 6.16 Đăng ký held-out trên Kaggle: A5 so với SEM-RRT* và PUTN, trần 20 s (23/11/2026; chưa chạy)
+### 6.16 Đăng ký held-out trên Kaggle: A5 so với SEM-RRT* và PUTN, trần 20 s (23/11/2026; đã chạy, kết quả ở 6.17)
 
 Biên bản: `logs/a4_rpbit_a5_putn_20261123/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_putn_kaggle.json`.
 Người dùng yêu cầu sau ablation (6.15): so A5 với SEM-RRT* và PUTN, trần 20 s mỗi lượt. Trong hộp thoại, người dùng
@@ -915,22 +916,147 @@ Dự đoán ghi trước:
   khoảng 190 và 195/250 hoặc thấp hơn. Time trung bình của PUTN khoảng 10–20 s.
 - Phiên khoảng 4,5–6,5 giờ; có thể phải chạy tiếp ở phiên thứ hai (`PAUSED_TIME`).
 
+### 6.17 Kết quả held-out trên Kaggle: A5 so với SEM-RRT* và PUTN, trần 20 s (23/11/2026) — **không đạt**
+
+**Kết luận.** Tiêu chí 1 và 3 đạt, nhưng **tiêu chí 2a không đạt (8/10)**. Theo luật ở mục 6.16, claim A5 so với SEM-RRT*
+cần cả ba tiêu chí, nên **không có claim đó trên held-out này**. Hai kiểm tra hỏng đều là APL. Kết quả này phải được báo
+cáo cùng các held-out đạt, không được bỏ đi.
+
+**Lượt chạy và kiểm chứng.**
+- Kernel `notebook3793b3511b`, AMD EPYC 7B12, một phiên khoảng 4,6 giờ (10:33–15:11 UTC ngày 23/11). Thu thập chia bốn
+  đoạn trong cùng phiên.
+- Cổng trên Linux: 37/37 nhóm CTest. `smoke_a5_putn` thành công 24/28 và `gate_a5_putn` 17/20. Các lượt hỏng thuộc SEM-RRT*
+  hoặc PUTN, giống lần chạy thử ở 6.16; mọi lượt A5 đều thành công, 0 lỗi correctness. SEM Python và C++ trùng 10/10.
+- Held-out: đủ 1 000/1 000 verdict, 0 lỗi correctness, 850 lượt thành công. Mỗi lượt bắt đầu đúng một lần trên CPU 0,
+  không lúc nào hai lượt chạy cùng nhau. A5 được validate nghiêm ngặt 250/250.
+- Biên bản chạy ghi lúc 11:02:13 UTC, trước lượt held-out đầu tiên (11:04:44). Biên bản đăng ký (`cb4218e5…`), cấu hình và
+  cả 34 file nguồn trùng blob của commit `f268177`. Binary Linux trùng ở mọi chỗ ghi, và trùng binary của các lần 6.11,
+  6.14 và 6.15.
+- Output gốc không còn trong Downloads nên được tải lại từ Kaggle ngày 30/11/2026; checksum khớp. Báo cáo dựng lại trên
+  máy cục bộ bằng công cụ của chính commit `f268177` trùng báo cáo Kaggle ở mọi giá trị, chỉ khác đường dẫn thư mục.
+- Biên nhận: `logs/a4_rpbit_a5_putn_20261123/heldout_receipt.json`. Verdict và báo cáo ở
+  `results/a4_rpbit_a5_putn_kaggle_20261123/` và `reports/a4_rpbit_a5_putn_kaggle_20261123/heldout_a5_putn/` (gồm
+  `TABLE2_STYLE.md`). Chúng chỉ có trên máy. Kho trial thô 2,83 GB nằm trong
+  `C:\Users\Long\Downloads\notebook3793b3511b_output`.
+
+**Ba tiêu chí đã đăng ký** (A5 so với SEM-RRT*; trong ngoặc là cận trên một phía 95%):
+
+| Tiêu chí | Số liệu | Kết luận |
+|---|---|---|
+| 1. Đúng đắn | đủ 1 000 verdict, 0 lỗi correctness, validate nghiêm ngặt 250/250, PSR 250/250 | đạt |
+| 2a. Mười tiêu chí mục 5.3 | 8/10 | **không đạt** |
+| 3. Tốc độ | SEM / A5 = 3,180 / 0,621 = **5,13** (ngưỡng 5); nhanh hơn ở 246/249 cặp (ngưỡng 90%) | đạt |
+
+Hai kiểm tra không đạt trong 2a:
+
+| Kiểm tra | Số liệu | Ngưỡng |
+|---|---|---|
+| `apl_noninferior` | APL gộp +1,72%, cận trên **+4,13%** | cận trên < +1% |
+| `apl_target_lower` | hiệu APL trung bình theo cặp **+0,689 m** | < 0 |
+
+Tám kiểm tra còn lại đạt, trong đó PRI gộp −3,09% [−0,49%] và ΔJ₃₀ trung bình −1,034 [−0,855].
+
+**Vì sao APL hỏng.** Hai bản đồ `mixed_obstacles` đóng góp +2,02 điểm % vào hiệu APL gộp +1,72%. Ở cả 10 cặp, đường của
+A5 dài hơn nhiều nhưng có PRI và J₃₀ thấp hơn:
+
+| Bản đồ | APL A5 / SEM (m) | ΔAPL | ΔPRI | ΔJ₃₀ |
+|---|---|---:|---:|---:|
+| `mixed_obstacles_141010` | khoảng 58 / 37 | +55,3% | −44,4% | −0,43% |
+| `mixed_obstacles_141007` | khoảng 57 / 37 | +52,2% | −45,9% | −2,05% |
+
+A5 có J₃₀ thấp hơn SEM ở **249/249 cặp**, kể cả 10 cặp này, và đường ngắn hơn ở 188/249 cặp. J₃₀ ghép chiều dài với rủi ro,
+nên có thể chọn một đường dài hơn nhiều khi rủi ro giảm đủ. SEM-RRT* ở các cặp đó dừng trên đường ngắn hơn, có J₃₀ cao
+hơn. Dữ liệu cho thấy sự đánh đổi này, nhưng chưa tách được vai trò của λ = 33, luật dừng và phép tìm kiếm.
+
+Nếu bỏ hai bản đồ đó, hiệu APL gộp là −0,31%. Phép tính này được thực hiện **sau khi xem kết quả, chỉ để mô tả**. Nó
+không đổi kết luận và không được dùng để lập luận rằng A5 đạt 2a.
+
+**Thời gian** (giây, trung bình trên các lượt có đường an toàn của từng nhánh; tỉ số tính trên các cặp cùng an toàn):
+
+| Nhánh | Solve | Trước solve | Tổng | SEM / nhánh (solve) | SEM / nhánh (tổng) | Nhanh hơn SEM (solve) |
+|---|---:|---:|---:|---:|---:|---:|
+| `sem_native` | 3,180 | 0,134 | 3,314 | — | — | — |
+| **`a5_rpbit_l33_w4000`** | **0,620** | 0,153 | **0,773** | **5,13** | **4,29** | **246/249** |
+| `putn_slope35` | 14,583 | 0,082 | 14,665 | 0,23 | 0,24 | 3/181 |
+| `putn_source` | 16,950 | 0,083 | 17,033 | 0,19 | 0,20 | 0/170 |
+
+- Theo họ, SEM / A5 (solve): `rolling_terrain` 6,97; `narrow_passage` 5,92; `ridge_pass` 5,48; `traversable_hill` 4,17;
+  `mixed_obstacles` 3,40. Hai họ cuối dưới 5.
+- Tỉ số 5,13 là tỉ số hai trung bình. Tỉ số hai trung vị là **4,28**, trung bình nhân của tỉ số từng cặp là **4,19**.
+- A5 chậm hơn ở ba cặp: `mixed_obstacles_141007` (1,52 so với 1,14 s), `ridge_pass_141003` (0,94 so với 0,91 s) và
+  `ridge_pass_141010` (0,78 so với 0,72 s), đều ở planner seed 1416001.
+- Cả 250 lượt SEM-RRT* và cả 250 lượt A5 đều dừng do hội tụ.
+
+**A5 so với từng nhánh PUTN** (A5 − PUTN; trong ngoặc là cận trên một phía 95%). Chỉ tính trên các cặp cùng an toàn, và
+theo luật đã đăng ký thì **không có kết luận đạt/trượt chung**:
+
+| Nhánh | PSR PUTN | Cặp | ΔAPL gộp | ΔPRI gộp | ΔJ₃₀ | PUTN / A5 (solve) | Đạt |
+|---|---:|---:|---|---|---|---:|---:|
+| `putn_slope35` | 181/250 | 181 | +9,39% [+16,24%] | −43,44% [−38,69%] | −68,5 [−61,1] | 25,6 | 8/10 |
+| `putn_source` | 170/250 | 170 | +5,49% [+9,81%] | −40,05% [−33,15%] | −52,3 [−38,9] | 26,3 | 8/10 |
+
+Cả hai đều trượt `apl_noninferior` và `apl_target_lower`: PUTN đi đường ngắn hơn nhưng PRI cao hơn nhiều, vì nó không tối
+ưu trường rủi ro SEM. A5 nhanh hơn ở mọi cặp (181/181 và 170/170). PUTN là bản port tĩnh do dự án tự dựng.
+
+- `putn_source` hỏng cả 50 lượt `ridge_pass`, 20 lượt `rolling_terrain` và 10 lượt `mixed_obstacles`. Trong 80 lượt đó,
+  35 lượt có đầu mút mà PUTN không chấp nhận (`INVALID_NATIVE_ENDPOINTS`), 40 lượt hết giờ mà chưa có đường, và 5 lượt
+  có đường cuối không an toàn.
+- `putn_slope35` có đường không an toàn ở cả 50 lượt `mixed_obstacles`, 16 lượt `ridge_pass` và 3 lượt `narrow_passage`.
+
+**Lượt an toàn theo họ bản đồ** (trên 50 lượt):
+
+| Họ | SEM-RRT* | A5 | `putn_slope35` | `putn_source` |
+|---|---:|---:|---:|---:|
+| traversable_hill | 50 | 50 | 50 | 50 |
+| ridge_pass | 50 | 50 | 34 | 0 |
+| rolling_terrain | 50 | 50 | 50 | 30 |
+| narrow_passage | 50 | 50 | 47 | 50 |
+| mixed_obstacles | 49 | 50 | 0 | 40 |
+
+SEM-RRT* hỏng 1 lượt (`mixed_obstacles_141001`, seed 1416003): đường cuối không an toàn vì thiếu điểm đỡ
+(`missing_sem_support`), không phải lỗi correctness. A5 có đường an toàn ở slot đó.
+
+**Bảng theo kiểu Table II của bài SEM-RRT*** (trung bình ± độ lệch chuẩn trên các đường hợp lệ của từng nhánh, không
+ghép cặp; bản đủ theo họ ở `TABLE2_STYLE.md`):
+
+| Phương pháp (250 lượt) | PSR ↑ | APL [m] ↓ | PRI ↓ | STI ↓ | Time [ms] ↓ |
+|---|---:|---:|---:|---:|---:|
+| SEM-RRT* | 99,6% (249/250) | 40,01 ± 9,11 | 4,13 ± 2,50 | 0,076 ± 0,074 | 3180 ± 2636 |
+| A5 / RP-BIT* | **100%** (250/250) | 40,68 ± 9,73 | **4,00 ± 2,45** | **0,003 ± 0,009** | **620 ± 266** |
+| `putn_slope35` | 72,4% (181/250) | **34,73 ± 1,36** | 6,98 ± 3,02 | 0,010 ± 0,019 | 14583 ± 4256 |
+| `putn_source` | 68,0% (170/250) | 38,78 ± 8,69 | 4,55 ± 1,38 | 0,090 ± 0,083 | 16950 ± 5025 |
+
+APL, PRI và STI của hai nhánh PUTN chỉ tính trên các bản đồ mà chúng có đường an toàn. Vì vậy **không so trực tiếp các
+số này với hai hàng đầu**; hãy dùng bảng ghép cặp ở trên.
+
+**So với kỳ vọng ghi trước** (mục 6.16):
+- **Đúng:** tiêu chí 1 và 3 đạt; hai nhánh PUTN đều đạt 8/10 và trượt đúng hai tiêu chí APL; PSR của PUTN là 181 và
+  170/250, Time trung bình 14,6 và 17,0 s; `putn_source` hỏng cả 50 lượt `ridge_pass`, `putn_slope35` không an toàn ở cả
+  50 lượt `mixed_obstacles`; phiên mất khoảng 4,6 giờ.
+- **Sai:** dự đoán `pri_target_lower` dễ trượt nhất, nhưng tiêu chí này đạt. **Hai kiểm tra APL bị trượt thì không được dự
+  đoán.** Tỉ số thời gian 5,13 thấp hơn khoảng 5,3–6,3 đã nêu, dù vẫn trên ngưỡng 5.
+
 ## 7. Hạn chế đã biết
 
 - **C3, C4 được thiết kế lại sau khi xem probe trên bản đồ dev.** Held-out (mục 6.11) là lần thử đầu tiên của chúng
   trên bản đồ chưa thấy, và nhánh chính đạt cả bốn tiêu chí. Held-out 10 s (mục 6.14) là lần thứ hai, cũng đạt.
-  Ablation (mục 6.15) là lần thứ ba; ở đó C3 và C4 đều giảm Time mà không làm kém chất lượng. Các số ở mục 6.1–6.9 vẫn
-  chỉ từ bản đồ đã thấy.
-- **Mục tiêu 7–10 lần không đạt.** Tỉ số gộp là 6,28 trên dev, 6,20 trên held-out 20 s, 5,33 trên held-out 10 s và
-  5,54 ở ô 1111 của ablation (chỉ báo, không chấm). Có họ dưới 5: trên dev là `traversable_hill` 3,91 và
+  Ablation (mục 6.15) là lần thứ ba; ở đó C3 và C4 đều giảm Time mà không làm kém chất lượng. Held-out cạnh PUTN (mục
+  6.17) là lần thứ tư và **không đạt**. Các số ở mục 6.1–6.9 vẫn chỉ từ bản đồ đã thấy.
+- **Held-out cạnh PUTN không đạt 2a (mục 6.17).** APL gộp dài hơn SEM-RRT* 1,72% (cận trên +4,13%, ngưỡng +1%), chủ yếu
+  do hai bản đồ `mixed_obstacles`, nơi đường của A5 dài hơn hẳn nhưng có PRI và J₃₀ thấp hơn. Không được viết rằng A5 luôn giữ APL không kém
+  SEM-RRT*, hay rằng mọi held-out đều đạt.
+- **Mục tiêu 7–10 lần không đạt.** Tỉ số gộp là 6,28 trên dev, 6,20 trên held-out 20 s, 5,33 trên held-out 10 s,
+  5,54 ở ô 1111 của ablation (chỉ báo, không chấm) và 5,13 trên held-out cạnh PUTN (mục 6.17). Có họ dưới 5: trên
+  held-out cạnh PUTN là `mixed_obstacles` 3,40 và `traversable_hill` 4,17; trên dev là `traversable_hill` 3,91 và
   `narrow_passage` 4,58; trên held-out 20 s là `traversable_hill` 4,78 và `ridge_pass` 4,14; trên held-out 10 s là
   `traversable_hill` 4,24; trong ablation là `narrow_passage` 4,21 và `traversable_hill` 4,41.
 - **Tỉ số 6,28 chỉ tính thời gian solve.** Tính cả phần trước đồng hồ solve, tỉ số là 5,26 sau mục 6.8 và 6.9; ở
   lượt dev đầu là 3,28. Phần trước solve vẫn gồm băm file để kiểm toàn vẹn ở cả hai pipeline. Trên held-out 20 s:
-  6,20 chỉ tính solve, 4,95 tính cả phần trước solve; trên held-out 10 s: 5,33 và 4,39.
+  6,20 chỉ tính solve, 4,95 tính cả phần trước solve; trên held-out 10 s: 5,33 và 4,39; trên held-out cạnh PUTN:
+  5,13 và 4,29.
 - **Tỉ số giữa hai trung bình chịu ảnh hưởng của các lượt SEM dài.** Trên held-out 20 s, tỉ số hai trung vị là 4,92 và
   trung bình nhân của tỉ số từng cặp là 5,00 (mục 6.11); trên held-out 10 s là 5,50 và 4,91 (mục 6.14); ở ô 1111 của
-  ablation là 4,44 và 4,69 (mục 6.15).
+  ablation là 4,44 và 4,69 (mục 6.15); trên held-out cạnh PUTN là 4,28 và 4,19 (mục 6.17).
 - **A4 với M = 5 đã đạt 0,448 s** nhờ cửa sổ ngắn 1 000 mẫu; A5 chính chỉ nhanh hơn nó ở 48/75 cặp. Lợi ích của A5
   chính là đạt thời gian đó mà vẫn giữ cửa sổ kiểm chứng 4 000 mẫu, đối xứng với luật dừng của SEM.
 - **C2 phụ thuộc địa hình.** Trên dev và trong ablation, mọi cạnh đều được chứng nhận vì địa hình thoải so với trần
