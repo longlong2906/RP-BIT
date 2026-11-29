@@ -13,7 +13,8 @@ from pathlib import Path
 from corridor_v3_validation import risk_metrics
 from corridor_v4_execution import file_hash, read
 from pri_portfolio_validation import sharp_turns
-from rp_bit_protocol import A5, A5_SWITCHES, LATTICE, NATIVE_KINDS, PUTN
+from rp_bit_protocol import (A5, A5_SWITCHES, LATTICE, NATIVE_KINDS, OMPL, OMPL_KEYS, OMPL_PLANNERS, OMPL_UNIT,
+                             PUTN)
 from run_safe_length import _csv_path, _events
 from sem_exposure_validation import objective_metrics, validate_geometry
 
@@ -137,6 +138,68 @@ def _lattice_checks(request, worker, usable):
             or (worker.get("planner_status") == "EXACT_SOLUTION") != published
             or (variant == "c4" and worker.get("lattice_step_checks") != 0)):
         errors.append("rp_lattice_publication_inconsistent")
+    return errors
+
+
+OMPL_STOPS = ("CONVERGED_NO_IMPROVEMENT", "TIME_BUDGET", "LOWER_BOUND_REACHED", "ANALYTIC_IDENTITY_QUERY", "INVALID_QUERY")
+
+
+def _ompl_checks(request, worker, usable):
+    """The registered OMPL planner ran with the registered options, its bounds and costs held on every incumbent,
+    nothing was published after the budget, and its convergence stop follows from its own unit log."""
+    errors, options = [], request["rp_ompl"]
+    if worker.get("requested_rp_ompl") != options:
+        errors.append("requested_rp_ompl_mismatch")
+    effective, status = worker.get("effective_rp_ompl") or {}, worker.get("planner_status")
+    # An invalid query ends before the planner exists.
+    built = status not in ("INVALID_START", "INVALID_GOAL")
+    planner = (worker.get("effective_policy") or {}).get("planner_class")
+    if (any(effective.get(key) != options[key] for key in OMPL_KEYS) or effective.get("unit_samples") != OMPL_UNIT
+            or (built and (planner != OMPL_PLANNERS[options["planner"]] or not worker.get("planner_params")))):
+        errors.append("effective_rp_ompl_mismatch")
+    counters = worker.get("rp_counters") or {}
+    if counters.get("heuristic_violations") != 0:
+        errors.append("heuristic_bound_violation_on_incumbent")
+    if counters.get("cost_mismatches") != 0:
+        errors.append("planner_cost_differs_from_objective")
+    if counters.get("potential_evaluations") != 0:
+        errors.append("baseline_used_risk_potential")
+    origins = {event.get("event_origin") for event in usable}
+    if not options["refine"] and "rp_refinement" in origins:
+        errors.append("refinement_event_with_refine_off")
+    if (origins - {"ompl_intermediate_solution_callback", "rp_refinement"}
+            or len(usable) != worker.get("improvement_count") or (status == "EXACT_SOLUTION") != bool(usable)):
+        errors.append("rp_ompl_publication_inconsistent")
+    log, eps, window = worker.get("unit_log") or [], effective.get("stop_relative_eps"), options["window_samples"]
+    lag = 0 if options["planner"] == "informed_rrtstar" else 1   # the newest batch is drawn but not searched
+    reference, stale, searched, unit, consistent = math.inf, 0, 0, 0, finite(eps)
+    for entry in log if consistent else []:
+        consistent = (type(entry.get("unit")) is int and entry["unit"] > unit
+                      and entry.get("searched_samples") == OMPL_UNIT * (entry["unit"] - lag))
+        if not consistent:
+            break
+        completed, published = entry["searched_samples"] - searched, entry.get("published_J")
+        searched, unit = entry["searched_samples"], entry["unit"]
+        if window and published is not None:
+            threshold = reference * (1 - eps)
+            if finite(threshold) and abs(published - threshold) <= 1e-9 * threshold:
+                # The published J was serialised to JSON: do not second-guess a decision made on the last digit.
+                stale = entry.get("stale_samples")
+                reference = published if stale == 0 else reference
+            elif published < threshold:
+                reference, stale = published, 0
+            else:
+                stale += completed
+        consistent = entry.get("stale_samples") == stale
+        if not consistent:
+            break
+    stop = worker.get("termination_reason")
+    full = bool(window and log and finite(log[-1].get("stale_samples")) and log[-1]["stale_samples"] >= window)
+    early = any(finite(entry.get("stale_samples")) and window and entry["stale_samples"] >= window for entry in log[:-1])
+    wall = worker.get("actual_solve_wall_s")
+    if (not consistent or early or stop not in OMPL_STOPS or (stop == "CONVERGED_NO_IMPROVEMENT") != full
+            or (stop == "TIME_BUDGET" and not (finite(wall) and wall >= request["planning_budget_s"]))):
+        errors.append("rp_ompl_stop_inconsistent")
     return errors
 
 
@@ -337,6 +400,8 @@ def validate_trial(directory, entry, info, config, *, oracle, field, full=False)
         errors.extend(_a5_checks(request, worker, usable))
     if kind == LATTICE:
         errors.extend(_lattice_checks(request, worker, usable))
+    if kind == OMPL:
+        errors.extend(_ompl_checks(request, worker, usable))
     if kind == "sem_refine":
         errors.extend(_replay_checks(directory, entry, request, worker, config["methods"][entry["method"]]))
         row["replay"] = _replay_summary(worker)
@@ -351,7 +416,7 @@ def validate_trial(directory, entry, info, config, *, oracle, field, full=False)
         # only a disagreement between the two independent verdicts is.
         if not strict["correctness_errors"] and bool(strict["success"]) != safe:
             errors.append("strict_and_fast_verdicts_disagree")
-        if kind in ("rp_bit", "sem_refine", A5, LATTICE):
+        if kind in ("rp_bit", "sem_refine", A5, LATTICE, OMPL):
             row["events_j_sem"] = [[e["elapsed_s"], scored(e).get("j_sem")] for e in usable]
     row["success"] = safe and not errors
     row["attained_safe"] = row["success"]

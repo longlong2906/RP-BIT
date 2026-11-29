@@ -1,0 +1,64 @@
+{
+  "protocol_id": "a4_rpbitstar_v1",
+  "schema_version": 1,
+  "safety": {"risk_cap": 40.0, "slope_cap_deg": 35.0},
+  "execution": {
+    "cores": [2],
+    "validation_cores": [4, 6, 8, 10],
+    "process_watchdog_s": 600.0,
+    "reserve_bytes_per_worker": 419430400,
+    "retry_started_trials": false
+  },
+  "analysis": {
+    "baseline": "sem_native",
+    "checkpoints_s": [0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0],
+    "sem_equivalent_lambda": 30.0,
+    "noninferiority_margin": 0.01,
+    "bootstrap_replicates": 20000,
+    "bootstrap_seed": 61016,
+    "contrasts": [
+      ["a5_rpbit_l33_w4000", "ompl_bit_l33"],
+      ["a5_rpbit_l33_w4000", "ompl_abit_l33"],
+      ["a5_rpbit_l33_w4000", "ompl_ait_l33"],
+      ["a5_rpbit_l33_w4000", "ompl_irrt_l33"],
+      ["a5_rpbit_l33_w4000", "ompl_bit_l33_refine"],
+      ["a5_rpbit_l33_w4000", "ompl_abit_l33_refine"],
+      ["a5_rpbit_l33_w4000", "ompl_ait_l33_refine"],
+      ["a5_rpbit_l33_w4000", "ompl_irrt_l33_refine"],
+      ["a5_rpbit_l33_w4000", "sem_refine_l33"],
+      ["a5_rpbit_l33_w4000", "lattice_safe_l33"]
+    ]
+  },
+  "methods": {
+    "sem_native": {"kind": "sem_native", "engine": "cpp", "convergence_stop": {"relative_eps": 0.001, "window_iterations": 4000}},
+    "sem_refine_l33": {"kind": "sem_refine", "source": "sem_native", "lambda": 33.0, "refine_at_s": [0.5, 1.0, 2.0, 5.0, 10.0, 20.0]},
+    "a5_rpbit_l33_w4000": {"kind": "rp_bit_a5", "lambda": 33.0, "refine": true, "window_samples": 4000, "batch_min": 500, "batch_growth": true, "fast_validity": true, "lazy_refine": true, "seed": true},
+    "lattice_safe_l33": {"kind": "rp_lattice", "lambda": 33.0, "variant": "safe"},
+    "ompl_bit_l33": {"kind": "rp_ompl", "lambda": 33.0, "planner": "bitstar", "refine": false, "window_samples": 4000},
+    "ompl_abit_l33": {"kind": "rp_ompl", "lambda": 33.0, "planner": "abitstar", "refine": false, "window_samples": 4000},
+    "ompl_ait_l33": {"kind": "rp_ompl", "lambda": 33.0, "planner": "aitstar", "refine": false, "window_samples": 4000},
+    "ompl_irrt_l33": {"kind": "rp_ompl", "lambda": 33.0, "planner": "informed_rrtstar", "refine": false, "window_samples": 4000},
+    "ompl_bit_l33_refine": {"kind": "rp_ompl", "lambda": 33.0, "planner": "bitstar", "refine": true, "window_samples": 4000},
+    "ompl_abit_l33_refine": {"kind": "rp_ompl", "lambda": 33.0, "planner": "abitstar", "refine": true, "window_samples": 4000},
+    "ompl_ait_l33_refine": {"kind": "rp_ompl", "lambda": 33.0, "planner": "aitstar", "refine": true, "window_samples": 4000},
+    "ompl_irrt_l33_refine": {"kind": "rp_ompl", "lambda": 33.0, "planner": "informed_rrtstar", "refine": true, "window_samples": 4000}
+  },
+  "phases": {
+    "smoke_ompl_dev": {
+      "maps": "smoke", "map_seeds": [101],
+      "planner_seeds": [11], "planning_budget_s": 2.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "sem_refine_l33", "a5_rpbit_l33_w4000", "lattice_safe_l33",
+                  "ompl_bit_l33", "ompl_abit_l33", "ompl_ait_l33", "ompl_irrt_l33",
+                  "ompl_bit_l33_refine", "ompl_abit_l33_refine", "ompl_ait_l33_refine", "ompl_irrt_l33_refine"]
+    },
+    "dev_ompl": {
+      "maps": "dev", "map_seeds": [41001, 41002, 41003],
+      "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
+      "primary_method": "a5_rpbit_l33_w4000",
+      "methods": ["sem_native", "sem_refine_l33", "a5_rpbit_l33_w4000", "lattice_safe_l33",
+                  "ompl_bit_l33", "ompl_abit_l33", "ompl_ait_l33", "ompl_irrt_l33",
+                  "ompl_bit_l33_refine", "ompl_abit_l33_refine", "ompl_ait_l33_refine", "ompl_irrt_l33_refine"]
+    }
+  }
+}

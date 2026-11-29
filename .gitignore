@@ -24,6 +24,7 @@
 !/docs/A4_RP_BITSTAR.md
 !/docs/A5_RP_BITSTAR.md
 !/docs/RP_LATTICE_BASELINE.md
+!/docs/RP_OMPL_BASELINES.md
 !/docs/EXPERIMENT_SPEC.md
 !/docs/IMPLEMENTATION_PLAN.md
 
@@ -57,6 +58,9 @@
 !/logs/a4_rpbit_lattice_20261128/
 /logs/a4_rpbit_lattice_20261128/*
 !/logs/a4_rpbit_lattice_20261128/registration.json
+!/logs/a4_rpbit_ompl_20261129/
+/logs/a4_rpbit_ompl_20261129/*
+!/logs/a4_rpbit_ompl_20261129/registration.json
 !/logs/sem_cpp_20261117/
 /logs/sem_cpp_20261117/*
 !/logs/sem_cpp_20261117/dev_equivalence/

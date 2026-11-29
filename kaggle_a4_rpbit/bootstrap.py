@@ -180,9 +180,11 @@ def hardware(campaign, cores):
     return body
 
 
-def gate_verdict(directory, config, name):
+def gate_verdict(directory, config, name, all_completed=False):
     """A gate passes with complete strict verdicts, no correctness error, every A4 and A5 trial successful and,
-    under a fixed SEM budget, every SEM run having done the whole iteration budget."""
+    under a fixed SEM budget, every SEM run having done the whole iteration budget. With all_completed, every
+    process of every method must also have completed with a worker record: a crash, a watchdog stop or a replay
+    without its source fails the gate, while a completed run without a solution stays a result."""
     manifest, summary = read(directory / 'manifest.json'), read(directory / 'summary_full.json')
     work = config['phases'][name].get('sem_work_iterations')
     kind = lambda row: config['methods'][row['method']]['kind']
@@ -201,9 +203,16 @@ def gate_verdict(directory, config, name):
             problems.append(f"{row['trial_id']}: A5 trial not successful")
         if kind(row) == 'sem_native' and work and row.get('iterations') != work:
             problems.append(f"{row['trial_id']}: SEM did {row.get('iterations')} of {work} iterations")
+        if all_completed and (row.get('execution_status') != 'COMPLETED' or row.get('unavailable_reason')):
+            problems.append(f"{row['trial_id']}: process {row.get('execution_status')} {row.get('unavailable_reason') or ''}".rstrip())
     times = {k: [round(r['solve_time_s'], 3) for r in rows if kind(r) == k and isinstance(r.get('solve_time_s'), (int, float))]
              for k in protocol.KINDS}
+    by_method = {}
+    for row in rows:
+        if isinstance(row.get('solve_time_s'), (int, float)):
+            by_method.setdefault(row['method'], []).append(round(row['solve_time_s'], 3))
     return dict(phase=name, passed=not problems, problems=problems, planned=summary['planned'],
+                solve_time_by_method_s=by_method,
                 validated=summary['validated'], success=summary['success'],
                 correctness_failures=summary['correctness_failures'], config_sha256=manifest['config_sha256'],
                 binary_sha256=manifest['binary_sha256'], sem_work_iterations=work,

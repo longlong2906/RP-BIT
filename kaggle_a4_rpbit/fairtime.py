@@ -6,8 +6,8 @@ of SEM-RRT* on the gate maps -> record -> held-out collection in checkpointed ch
 validation of the primary method -> reports -> stop. Registrations: EXPERIMENTS (fairtime:
 logs/a4_rpbit_fairtime_20261117, selfstop: logs/a4_rpbit_selfstop_20261117, putn: logs/a4_rpbit_putn_20261119,
 a5: logs/a4_rpbit_a5_heldout_20261122, a5_10s: logs/a4_rpbit_a5_10s_20261122, a5_ablation:
-logs/a4_rpbit_a5_ablation_20261122, a5_putn: logs/a4_rpbit_a5_putn_20261123, lattice: logs/a4_rpbit_lattice_20261128);
-a started trial is never retried. A spent registration (run on Kaggle; its frozen sources were edited afterwards and stay
+logs/a4_rpbit_a5_ablation_20261122, a5_putn: logs/a4_rpbit_a5_putn_20261123, lattice: logs/a4_rpbit_lattice_20261128,
+ompl: logs/a4_rpbit_ompl_20261129); a started trial is never retried. A spent registration (run on Kaggle; its frozen sources were edited afterwards and stay
 at its `spent` commit) is checked on its config and phases only and is never run again.
 """
 from __future__ import annotations
@@ -103,9 +103,24 @@ EXPERIMENTS = dict(
                  identity_gate=dict(IDENTITY_GATE, phase='gate_lattice'), record='rp_lattice_heldout_record_v1',
                  module='kaggle_a4_rpbit.lattice',
                  ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit', 'rp_lattice_core', 'rp_lattice_worker'),
-                 a5_verdict='tools/analyze_rp_bit_lattice.py', seed_identity=True,
+                 a5_verdict='tools/analyze_rp_bit_lattice.py', seed_identity=True, spent='f9e84aa',
                  strict=('a5_rpbit_l33_w4000', 'lattice_c4_l33', 'lattice_safe_l33'),
-                 title='Baseline lưới + rpRefine so với RP-BIT* và SEM-RRT* C++, trần 20 s, Kaggle `heldout_lattice`'))
+                 title='Baseline lưới + rpRefine so với RP-BIT* và SEM-RRT* C++, trần 20 s, Kaggle `heldout_lattice`'),
+    # OMPL's BIT*, ABIT*, AIT* and Informed RRT* on RP-BIT*'s J, raw and with rpRefine, and SEM-RRT* + rpRefine beside
+    # RP-BIT* (the A5 primary), the self-stop SEM-RRT* and the safe lattice arm, 20 s cap, fresh seeds
+    # (logs/a4_rpbit_ompl_20261129); CTest set of lattice plus the replay, OMPL patch and baseline tests; the gates also
+    # require every process to complete; the verdict reads the registered W / L / U rule (tools/analyze_rp_bit_ompl.py).
+    ompl=dict(config=ROOT / 'configs/a4_rpbitstar_v1_ompl_kaggle.json',
+              registration=ROOT / 'logs/a4_rpbit_ompl_20261129/registration.json',
+              heldout='heldout_ompl', gates=('smoke_ompl', 'gate_ompl'),
+              identity_gate=dict(IDENTITY_GATE, phase='gate_ompl'), record='rp_ompl_heldout_record_v1',
+              module='kaggle_a4_rpbit.ompl',
+              ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit', 'rp_lattice_core', 'rp_lattice_worker',
+                                      'rp_refine_replay_worker', 'ompl_policies', 'aitstar_paper_formulas',
+                                      'rp_ompl_core', 'rp_ompl_worker'),
+              a5_verdict='tools/analyze_rp_bit_ompl.py', all_completed=True,
+              strict=('a5_rpbit_l33_w4000', 'sem_refine_l33', 'lattice_safe_l33'),
+              title='RP-BIT* so với planner OMPL cùng J₃₃ và SEM-RRT* + rpRefine, trần 20 s, Kaggle `heldout_ompl`'))
 
 
 def check_registration(config_path, config, experiment=EXPERIMENTS['fairtime']):
@@ -235,7 +250,7 @@ def pipeline(args, campaign, output, python, env, started, work_epoch, hard_dead
             return
         base.status(campaign, 'RUNNING', phase=name)
         run_phase(name, '--full-validation')
-        verdict = base.gate_verdict(results / name, config, name)
+        verdict = base.gate_verdict(results / name, config, name, all_completed=experiment.get('all_completed', False))
         if experiment.get('path_identity'):
             verdict = path_identity(verdict, results / name)
         if experiment.get('seed_identity'):

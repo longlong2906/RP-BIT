@@ -125,6 +125,20 @@ class NotebookTests(unittest.TestCase):
                      package_notebook.LATTICE_REGISTRATION):
             self.assertIn(text, intro)
 
+    def test_ompl_notebook(self):
+        notebook = package_notebook.create_notebook('payload.b64', '3' * 64, package_notebook.PROFILES['ompl'])
+        code = [''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code']
+        for index, source in enumerate(code):
+            compile(source, f'cell{index}', 'exec')
+        self.assertIn('map seeds 161001-161010', code[1])
+        self.assertIn("'kaggle_a4_rpbit.ompl'", code[2])
+        self.assertIn("reports/heldout_ompl/REPORT.md", code[2])
+        intro = ''.join(notebook['cells'][0]['source'])
+        for text in ('1 800 lượt', '20 s', '41 nhóm CTest', 'OMPL_VERDICT.md', 'ompl_ait_l33', 'sem_refine_l33',
+                     'lattice_safe_l33', package_notebook.OMPL_REGISTRATION):
+            self.assertIn(text, intro)
+        self.assertNotIn('SESSION_ESTIMATE', intro)
+
     def test_cells_compile_and_carry_the_registered_identity(self):
         notebook = package_notebook.create_notebook('payload.b64', 'a' * 64)
         code = [''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code']
@@ -179,14 +193,23 @@ class PayloadTests(unittest.TestCase):
                 'configs/a4_rpbitstar_v1_lattice_kaggle.json', 'kaggle_a4_rpbit/lattice.py', package_notebook.LATTICE_REGISTRATION,
                 'src/RpLattice.cpp', 'include/terrain25d/RpLattice.hpp', 'apps/RpLatticeWorker.inc', 'cmake/RpLatticeTargets.cmake',
                 'tests/integration/rp_lattice_tests.cpp', 'tests/test_rp_lattice_worker.py', 'tools/analyze_rp_bit_lattice.py',
-                'tools/sem_exposure_validation.py', 'docs/RP_LATTICE_BASELINE.md')
+                'tools/sem_exposure_validation.py', 'docs/RP_LATTICE_BASELINE.md',
+                # OMPL baselines and SEM-RRT* + rpRefine beside RP-BIT*, with the two OMPL patches of the build
+                'configs/a4_rpbitstar_v1_ompl_kaggle.json', 'kaggle_a4_rpbit/ompl.py', package_notebook.OMPL_REGISTRATION,
+                'src/RpOmpl.cpp', 'include/terrain25d/RpOmpl.hpp', 'apps/RpOmplWorker.inc', 'cmake/RpOmplTargets.cmake',
+                'tests/integration/rp_ompl_tests.cpp', 'tests/test_rp_ompl_worker.py', 'tools/analyze_rp_bit_ompl.py',
+                'apps/RpRefineReplayWorker.inc', 'cmake/RpRefineReplayTargets.cmake', 'tests/test_rp_refine_replay_worker.py',
+                'tests/integration/aitstar_patch_tests.cpp', 'tests/integration/ompl_tests.cpp',
+                'patches/ompl-1.7.0-aitstar-paper-formulas.patch',
+                'patches/ompl-1.7.0-rrtstar-admissible-terrain-heuristic.patch', 'tools/apply_aitstar_patch.py',
+                'tools/apply_rrtstar_patch.py', 'tools/build_dependencies.py', 'docs/RP_OMPL_BASELINES.md')
 
     def test_payload_holds_the_registered_sources_only(self):
         catalog = ROOT / '_bundle_catalog.json'
         if catalog.is_file():  # inside the extracted Kaggle payload: membership only, CTest may add files
             names = set(json.loads(catalog.read_text(encoding='utf-8'))['files'])
         else:  # the current delivery; the spent held-out delivery predates the C++ port
-            names = {path.relative_to(ROOT).as_posix() for path in package_notebook.source_files(package_notebook.PROFILES['lattice'])}
+            names = {path.relative_to(ROOT).as_posix() for path in package_notebook.source_files(package_notebook.PROFILES['ompl'])}
         self.assertFalse(set(self.REQUIRED) - names)
         self.assertFalse([name for name in names if name.startswith(('results/', 'build', 'dist/', 'runs/'))])
 
@@ -266,11 +289,13 @@ class ControllerTests(unittest.TestCase):
             fairtime.main(['--started-epoch', '0', '--session-seconds', '10'], experiment='a5_ablation')
         with self.assertRaises((RuntimeError, ValueError)):
             fairtime.main(['--started-epoch', '0', '--session-seconds', '10'], experiment='lattice')
+        with self.assertRaises((RuntimeError, ValueError)):
+            fairtime.main(['--started-epoch', '0', '--session-seconds', '10'], experiment='ompl')
 
     def test_a_spent_registration_is_never_run_again(self):
         import argparse
         spent = sorted(name for name, experiment in fairtime.EXPERIMENTS.items() if experiment.get('spent'))
-        self.assertEqual(spent, ['a5', 'a5_10s', 'a5_ablation', 'a5_putn'])
+        self.assertEqual(spent, ['a5', 'a5_10s', 'a5_ablation', 'a5_putn', 'lattice'])
         for name in spent:
             with self.assertRaisesRegex(ValueError, 'spent registration'):
                 fairtime.pipeline(argparse.Namespace(experiment=name), *[None] * 7)
@@ -732,7 +757,7 @@ class LatticeControllerTests(unittest.TestCase):
         # Sources: the files the A5 held-out froze (some edited since, for this baseline) plus the lattice files.
         self.assertEqual(set(registered['source_sha256']) - set(read(a5['registration'])['source_sha256']), self.LATTICE_SOURCES)
         self.assertEqual((self.experiment['a5_verdict'], self.experiment['strict']), ('tools/analyze_rp_bit_lattice.py', self.ARMS))
-        self.assertTrue(self.experiment['seed_identity'] and not self.experiment.get('spent'))
+        self.assertTrue(self.experiment['seed_identity'])
         gate, heldout = self.experiment['identity_gate'], self.experiment['heldout']
         self.assertEqual({k: v for k, v in gate.items() if k != 'phase'}, {k: v for k, v in fairtime.IDENTITY_GATE.items() if k != 'phase'})
         self.assertIn(gate['phase'], self.experiment['gates'])
@@ -752,11 +777,7 @@ class LatticeControllerTests(unittest.TestCase):
             path.write_text(json.dumps(changed), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'differs from the registration'):
                 fairtime.check_registration(path, changed, self.experiment)
-        real = fairtime.file_hash
-        for name, path in (('RpLattice.cpp', 'src/RpLattice.cpp'), ('analyze_rp_bit_lattice.py', 'tools/analyze_rp_bit_lattice.py')):
-            with mock.patch.object(fairtime, 'file_hash', lambda p, name=name: '0' * 64 if Path(p).name == name else real(p)):
-                with self.assertRaisesRegex(ValueError, 'source differs from the registration: ' + path):
-                    fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+        check_spent(self, self.experiment)
 
     def test_gate_rules(self):
         entries = protocol.inventory(self.config, 'gate_lattice')
@@ -811,6 +832,103 @@ class LatticeControllerTests(unittest.TestCase):
             out = gate(**change)
             self.assertFalse(out['passed'], change)
             self.assertEqual(out['c4_equals_rp_bit_seed']['checked'], 5)
+
+
+class OmplControllerTests(unittest.TestCase):
+    """Same controller with the OMPL baseline registration: twelve methods, 20 s cap, fresh seeds."""
+    PRIMARY = 'a5_rpbit_l33_w4000'
+    STRICT = (PRIMARY, 'sem_refine_l33', 'lattice_safe_l33')
+    OMPL_SOURCES = {'src/RpOmpl.cpp', 'include/terrain25d/RpOmpl.hpp', 'apps/RpOmplWorker.inc', 'cmake/RpOmplTargets.cmake',
+                    'tools/analyze_rp_bit_ompl.py', 'apps/RpRefineReplayWorker.inc', 'cmake/RpRefineReplayTargets.cmake',
+                    'src/OmplIntegration.cpp', 'include/terrain25d/OmplIntegration.hpp',
+                    'patches/ompl-1.7.0-aitstar-paper-formulas.patch',
+                    'patches/ompl-1.7.0-rrtstar-admissible-terrain-heuristic.patch',
+                    'tools/apply_aitstar_patch.py', 'tools/apply_rrtstar_patch.py', 'tools/build_dependencies.py'}
+
+    def setUp(self):
+        self.experiment = fairtime.EXPERIMENTS['ompl']
+        self.config = protocol.load_config(self.experiment['config'])
+
+    def test_registration_and_constants(self):
+        registered = fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+        self.assertEqual(registered['planned_trials'], {'smoke_ompl': 84, 'gate_ompl': 60, 'heldout_ompl': 1800})
+        lattice = fairtime.EXPERIMENTS['lattice']
+        tests = self.experiment['ctest']
+        self.assertEqual((len(set(tests)), len(tests), tests[:36]), (41, 41, lattice['ctest']))
+        for name, file in (('rp_ompl_core', 'RpOmplTargets'), ('rp_ompl_worker', 'RpOmplTargets'),
+                           ('rp_refine_replay_worker', 'RpRefineReplayTargets'), ('ompl_policies', 'OmplTargets'),
+                           ('aitstar_paper_formulas', 'OmplTargets')):
+            self.assertIn(name, tests)
+            self.assertRegex((ROOT / f'cmake/{file}.cmake').read_text(encoding='utf-8'), rf'NAME {name}\b')
+        # Sources: the files the lattice run froze (some edited since, for these baselines), the baselines, the replay
+        # and the OMPL adapter and patches they rely on.
+        self.assertEqual(set(registered['source_sha256']) - set(read(lattice['registration'])['source_sha256']), self.OMPL_SOURCES)
+        self.assertFalse(set(read(lattice['registration'])['source_sha256']) - set(registered['source_sha256']))
+        self.assertEqual((self.experiment['a5_verdict'], self.experiment['strict'], self.experiment['all_completed']),
+                         ('tools/analyze_rp_bit_ompl.py', self.STRICT, True))
+        self.assertFalse(self.experiment.get('spent') or self.experiment.get('seed_identity'))
+        gate, heldout = self.experiment['identity_gate'], self.experiment['heldout']
+        self.assertEqual({k: v for k, v in gate.items() if k != 'phase'}, {k: v for k, v in fairtime.IDENTITY_GATE.items() if k != 'phase'})
+        self.assertIn(gate['phase'], self.experiment['gates'])
+        self.assertIn(self.config['phases'][gate['phase']]['planner_seeds'][0], gate['seeds'])
+        self.assertIn(gate['core'], self.config['execution']['cores'])
+        phase = self.config['phases'][heldout]
+        self.assertEqual((phase['primary_method'], len(phase['methods'])), (self.PRIMARY, 12))
+        self.assertTrue(set(self.STRICT) <= set(phase['methods']))
+        profile = package_notebook.PROFILES['ompl']
+        self.assertEqual((profile['module'], profile['config'], profile['heldout']),
+                         (self.experiment['module'], self.experiment['config'], heldout))
+
+    def test_a_changed_config_or_source_is_refused(self):
+        changed = copy.deepcopy(self.config)
+        changed['methods']['ompl_ait_l33']['window_samples'] = 8000
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'config.json'
+            path.write_text(json.dumps(changed), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'differs from the registration'):
+                fairtime.check_registration(path, changed, self.experiment)
+        real = fairtime.file_hash
+        for path in ('src/RpOmpl.cpp', 'tools/analyze_rp_bit_ompl.py', 'patches/ompl-1.7.0-aitstar-paper-formulas.patch'):
+            with mock.patch.object(fairtime, 'file_hash', lambda p, name=Path(path).name: '0' * 64 if Path(p).name == name else real(p)):
+                with self.assertRaisesRegex(ValueError, 'source differs from the registration: ' + path):
+                    fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+
+    def verdict(self, rows, entries, **kwargs):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder) / 'gate_ompl'
+            directory.mkdir()
+            manifest = dict(entries=entries, sessions=[dict(collection_status='COMPLETE')], config_sha256='c', binary_sha256='b')
+            (directory / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+            summary = dict(planned=len(entries), validated=len(rows), success=sum(r['success'] for r in rows),
+                           correctness_failures=sum(bool(r['correctness_errors']) for r in rows), rows=rows)
+            (directory / 'summary_full.json').write_text(json.dumps(summary), encoding='utf-8')
+            return bootstrap.gate_verdict(directory, self.config, 'gate_ompl', **kwargs)
+
+    def test_gate_rules(self):
+        entries = protocol.inventory(self.config, 'gate_ompl')
+        good = [dict(trial_id=e['trial_id'], method=e['method'], success=True, correctness_errors=[], execution_status='COMPLETED',
+                     iterations=9000 if e['method'] == protocol.NATIVE else None, solve_time_s=2.) for e in entries]
+        self.assertEqual(len(good), 60)
+        passed = self.verdict(good, entries, all_completed=True)
+        self.assertTrue(passed['passed'], passed['problems'])
+        # Times are reported per arm: the eight OMPL arms share one kind.
+        self.assertEqual({name: len(times) for name, times in passed['solve_time_by_method_s'].items()},
+                         {name: 5 for name in self.config['methods']})
+        baselines = [name for name in self.config['methods'] if name != self.PRIMARY]
+        self.assertEqual(len(baselines), 11)
+        for method in baselines:
+            change = lambda update: [dict(r, **update) if r is next(x for x in good if x['method'] == method) else r for r in good]
+            # A completed run without a solution is a result; a process that did not complete fails the gate.
+            self.assertTrue(self.verdict(change(dict(success=False)), entries, all_completed=True)['passed'], method)
+            for update in (dict(execution_status='CRASH'), dict(execution_status='WATCHDOG'),
+                           dict(execution_status='FAILED', unavailable_reason='no_worker_output'),
+                           dict(unavailable_reason='no_worker_output'), dict(correctness_errors=['x'])):
+                rows = change(dict(dict(success=False), **update))
+                self.assertFalse(self.verdict(rows, entries, all_completed=True)['passed'], (method, update))
+        crashed = [dict(r, success=False, execution_status='CRASH') if r['method'] == 'ompl_ait_l33' else r for r in good]
+        self.assertTrue(self.verdict(crashed, entries)['passed'])       # the earlier experiments keep their registered rule
+        rows = [dict(r, success=False) if r['method'] == self.PRIMARY else r for r in good]
+        self.assertFalse(self.verdict(rows, entries, all_completed=True)['passed'])
 
 
 if __name__ == '__main__':

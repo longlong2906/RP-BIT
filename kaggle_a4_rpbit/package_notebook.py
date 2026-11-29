@@ -30,6 +30,7 @@ A5_10S_REGISTRATION = 'logs/a4_rpbit_a5_10s_20261122/registration.json'
 A5_ABLATION_REGISTRATION = 'logs/a4_rpbit_a5_ablation_20261122/registration.json'
 A5_PUTN_REGISTRATION = 'logs/a4_rpbit_a5_putn_20261123/registration.json'
 LATTICE_REGISTRATION = 'logs/a4_rpbit_lattice_20261128/registration.json'
+OMPL_REGISTRATION = 'logs/a4_rpbit_ompl_20261129/registration.json'
 
 
 def code_cell(source):
@@ -458,6 +459,56 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 đầu không bao giờ chạy lại. SEM-RRT* là bản tái dựng của dự án, không phải mã của tác giả.
 '''
 
+OMPL_INTRO = '''# RP-BIT* so với planner OMPL cùng J₃₃ và SEM-RRT* + rpRefine — trần 20 s, trên Kaggle
+
+Notebook build lại RP-BIT* (A5), các planner OMPL, baseline lưới và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm
+tra trên đầu vào **không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong
+`logs/a4_rpbit_ompl_20261129/registration.json`:
+5 họ × seed bản đồ 161001–161010 × planner seed 1616001–1616003 × 12 phương pháp = **1 800 lượt**.
+
+- RP-BIT* (A5 đầy đủ, nhánh `a5_rpbit_l33_w4000`) là nhánh chính.
+- Bốn planner chuẩn của OMPL trên cùng J₃₃: BIT*, ABIT*, AIT* và Informed RRT*. Mỗi planner có bản gốc
+  (`ompl_bit_l33`, `ompl_abit_l33`, `ompl_ait_l33`, `ompl_irrt_l33`) và bản thêm `rpRefine` (hậu tố `_refine`), với
+  thời gian refine tính vào thời gian giải.
+- `sem_refine_l33`: replay các nghiệm của SEM-RRT* cùng slot rồi chạy `rpRefine`, tính vào đồng hồ của SEM-RRT*.
+- SEM-RRT* (bản C++, tự dừng) và `lattice_safe_l33` chỉ để mô tả.
+- Các nhánh tự dừng theo luật 0,1% / 4 000 mẫu hoặc vòng lặp, trừ nhánh lưới; trần **20 s** cho mọi phương pháp.
+- Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
+  lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
+
+Thứ tự:
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build (gồm hai bản vá OMPL đã có từ trước), rồi chạy
+   41 nhóm CTest (36 nhóm của baseline lưới, thêm `rp_refine_replay_worker`, `ompl_policies`, `aitstar_paper_formulas`,
+   `rp_ompl_core` và `rp_ompl_worker`).
+2. Chạy hai cổng `smoke_ompl` và `gate_ompl` (seed 51001). Cổng hỏng nếu có lượt nào bị crash, hết giờ giám sát, thiếu
+   kết quả hoặc replay thiếu nguồn.
+3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
+4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint. Cả thí nghiệm ước tính mất 10–11 giờ, dài hơn
+   trần 9 giờ của controller, nên **cần hai phiên** (xem "Phiên 2").
+5. Validate nghiêm ngặt RP-BIT*, SEM-RRT* + rpRefine và nhánh lưới, viết báo cáo và phán quyết theo luật W / L / U đã
+   đăng ký (`OMPL_VERDICT.md`).
+
+Nếu một cổng không đạt, notebook dừng trước held-out.
+
+Cách chạy:
+1. Upload file `.b64` thành một Kaggle Dataset riêng tư rồi **Add Input** vào notebook này.
+2. Settings: **Accelerator = None**, **Internet = On**. Chạy **Save Version → Save & Run All (Commit)**.
+3. Kết quả nằm trong `/kaggle/working/a4_rpbit/`:
+   - `bootstrap_status.json`, `reports/heldout_ompl/REPORT.md` và `reports/heldout_ompl/OMPL_VERDICT.md`;
+   - `results_light.tar.gz`: nhỏ, đủ để phân tích;
+   - `campaign.tar.gz` và `linux_runtime.tar`: lớn, để kiểm toán và chạy tiếp.
+
+**Phiên 2.** Phiên 1 dự kiến dừng ở trạng thái `PAUSED_TIME`, có thể khi đã thu thập xong và đang validate:
+1. Mở phiên mới **càng sớm càng tốt** và giữ nguyên Environment của phiên 1. Controller từ chối chạy tiếp nếu thư viện
+   hệ thống hoặc môi trường Python đã đổi.
+2. Giữ Input `.b64`, thêm toàn bộ Output của phiên 1 làm Input, rồi đặt `PREVIOUS_OUTPUT` ở ô cấu hình thành thư mục
+   chứa `campaign.tar.gz` và `linux_runtime.tar`.
+3. Chạy **Save & Run All (Commit)** như phiên 1. Nếu vẫn là `PAUSED_TIME`, lặp lại với Output của phiên vừa xong.
+
+Lượt đã bắt đầu không bao giờ chạy lại, và kết quả validate đã ghi được giữ nguyên. Báo cáo ghi CPU của từng phiên và các
+block bị tách qua hai phiên. SEM-RRT* là bản tái dựng của dự án, không phải mã của tác giả.
+'''
+
 # One delivery per registered Kaggle run; 'heldout' is the spent 2026-11-16 delivery, kept reproducible.
 PROFILES = dict(
     heldout=dict(delivery=DELIVERY, payload=PAYLOAD, notebook=NOTEBOOK, config=protocol.KAGGLE_CONFIG,
@@ -537,7 +588,18 @@ PROFILES = dict(
                  extra_files=(LATTICE_REGISTRATION, A5_PUTN_REGISTRATION, A5_ABLATION_REGISTRATION, A5_10S_REGISTRATION,
                               A5_REGISTRATION, PUTN_REGISTRATION, SELFSTOP_REGISTRATION, FAIRTIME_REGISTRATION,
                               'logs/sem_cpp_20261117/dev_equivalence/summary.json', 'docs/A5_RP_BITSTAR.md',
-                              'docs/RP_LATTICE_BASELINE.md')))
+                              'docs/RP_LATTICE_BASELINE.md')),
+    ompl=dict(delivery='rp_ompl_kaggle_r1', payload='rp_ompl_source', notebook='rp_ompl_kaggle.ipynb',
+              config=ROOT / 'configs/a4_rpbitstar_v1_ompl_kaggle.json', module='kaggle_a4_rpbit.ompl',
+              heldout='heldout_ompl', seeds='161001-161010', intro=OMPL_INTRO,
+              # terrain_benchmark.cpp and CMakeLists.txt: one include (and one dispatch line) for each of the two workers.
+              changed_after_lock=CHANGED_AFTER_LOCK + ('CMakeLists.txt', 'tools/rp_bit_validation.py',
+                                                       'apps/terrain_benchmark.cpp'),
+              phases=('smoke_ompl', 'gate_ompl', 'heldout_ompl'),
+              extra_files=(OMPL_REGISTRATION, LATTICE_REGISTRATION, A5_PUTN_REGISTRATION, A5_ABLATION_REGISTRATION,
+                           A5_10S_REGISTRATION, A5_REGISTRATION, PUTN_REGISTRATION, SELFSTOP_REGISTRATION,
+                           FAIRTIME_REGISTRATION, 'logs/sem_cpp_20261117/dev_equivalence/summary.json',
+                           'docs/A5_RP_BITSTAR.md', 'docs/RP_LATTICE_BASELINE.md', 'docs/RP_OMPL_BASELINES.md')))
 
 
 def create_notebook(payload_name, payload_sha256, profile=PROFILES['heldout']):

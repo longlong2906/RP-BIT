@@ -241,7 +241,10 @@ def validate_trial(directory, request, info, execution, *, oracle=None, field=No
     replay = "rp_refine_replay" in request
     # Lattice + rpRefine baseline (no BIT*), under the same safety domain.
     lattice = "rp_lattice" in request
-    if (request.get("planner_id") != ("rp_refine_replay" if replay else "rp_lattice" if lattice else "bitstar_a3")
+    # OMPL baselines on the same objective, under the same safety domain.
+    ompl = "rp_ompl" in request
+    if (request.get("planner_id") != ("rp_refine_replay" if replay else "rp_lattice" if lattice
+                                      else "rp_ompl" if ompl else "bitstar_a3")
             or policy.get("policy_id") != "a3t_safe_length_v1"
             or policy.get("risk_cap") != 40. or policy.get("slope_cap_deg") != 35.
             or policy.get("atlas_sampling") is not True or "corridor_policy" in policy):
@@ -288,6 +291,15 @@ def validate_trial(directory, request, info, execution, *, oracle=None, field=No
     elif lattice:
         expected = "rp_lattice_" + str((request.get("rp_lattice") or {}).get("variant"))
         for key, value in (("motion_objective", OBJECTIVE), ("planner_class", expected), ("bitstar", False)):
+            if effective.get(key) != value:
+                errors.append("effective_planner_policy_mismatch:"+key)
+    elif ompl:
+        from rp_bit_protocol import OMPL_PLANNERS
+        expected = [("motion_objective", OBJECTIVE), ("risk_potential", False), ("informed_cost_bound", "objective_value_J"),
+                    ("safety_atlas_sampling", True), ("edge_validity", "check_motion_full_safety_policy")]
+        if worker.get("planner_status") not in ("INVALID_START", "INVALID_GOAL"):
+            expected.append(("planner_class", OMPL_PLANNERS.get((request.get("rp_ompl") or {}).get("planner"))))
+        for key, value in expected:
             if effective.get(key) != value:
                 errors.append("effective_planner_policy_mismatch:"+key)
     elif worker.get("solve_started_utc") or worker.get("planner_status") == "EXACT_SOLUTION":

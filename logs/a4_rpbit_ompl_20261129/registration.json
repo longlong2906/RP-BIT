@@ -1,0 +1,293 @@
+{
+ "record": "rp_ompl_heldout_registration_v1",
+ "protocol_id": "a4_rpbitstar_v1",
+ "created_utc": "2026-11-29T15:44:08.317664+00:00",
+ "purpose": "Registered before any trial of the held-out phase of this experiment. The Kaggle controller refuses a config or a listed source whose hash differs and writes heldout_deviation_record.json with the Linux identity before the first held-out trial.",
+ "user_decision_2026_11_29": "Asked which experiments are still mandatory before writing the RP-BIT* paper, Claude named standard OMPL planners on the same objective and SEM-RRT* + rpRefine, combined in one Kaggle held-out (S6). The user asked for the plan (no real DEM yet). In the question dialog the user chose the four proposed options: ABIT* instead of EIT* (OMPL 1.7's EIT* accepts edges by isolated state checks and never calls checkMotion); every planner raw and with rpRefine inside its clock; C2 shared with the baselines, and C3 with the refined arms; 150 slots. The user approved the written plan (C:/Users/Long/.claude/plans/serialized-stirring-sloth-of-1c7b12ab-2344-4c36-83b5-a0745a3b3971.md), which holds the W / L / U rule, its margins (1 percentage point of PSR, 0.1% of J30, as in the lattice registration), the claim table, the stop conditions and the gates. After the dev run the session estimate (about 9.9-11.0 h) was the only stop condition met; asked to choose between two sessions and 100 slots (two planner seeds), the user chose 150 slots in two sessions. RP-BIT* stays the only method of the paper (framing (a), 2026-11-29) and was not changed.",
+ "question": "On fresh maps, on one Kaggle core, under a 20 s cap: does RP-BIT* (the A5 primary arm) stop sooner than each of four OMPL planners minimising the same J, raw and with rpRefine, and than SEM-RRT* + rpRefine, without being worse in PSR or J30 (W), the reverse (L), or neither (U)?",
+ "relation_to_previous": {
+  "heldout_kaggle": "Spent (2026-11-16): A4 vs Python SEM-RRT* with a fixed 7425 iterations; never pooled.",
+  "heldout_fairtime": "Spent (2026-11-17): A4 vs C++ SEM-RRT* with the full 20 s; never pooled.",
+  "heldout_selfstop": "Spent (2026-11-17): A4 and self-stopping C++ SEM-RRT*, 20 s cap; never pooled.",
+  "heldout_putn": "Spent (2026-11-19, kernel notebook11a18abc92): A4, SEM-RRT* and two PUTN arms, 10 s cap; never pooled.",
+  "heldout_a5_kaggle": "Spent (2026-11-22, kernel notebook48a9ab731c): SEM-RRT*, A4, the A5 primary and its C1 + C2 arm, 20 s cap; all four criteria passed, SEM/A5 6.20. Never pooled.",
+  "heldout_a5_10s": "Spent (2026-11-23, kernel notebook4b027d69a4): A5 primary and SEM-RRT*, 10 s cap; criteria 1, 2a and 3 passed, SEM/A5 5.33. Never pooled.",
+  "heldout_a5_abl": "Spent (2026-11-23, kernel notebook35fba604a3): 2^4 factorial of C1-C4 beside SEM-RRT*, 20 s cap. Never pooled.",
+  "heldout_a5_putn": "Spent (2026-11-23, kernel notebook3793b3511b; analyzed, not yet ingested): A5 primary, SEM-RRT* and two PUTN arms, 20 s cap; not passed (2a 8/10: APL fails on two mixed_obstacles maps), SEM/A5 5.13. Never pooled.",
+  "heldout_lattice": "Spent (2026-11-28, kernel notebookdeb7b210eb; analyzed, not yet ingested): RP-BIT*, SEM-RRT* and two lattice + rpRefine arms, 20 s cap, 250 slots. lattice_safe_l33: outcome C (PSR 250/250 both, d -0.068% [-0.129%, -0.031%]), 4.39 times faster than RP-BIT* (0.169 vs 0.798 s); lattice_c4_l33: outcome A. The lower bound of d came mostly from ridge_pass_151007, where RP-BIT* is better by about 1% on four planner seeds and worse by 1.79% on one. Never pooled; its rule is not re-judged here.",
+  "spent_registrations": {
+   "note": "Files frozen by the five A5 and lattice registrations were edited after their runs: for the lattice baseline, and now for these baselines only (one include in CMakeLists.txt, one include and one dispatch line in apps/terrain_benchmark.cpp, and the rp_ompl kind in tools/rp_bit_protocol.py, tools/run_rp_bit.py, tools/rp_bit_validation.py and tools/sem_exposure_validation.py). Each of them was run from its own delivered payload, and every source it froze equals the blob of the commit below. The controller marks them spent: they are checked on config and phases only and never run again.",
+   "checks": {
+    "heldout_a5_kaggle": {
+     "registration": "logs/a4_rpbit_a5_heldout_20261122/registration.json",
+     "commit": "245f712",
+     "sources": 26,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    },
+    "heldout_a5_10s": {
+     "registration": "logs/a4_rpbit_a5_10s_20261122/registration.json",
+     "commit": "8a02b01",
+     "sources": 27,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    },
+    "heldout_a5_abl": {
+     "registration": "logs/a4_rpbit_a5_ablation_20261122/registration.json",
+     "commit": "b432f0c",
+     "sources": 27,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    },
+    "heldout_a5_putn": {
+     "registration": "logs/a4_rpbit_a5_putn_20261123/registration.json",
+     "commit": "f268177",
+     "sources": 34,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py"
+     ]
+    },
+    "heldout_lattice": {
+     "registration": "logs/a4_rpbit_lattice_20261128/registration.json",
+     "commit": "f9e84aa",
+     "sources": 32,
+     "identical_to_commit": true,
+     "edited_since": [
+      "CMakeLists.txt",
+      "apps/terrain_benchmark.cpp",
+      "tools/rp_bit_protocol.py",
+      "tools/rp_bit_validation.py",
+      "tools/run_rp_bit.py",
+      "tools/sem_exposure_validation.py"
+     ]
+    }
+   }
+  },
+  "factorial": "sem_refine_l33 has the kind, the source, the options and the checkpoints of sem_refine in the rpRefine factorial dev (configs/a4_rpbitstar_v1_refine_factorial_dev.json). The factorial held-out seeds (91001-91010 x 916001-916005) stay reserved and are not used here.",
+  "nothing_tuned": "sem_native, a5_rpbit_l33_w4000 and lattice_safe_l33 are those of the lattice registration. The OMPL planners use OMPL defaults or settings already in the repository, fixed before the dev run. No parameter of any arm was changed after the dev run. Before any experiment data, the C++ tests found one adapter bug (AIT* + refine at the lower bound ran to the cap because the incumbent waiting for refinement was not read); it was fixed.",
+  "seen_before_registration": "Seen before registration (all on Windows with the build-ompl binaries, none of it held-out, timing not evidence). (1) Dev on the seen maps (configs/a4_rpbitstar_v1_ompl_dev.json, results/a4_rpbit_ompl_dev_20261129, reports/a4_rpbit_ompl_dev_20261129): smoke_ompl_dev 84 trials, 83 successful (sem_native on nodata_thin_obstacle at 2 s), 0 correctness errors; dev_ompl 900/900 successful, every arm strictly validated, 0 correctness errors, 0 bound or cost violations, every process completed, 0 paths published after the cap. PSR 75/75 for all twelve methods. Mean solve time: RP-BIT* 0.430 s, lattice_safe_l33 0.085, SEM-RRT* 2.731, sem_refine_l33 2.905; raw / refined BIT* 5.462 / 1.751, ABIT* 16.362 / 6.405, AIT* 19.923 / 15.968, Informed RRT* 14.942 / 9.914. d (RP-BIT* minus baseline, J30, one-sided 95% bounds): BIT* -0.336% [-0.392%, -0.287%], ABIT* -0.357% [-0.434%, -0.293%], AIT* -0.720% [-0.960%, -0.511%], Informed RRT* -0.168% [-0.212%, -0.128%]; refined BIT* +0.014% [-0.005%, +0.046%], ABIT* +0.011% [-0.009%, +0.044%], AIT* +0.010% [-0.010%, +0.038%], Informed RRT* +0.016% [-0.001%, +0.045%], sem_refine_l33 +0.010% [-0.020%, +0.044%]. By the rule of this registration all nine are W on dev; RP-BIT* is faster in 75/75 pairs of each. Descriptive: lattice_safe_l33 d -0.133% and faster in 75/75, sem_native d -0.650%. So on dev the baselines with rpRefine match the quality of RP-BIT* and only time separates them. Runs stopped by the cap: 161 of 600 OMPL runs (AIT* 74 raw + 33 refined, ABIT* 43 + 2, Informed RRT* 8 + 0, BIT* 1 + 0); 12 AIT* runs overshot the cap by more than 10 ms, at most 111 ms. Redundant problem set-up (problem_s): median 0.24 ms, at most 2.4 ms. Regression: sem_native, RP-BIT* and lattice_safe_l33 final paths byte-identical to the lattice dev run (results/a4_rpbit_lattice_dev_20261128) in 75/75 slots each. No parameter was changed after the dev run. (2) Cause of the capped runs, scratch programs outside the repository on a small test map: AIT* with RpObjective used directly, without the adapter, has exactly the edge costs (688455) and motion checks (63939) of the adapter run, and is also 8-25 times slower than BIT* on OMPL's plain path length (two fields); ABIT* and BIT* run directly and through the adapter (C2 off and on), same seed and 45 batches, have equal iterations, edge costs and motion checks (ABIT* 2367494 / 740615 / 60798, BIT* 237393 / 74904 / 51776). Informed RRT* was not run directly; its edge costs per iteration (261-265) fit OMPL's k-nearest rule (about 286 neighbours on average). No sampler failure in any of the 600 OMPL runs. Stop conditions of the plan: only the session length was met (next item). (3) Session length: estimated at about 10-11 h for 150 slots (limit of the plan 8 h, of the controller 9 h); asked to choose between two sessions and 100 slots, the user chose 150 slots in two sessions. The Kaggle / Windows ratio on the identical gate trials of heldout_lattice is 1.2-1.6 for the solve time and 1.4-1.6 for the strict validation. (4) Rehearsal of both gates of this config (results/rp_ompl_rehearsal_20261129, logs/a4_rpbit_ompl_20261129/rehearsal_*): smoke_ompl 84/84 verdicts, 83 successful (the same sem_native trial, TIME_BUDGET at 2 s); gate_ompl 60/60 successful; 0 correctness errors; both gates pass the controller rule including the one that every process completed; SEM Python/C++ bit identity 10/10. On the 5 gate slots the verdict tool gives W for all nine (d -0.34% to -0.54% for the raw OMPL arms, -0.007% to +0.004% for the refined arms and sem_refine_l33); RP-BIT* 0.55 s, BIT* 6.16 / 3.04, ABIT* 17.94 / 11.34, AIT* 20.00 / 18.96, Informed RRT* 16.68 / 14.46 s, 16 OMPL runs at the cap. Rehearsal of two sessions on smoke_ompl (rehearsal_resume.py, fast validation): the first run stopped dispatching after 32 of 84 trials, the second finished the collection and was killed after 21 verdicts, and the third with --resume collected nothing, left those 21 verdicts and the first 32 trial folders untouched and validated the other 63 trials. It ran on Windows with a hard kill; how the Kaggle controller stops a step and exports was not rehearsed. (5) Seed novelty (scan_seeds.py, result seed_novelty_scan.txt): ripgrep with digit boundaries over the content of all 451145 files of the work tree (ignored, hidden and binary files included, UTF-16 logs decoded, archives not unpacked; .git, .deps, build directories, __pycache__ and .pytest_cache excluded) and over every file and directory name, after a self-test with known answers. No name holds 161001-161010 or 1616001-1616003. Outside the files of this experiment they occur only inside SHA-256 strings (28 hits in 13 files), as one full_surface_cost_calls counter (161010) and as fractions of a second in two UTC timestamps; the only other decimal fractions are test cases of the scan script. Five A3 report folders dated 2026-09-28 to 2026-09-30, which predate every RP-BIT* seed range, could not be read (access denied). An earlier single-threaded version of the scan was stopped after about 65 minutes without a result and is not used: it read UTF-16 logs as bytes and counted a number after \"digit,\" as a decimal fraction."
+ },
+ "config": "configs/a4_rpbitstar_v1_ompl_kaggle.json",
+ "config_sha256": "13a8e7d18edb003cf014f69982e3553311eb9226e5a3de558fc3e137cd6163a4",
+ "phase_config_sha256": {
+  "smoke_ompl": "88308eae8dd53b434d48f3ef2426e68ffaee54a0bbaf5c4bf5e03ff4d052d79a",
+  "gate_ompl": "e86662848f4114434ea938560e9f04aa9183be3f8707f600ba54942177265adb",
+  "heldout_ompl": "39b9a52cc14063da318f7b3cd2170497a6022ef19a7c5c6f8bd27f381b0fdb25"
+ },
+ "gates": [
+  "smoke_ompl",
+  "gate_ompl"
+ ],
+ "heldout_phase": "heldout_ompl",
+ "planned_trials": {
+  "smoke_ompl": 84,
+  "gate_ompl": 60,
+  "heldout_ompl": 1800
+ },
+ "base_commit": "f9e84aa",
+ "base_commit_note": "HEAD when registered; the OMPL baselines are not committed yet. source_sha256 is authoritative.",
+ "source_sha256": {
+  "src/RpBitA5.cpp": "250736ddfdd5d3cd90c8dc73f31649b9dff1a03300e66d3236ff902d30d2c422",
+  "include/terrain25d/RpBitA5.hpp": "31ace493975e20ad006edbca0b68b1a9abb2629df58e84dab0ff0351b9dede1a",
+  "apps/RpBitA5Worker.inc": "486889425a1e1f165c01a07c4562043f81497dc06080b75a82146a5db5d823dc",
+  "cmake/RpBitA5Targets.cmake": "e3227f559ba77a37120bac8da0df1903ba26d2f43ed766cd3a8c59375c17d469",
+  "src/RpBit.cpp": "d2eedd2da8622508c36321bfc4e83d1f63e7e85104aaf2a63bf26d10251b5eee",
+  "include/terrain25d/RpBit.hpp": "d597bf5f62da35ae46f160e2d7395af2099d0259e2f493eac125c92e9967095d",
+  "apps/RpBitWorker.inc": "27a93aa4bfe85d92daaf4609c1b226400f7e37d113d18fd2712e7ac480408b3d",
+  "cmake/RpBitTargets.cmake": "ea3864fc5f545db4e271ec95191349de077f5cf9e6fef205542708a38d10b482",
+  "src/SemRrtStar.cpp": "0abfd5ca1341fd13d5edeb39fdd0a47c1e0939055442e664bde758ce11a527c2",
+  "src/SemRrtStarC.cpp": "9abed8948096804914059ebb1f38dfd3dc04cb6cd5280891beaacee4f4b55512",
+  "include/terrain25d/SemRrtStar.hpp": "01c4a5f6f170b6078ef438b483cc3bfb99d869f4e3526ef6883683e3ac0a776b",
+  "include/terrain25d/SemRrtStarC.h": "bf6850ede96215758f8cc05ebed16f68b19a4f5cfb0b32b2c466f849b5bf0c4b",
+  "cmake/SemCppTargets.cmake": "cd13ba2c675f2d28e687d63b023d043ef2789b381d8431572ad4b8ffb4f28320",
+  "apps/terrain_benchmark.cpp": "71db31649c59910c922292f89251361065fae2d0d16279b54b342f310e940dd4",
+  "src/Terrain.cpp": "86f70e971fd95ab3d4ae91a7a0194645b06cd8663483acb450379872d2216426",
+  "include/terrain25d/Terrain.hpp": "23827e0aa885b63ca5b7e3e95a0ebd5c3a1c8aec6b3ffbd248ec3cd3a161f64f",
+  "CMakeLists.txt": "4543a1d0702440bd1c4744a1c5e30f9c995c68733762f0b9cdef17ea47853da2",
+  "tools/rp_bit_protocol.py": "fe4a2357ff592795e51bb9503f9b84e606ed605b21df28f3ae39618df64e2233",
+  "tools/run_rp_bit.py": "01a40e8d1368864f1cceb9a0c8b4e76caa178abeec7c9b50fb953b7fb61a9312",
+  "tools/run_sem_exposure.py": "f4698a39b7e4de94be5495934bf0085d6b8ed446737668c63022a46b8301a57d",
+  "tools/native_paper_worker.py": "dd3839befdaeb6c69afe2fd4b247996df4487fd37501e945d9c15b52438d25ba",
+  "tools/sem_native_cpp.py": "8999e16b7ef4ff467935f631421ec97e2c1b0366e3edc9f5f66b72dc5fca976d",
+  "tools/rp_bit_a5_field.py": "c4407220247e9e6e48048965225085a0c04cdf4137786699299c93bd56f98377",
+  "tools/rp_bit_validation.py": "3758e698c927b708fdf0565d4c2ece89ff73a907a81b5b2549e1372d1284eaf4",
+  "tools/analyze_rp_bit.py": "3c9d977423c1b698c39adb346e5d31461b0942f6f60bede6ade6962a088e1d99",
+  "tools/analyze_rp_bit_a5.py": "7125d1fdfd24ff41e99c5c90aabe8420b803825dca48b7646b6c8144036fea67",
+  "src/RpLattice.cpp": "289be7931876ae6016da113596835cd4eb5eb3235356f427cbd9fde0877302b0",
+  "include/terrain25d/RpLattice.hpp": "5dc4981b5d789dee1a31b4dfb6c20ff0d2eef63d9b272bc184a8f1cea911f5bf",
+  "apps/RpLatticeWorker.inc": "e07cfcc6420f5c83a9651d8f79d0b31f3545404f4df2c9bf3acc58ea9befaf50",
+  "cmake/RpLatticeTargets.cmake": "e3866fd0d2cd6ca23a2beace3e0ffd957843ca51b01ee71fea424034f51ab943",
+  "tools/sem_exposure_validation.py": "63aad185ccf922023dfd8e4a7a2336e9de54776aea1ec70cec03ded0b6db6500",
+  "tools/analyze_rp_bit_lattice.py": "99fa5aef4a2d27b9b1313d3b712dc3070c38904d5cd64cffe2aa9e9965d2bbfa",
+  "src/RpOmpl.cpp": "cc30d1478cb54e6584b686cf7ff36f1e58392db464700ddb7519e101006e87e9",
+  "include/terrain25d/RpOmpl.hpp": "3015c21ce27572a3eebd92d180492a99d9f972d4d86a7d6f200b460e4954140f",
+  "apps/RpOmplWorker.inc": "1003a232e682e0bd73e944b8c0e0c6b0a0def52729ae853d5747aae523e3e145",
+  "cmake/RpOmplTargets.cmake": "acbc8436be581f6917ae8e6f25579537cfcfb96cc263e948231617bbbc130b72",
+  "tools/analyze_rp_bit_ompl.py": "38d629dcfe78dfdecd127de823ec8a3dac2932b551f625e1bbe531e004a8d80e",
+  "apps/RpRefineReplayWorker.inc": "b57d4f0e19b24aa2dc34959336d337791819fda3adf38fdfda0d351e6b61735e",
+  "cmake/RpRefineReplayTargets.cmake": "6fd371adb26601d6ff52ea1b9f1f59288d9b2291187d231c6e3eb3ecf41c307d",
+  "src/OmplIntegration.cpp": "8a42a10e2be717f3a4f3be40346614da8f5d736176dad559648cc29aeadb962c",
+  "include/terrain25d/OmplIntegration.hpp": "310560ee53e56d26b6bcf267d945e433b4306833da63fd3e0401d0d2145e31a7",
+  "patches/ompl-1.7.0-aitstar-paper-formulas.patch": "3e6f7e33417cc4199e81d04c343b35a74704d089275aa4b6d4e3a966462fcea8",
+  "patches/ompl-1.7.0-rrtstar-admissible-terrain-heuristic.patch": "3f92c25fca2a4a89180348b9ad14ef97aaec9547b36bb9ad98add507bd600e00",
+  "tools/apply_aitstar_patch.py": "75d8253eee3f2ba0dbaf15897cfd38e1a6d44e3d29454bb5d393e4336782d3f5",
+  "tools/apply_rrtstar_patch.py": "56cc961fee22e945154fbe009f9fb04feac8a0d68c3f03231bc9427bc0698a26",
+  "tools/build_dependencies.py": "fe9abe85ae1d71ef7eaad23ab8dfd1404ea3f044cc392da22f3e01e5bcbebe30"
+ },
+ "methods": {
+  "sem_native": "SEM-RRT* project reconstruction, C++ search engine, stops on convergence (0.1% over 4000 iterations), 20 s cap; unchanged from heldout_lattice. Descriptive.",
+  "sem_refine_l33": "rpRefine (C++ replay worker, lambda 33) over the incumbents of the sem_native run of the same slot, at those of 0.5, 1, 2, 5, 10 and 20 s that lie before its stop and at the stop, charged to the clock of SEM-RRT*; judged. Unsafe incumbents are dropped and an earlier safe one stays published, so its PSR can exceed that of sem_native (a declared selection effect, docs/A4_RP_BITSTAR.md 6.9). A refinement that ends after the cap is not published, so such a run can end worse than sem_native; the report counts them.",
+  "a5_rpbit_l33_w4000": "RP-BIT* = the A5 primary, unchanged from heldout_lattice: real OMPL BIT* on J with lambda 33, risk potential bounds and sampler, C1-C4, rpRefine; stops on a 4000-sample window, 20 s cap.",
+  "lattice_safe_l33": "Lattice + rpRefine on safety-checked steps, unchanged from heldout_lattice. Descriptive.",
+  "ompl_bit_l33": "BIT* (OMPL 1.7.0): 100 samples per batch, rewire factor 1.1, k-nearest, pruning, no just-in-time sampling.",
+  "ompl_abit_l33": "ABIT* (OMPL 1.7.0): as BIT*, with the OMPL defaults 1e6 / 10 / 5 for the initial inflation, inflation scaling and truncation scaling.",
+  "ompl_ait_l33": "AIT* (OMPL 1.7.0 with the existing paper-formulas patch): 100 valid samples per batch, rewire factor 1.0, k-nearest, pruning, one goal, approximate solutions not tracked.",
+  "ompl_irrt_l33": "Informed RRT* (OMPL 1.7.0 with the existing admissible-heuristic patch): automatic range, goal bias 0.05, rewire factor 1.1, k-nearest, delayed collision checking, informed sampling and tree pruning; no pruned measure, sample rejection or new-state rejection.",
+  "refine_suffix": "ompl_*_l33_refine: the same planner with rpRefine inside its clock, on the lazy rule of RP-BIT* (C3): the first incumbent, then when the raw cost fell by 0.1% since the last refinement, and always before the window closes.",
+  "shared_by_the_ompl_arms": "J = L_H + 33 E / 40 with RP-BIT*'s edge integral, SafetyPolicy(map, field, 40, 35) on every edge through checkMotion, the slope shortcut of C2 (same verdicts), the binary field container, a clock that starts before the safety policy is built, 3D straight-line bounds, and TerrainInformedSampler with the safe-cell atlas (stronger than the default OMPL sampler; the paper must say so). No risk potential, C1 or C4.",
+  "stop_rule": "Published J not lower by 0.1% over 4000 searched samples (40 units of 100), the lower bound reached, or 20 s; nothing is published after 20 s. One unit: BIT* and ABIT* numBatches() (the newest batch, drawn but not searched, is not counted), AIT* 100 valid samples on the same rule, Informed RRT* 100 iterations."
+ },
+ "inputs": {
+  "families": [
+   "traversable_hill",
+   "ridge_pass",
+   "rolling_terrain",
+   "narrow_passage",
+   "mixed_obstacles"
+  ],
+  "map_seeds": [
+   161001,
+   161002,
+   161003,
+   161004,
+   161005,
+   161006,
+   161007,
+   161008,
+   161009,
+   161010
+  ],
+  "planner_seeds": [
+   1616001,
+   1616002,
+   1616003
+  ],
+  "pairs": 150,
+  "novelty": "map seeds 161001-161010 and planner seeds 1616001-1616003 appear in no earlier config, tool, test, document, log, report or result as a seed (whole work tree including ignored results, logs and reports, searched 2026-11-29 by content and by file name with digit boundaries, not word boundaries; see seen_before_registration). tests/test_rp_bit_tooling.py OmplConfigTests checks every config."
+ },
+ "timing_protocol": [
+  "Kaggle CPU session (no accelerator). execution.cores [0]: one timed lane, one trial at a time, so no two methods ever run concurrently.",
+  "One fresh process per trial, pinned to its lane core, one thread.",
+  "The twelve methods of a (map, planner seed) block run back to back on the same core; the order of the eleven planners rotates between blocks, and sem_refine_l33 runs right after sem_native.",
+  "Time (judged where the rule uses it) = solve_time_s: RP-BIT*, the lattice arm and the OMPL arms from before the safety policy is built to their own stop, refinement included; SEM-RRT* from planner construction to its own stop or the 20 s cap; sem_refine_l33 the SEM-RRT* clock plus its refinements. A run stopped by the cap keeps its measured time, which is not a convergence time; an OMPL planner can overshoot the cap slightly (AIT* by up to about 0.11 s on dev).",
+  "Time before the solve clock (reported, not judged) = preprocessing_s + field_build_s. sem_refine_l33 counts the data loaded by SEM-RRT* and loaded again by the replay, so it is not comparable.",
+  "Validation is not timed and runs only after the collection of a phase is complete, on execution.validation_cores [0, 1, 2, 3].",
+  "Two Kaggle sessions are planned. A session starts no trial after 8 h 15 min and ends every step by 8 h 45 min; the next one restores the exact retained Linux runtime, never retries a started trial and keeps the verdicts already written. Sessions can land on different CPUs: the CPU of each session and the blocks split across two sessions are reported, and their pairs are kept."
+ ],
+ "gates_before_heldout": [
+  "The controller refuses to start if the config, a phase config or any file of source_sha256 differs from this registration.",
+  "Linux build of the delivered sources with both existing OMPL patches; 41 CTest groups: the 36 of heldout_lattice plus rp_refine_replay_worker, ompl_policies, aitstar_paper_formulas, rp_ompl_core and rp_ompl_worker.",
+  "smoke_ompl: 7 smoke fixtures, 2 s, all twelve methods (84 trials); gate_ompl: the 5 families at map seed 51001, planner seed 516001, 20 s cap, all twelve methods (60 trials). Both strictly validated.",
+  "Each gate needs complete verdicts, no correctness error in any method, every RP-BIT* trial successful, and every process completed with a worker record: a crash, a watchdog stop or a replay without its source fails the gate.",
+  "sem_cpp_bit_identity: on the 5 gate_ompl maps, planner seeds 516001 and 516002, Python and C++ SEM-RRT* (stop off) each run 7425 iterations and must be identical (10/10) on the Linux runtime of the campaign.",
+  "A completed run without a solution of a method other than RP-BIT* is a result, not a gate failure.",
+  "Any failed gate stops the run before the held-out; the cause is reported, nothing is retuned."
+ ],
+ "primary_criteria": {
+  "source": "Approved plan of 2026-11-29 (step 5); tools/analyze_rp_bit_ompl.py applies it.",
+  "tools": {
+   "tools/analyze_rp_bit.py": "report.json: ten checks against sem_native and the registered contrasts",
+   "tools/analyze_rp_bit_ompl.py": "ompl_verdict.json / OMPL_VERDICT.md: criterion 1, the W / L / U rule and the claim"
+  },
+  "judged": [
+   "ompl_bit_l33",
+   "ompl_abit_l33",
+   "ompl_ait_l33",
+   "ompl_irrt_l33",
+   "ompl_bit_l33_refine",
+   "ompl_abit_l33_refine",
+   "ompl_ait_l33_refine",
+   "ompl_irrt_l33_refine",
+   "sem_refine_l33"
+  ],
+  "items": {
+   "1_integrity": "Without it no claim is made. Every planned trial has a verdict; no correctness error in any method (a violated bound or cost of an OMPL planner is one); every process completed with a worker record and every replay had its source; every gate passed; RP-BIT*, sem_refine_l33 and lattice_safe_l33 strictly validated (every snapshot). The OMPL arms get the fast independent validation (final path and checkpoint paths); their every snapshot is strictly validated only on dev and at both gates, which the paper must state.",
+   "rule_per_baseline": "For each judged baseline L, paired over the 150 slots, hierarchical bootstrap map -> seed (20000 replicates, seed 61016), one-sided 95% bounds, differences RP-BIT* minus L: dPSR over every slot; d = (sum J30(RP-BIT*) - sum J30(L)) / sum J30(L) and dT = mean solve time over the slots where both final paths are safe. W (RP-BIT* stops sooner, quality not worse): lower95(dPSR) >= -1 percentage point, upper95(d) <= +0.1% and upper95(dT) < 0. L (the baseline stops sooner, quality not worse): upper95(dPSR) <= +1 percentage point, lower95(d) >= -0.1% and lower95(dT) > 0. U: otherwise, also without a pair of safe runs. W is read before L.",
+   "claims": "All nine W (joint_claim, an intersection-union test, so no multiplicity correction): \"stops sooner than every sampling-based baseline of this experiment, quality not worse\", under the registered stop rules and cap. Any L (no_general_speed_claim): no general speed claim; the faster baseline is named and the contributions are reviewed with the user before writing. Otherwise (individual_w_only): only the individual W results, stating that their bounds are not adjusted for multiple comparisons, with every U reported. Criterion 1 failed (no_claim_integrity_failed): no claim. Never \"fastest\": lattice_safe_l33 was 4.4 times faster in heldout_lattice. PUTN is not part of this experiment; heldout_a5_putn, with its failed APL checks, is reported on its own."
+  },
+  "pairing": "Paired J30 and Time use the slots where both methods end with a final safe path; PSR counts every slot.",
+  "verdict": "Reported per baseline; no item is dropped, added or re-thresholded after any held-out result is seen."
+ },
+ "secondary_descriptive": [
+  "RP-BIT* against sem_native and lattice_safe_l33 (the rule of heldout_lattice is not re-judged).",
+  "Every raw OMPL arm against its refined arm, and sem_native against sem_refine_l33: J30, Time, PSR.",
+  "J at 0.1-20 s, runs stopped by the cap, searched samples, motion checks, refinements and refinement time, sampler failures and late incumbents of each OMPL arm.",
+  "Time ratios as ratio of means, ratio of medians and geometric mean, and the time before the solve clock (with the sem_refine_l33 note).",
+  "Final J33 from the canonical components, PSR per family and the CPU of each session.",
+  "Every arm against sem_native: the ten checks of plan 5.3 as n/10.",
+  "A Table II-style table (SEM-RRT* paper) of PSR, APL, PRI, STI and Time per family for the twelve methods, built after the run."
+ ],
+ "stated_expectation": [
+  "Written after the dev run and before any held-out trial; the dev run used the seen maps on Windows.",
+  "Criterion 1 passes. RP-BIT* PSR 150/150 or 149/150; the other arms close to it. dPSR does not decide.",
+  "Raw OMPL arms: W for all four. d between about -0.15% and -0.4% for BIT*, ABIT* and Informed RRT* and between about -0.6% and -1.2% for AIT* (dev -0.34%, -0.36%, -0.17% and -0.72%; Kaggle is slower, so capped runs search less).",
+  "Refined arms and sem_refine_l33: J30 equal to RP-BIT* within about 0.05% (dev d +0.010% to +0.016%, upper bounds up to +0.046%); dev showed no quality advantage of RP-BIT* over them. W is the most likely outcome for each, so joint_claim is more likely than not. The main risk is U: a few slots where RP-BIT* ends in a worse route, like the +1.79% slot on ridge_pass_151007 in heldout_lattice, could lift upper95(d) above +0.1%. L is not expected.",
+  "Time, from dev times scaled by 1.75-2.0 (Kaggle against this PC is 1.2-1.6 on identical gate trials of heldout_lattice; the rest is the difference between dev and held-out maps seen there) and cut at 20 s: RP-BIT* about 0.75-0.9 s. Mean time of the baseline over RP-BIT*: BIT* about 11-12 raw and 4 refined; ABIT* about 22-25 and 14; AIT* about 23-27 and 23-26; Informed RRT* about 23-27 and 22; sem_refine_l33 about 5-7; lattice_safe_l33 about 0.2 (RP-BIT* slower, as in heldout_lattice).",
+  "Runs stopped by the cap, from the same scaling: AIT* raw nearly all and refined about 80%; Informed RRT* raw about 90-100% and refined 5-20%; ABIT* raw about 80% and refined 5-10%; BIT* raw about 10% and refined none. Their times are the cap, so the ratios of capped arms are lower bounds of the slowdown to convergence, not estimates of it.",
+  "About 10-11 h in total (12.6 h if every OMPL run were capped): build, tests and gates about 1.1 h, collection 6.3-6.8 h, fast validation 1.3-2.0 h, strict validation about 0.9 h. Two sessions: the collection should end near the 8 h 15 min limit of the first one (at about 7.7-8.2 h), so the last few blocks may run in the second, which also does most of the validation."
+ ],
+ "rules": [
+  "Started trials are never retried; no seeds are added; criteria and analysis are not changed after any held-out result is seen.",
+  "Strict per-snapshot validation of RP-BIT*, sem_refine_l33 and lattice_safe_l33; fast independent validation of every trial.",
+  "Pairs of a block split across two sessions are kept; the split blocks and the CPU of each session are reported, and no result is dropped because of them.",
+  "Results are reported as measured on Kaggle Linux; their Time is not compared with Windows numbers and not pooled with other held-outs."
+ ],
+ "deviations_from_a4_lock": [
+  "A4 core files (src/RpBit.cpp, include/terrain25d/RpBit.hpp, apps/RpBitWorker.inc, cmake/RpBitTargets.cmake) are unchanged.",
+  "apps/terrain_benchmark.cpp: dispatch lines of the rpRefine replay worker (factorial) and of the A5 worker; A4 output byte-identical on dev.",
+  "src/Terrain.cpp: Terrain::load parses in memory (std::from_chars, std::stod fallback); values and accepted inputs unchanged on all 167 maps.",
+  "Tooling: rp_bit_protocol.py, run_rp_bit.py, rp_bit_validation.py, run_sem_exposure.py, native_paper_worker.py and analyze_rp_bit.py changed after the lock (A5 kind, binary field, start-up outside the clocks); hashes in source_sha256.",
+  "apps/terrain_benchmark.cpp and CMakeLists.txt: one include and one dispatch line of the lattice worker; RP-BIT* and SEM-RRT* final paths byte-identical to A5 dev r3 on 75/75 dev slots each.",
+  "Tooling: rp_bit_protocol.py, run_rp_bit.py, rp_bit_validation.py and sem_exposure_validation.py accept the rp_lattice kind; hashes in source_sha256.",
+  "apps/terrain_benchmark.cpp and CMakeLists.txt: one include and one dispatch line of the rp_ompl worker; RP-BIT*, SEM-RRT* and lattice_safe_l33 final paths byte-identical to the lattice dev run on 75/75 dev slots each.",
+  "Tooling: rp_bit_protocol.py, run_rp_bit.py, rp_bit_validation.py and sem_exposure_validation.py accept the rp_ompl kind; hashes in source_sha256."
+ ],
+ "delivery_plan": [
+  "kaggle_a4_rpbit: EXPERIMENTS['ompl'] with this registration, the 41 CTest groups, the gate rule that every process completed, strict validation of RP-BIT*, sem_refine_l33 and lattice_safe_l33, module kaggle_a4_rpbit/ompl.py; the reporting step runs tools/analyze_rp_bit_ompl.py.",
+  "Packager profile 'ompl' and bundle tests; Windows rehearsal of smoke and gate and of a resume after a killed validation before delivery; delivery audit."
+ ],
+ "limitations": [
+  "The OMPL arms are this project's adapters of OMPL 1.7.0 with the settings above and its two existing patches; other settings, or planners that check edges only by isolated states (EIT*), could do better or worse.",
+  "The baselines share the edge integral, C2 and (refined arms) rpRefine and C3 of RP-BIT*, so the comparison isolates the search, not the whole system; they are stronger than stock OMPL.",
+  "One unit of 100 samples is not the same work in every planner; Time and search effort are both reported.",
+  "Many AIT*, ABIT* and Informed RRT* runs are expected to stop at the cap; nothing is known about their time to convergence beyond it.",
+  "On the held-out, the OMPL arms are strictly validated neither per snapshot nor per intermediate publication.",
+  "C3 and C4 of RP-BIT* were redesigned after seeing the dev maps; SEM-RRT* is a project reconstruction, not the authors' code.",
+  "Synthetic terrain from the project generators only; no real DEM.",
+  "Shared cloud VM: background load can add timing noise; the twelve methods of a block share the core and rotate order."
+ ],
+ "revision": 1
+}

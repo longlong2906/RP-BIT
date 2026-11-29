@@ -42,7 +42,14 @@ A5_SWITCHES = ("refine", "batch_growth", "fast_validity", "lazy_refine", "seed")
 # safe = the same search on safety-checked lattice steps.
 LATTICE = "rp_lattice"
 LATTICE_VARIANTS = ("c4", "safe")
-KINDS = ("sem_native", "sem_exposure", "rp_bit", DERIVED, PUTN, A5, LATTICE)
+# rp_ompl: baseline OMPL planners on RP-BIT*'s J (src/RpOmpl.cpp), each with the class that must run; with refine,
+# rpRefine runs inside the planner's own clock.
+OMPL = "rp_ompl"
+OMPL_PLANNERS = {"bitstar": "ompl::geometric::BITstar", "abitstar": "ompl::geometric::ABITstar",
+                 "aitstar": "ompl::geometric::AITstar", "informed_rrtstar": "ompl::geometric::InformedRRTstar"}
+OMPL_KEYS = ("planner", "refine", "window_samples")
+OMPL_UNIT = 100
+KINDS = ("sem_native", "sem_exposure", "rp_bit", DERIVED, PUTN, A5, LATTICE, OMPL)
 NATIVE_KINDS = ("sem_native", PUTN)
 DECISION_RULE = "refine_attribution_v1"
 FAMILIES = ("traversable_hill", "ridge_pass", "rolling_terrain", "narrow_passage", "mixed_obstacles")
@@ -85,6 +92,12 @@ def load_config(path=CONFIG):
                 set(method) != {"kind", "lambda", "variant"} or method["variant"] not in LATTICE_VARIANTS
                 or type(method["lambda"]) is not float or not math.isfinite(method["lambda"]) or method["lambda"] < 0):
             raise ValueError("invalid lattice method: " + name)
+        if method["kind"] == OMPL and (
+                set(method) != {"kind", "lambda", *OMPL_KEYS} or method["planner"] not in tuple(OMPL_PLANNERS)
+                or type(method["refine"]) is not bool or type(method["window_samples"]) is not int
+                or method["window_samples"] < 0 or method["window_samples"] % OMPL_UNIT
+                or type(method["lambda"]) is not float or not math.isfinite(method["lambda"]) or method["lambda"] < 0):
+            raise ValueError("invalid OMPL baseline method: " + name)
         if method["kind"] == DERIVED:
             times = method.get("refine_at_s")
             if (set(method) != {"kind", "source", "lambda", "refine_at_s"} or method["source"] != NATIVE
@@ -216,6 +229,15 @@ def request_for(entry, info, config, phase=None, field_path=None, field_metadata
                        sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
                        rp_lattice={"variant": method["variant"]})
         return lattice
+    if method["kind"] == OMPL:
+        # The planner's own settings are fixed in C++; the worker accepts exactly these fields.
+        baseline = {key: request[key] for key in ("map_path", "start", "goal", "planning_budget_s", "collision_index",
+                                                  "cloud_phase_handshake", "safe_length")}
+        baseline.update(planner_id=OMPL, variant_id=entry["method"], planner_seed=entry["planner_seed"],
+                        objective_type="surface_length_sem_exposure",
+                        sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
+                        rp_ompl={key: method[key] for key in OMPL_KEYS})
+        return baseline
     request.update(variant_id=entry["method"], planner_seed=entry["planner_seed"],
         objective_type="surface_length_sem_exposure",
         sem_exposure={"lambda": method["lambda"], "risk_scale": 40.})

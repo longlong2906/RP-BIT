@@ -1640,6 +1640,357 @@ class LatticeVerdictTests(unittest.TestCase):
             self.verdict(arms=("sem_native", "a4_rpbit_l33_m20", self.PRIMARY, self.C4, self.SAFE))
 
 
+class OmplConfigTests(unittest.TestCase):
+    """OMPL baselines on RP-BIT*'s J (raw and + rpRefine) and SEM-RRT* + rpRefine: dev on seen maps, Kaggle on fresh seeds."""
+    PRIMARY = "a5_rpbit_l33_w4000"
+    PLANNERS = dict(bit="bitstar", abit="abitstar", ait="aitstar", irrt="informed_rrtstar")
+    RAW = [f"ompl_{short}_l33" for short in PLANNERS]
+    REFINED = [name + "_refine" for name in RAW]
+    ARMS = ["sem_native", "sem_refine_l33", PRIMARY, "lattice_safe_l33", *RAW, *REFINED]
+    DEV = ROOT / "configs/a4_rpbitstar_v1_ompl_dev.json"
+    KAGGLE = ROOT / "configs/a4_rpbitstar_v1_ompl_kaggle.json"
+
+    def setUp(self):
+        self.dev, self.kaggle = protocol.load_config(self.DEV), protocol.load_config(self.KAGGLE)
+
+    def test_arms_and_phases(self):
+        factorial = protocol.load_config(protocol.FACTORIAL_DEV_CONFIG)
+        for config, source in ((self.dev, LatticeConfigTests.DEV), (self.kaggle, LatticeConfigTests.KAGGLE)):
+            before, methods = protocol.load_config(source), config["methods"]
+            self.assertEqual(list(methods), self.ARMS)
+            # The anchors are the arms of the lattice run, unchanged; SEM + rpRefine is the arm of the factorial dev.
+            for name in ("sem_native", self.PRIMARY, "lattice_safe_l33"):
+                self.assertEqual(methods[name], before["methods"][name], name)
+            self.assertEqual(methods["sem_refine_l33"], factorial["methods"]["sem_refine"])
+            # Same lambda and window as RP-BIT*; raw and refined arms of a planner differ only in `refine`.
+            rp = methods[self.PRIMARY]
+            for short, planner in self.PLANNERS.items():
+                raw = dict(kind=protocol.OMPL, planner=planner, refine=False, window_samples=rp["window_samples"],
+                           **{"lambda": rp["lambda"]})
+                self.assertEqual(methods[f"ompl_{short}_l33"], raw)
+                self.assertEqual(methods[f"ompl_{short}_l33_refine"], dict(raw, refine=True))
+            judged = [*self.RAW, *self.REFINED, "sem_refine_l33", "lattice_safe_l33"]
+            self.assertEqual(config["analysis"], dict(before["analysis"], contrasts=[[self.PRIMARY, name] for name in judged]))
+            self.assertEqual(config["execution"], before["execution"])
+            for name, phase in config["phases"].items():
+                self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, self.PRIMARY), name)
+        dev = self.dev["phases"]["dev_ompl"]
+        self.assertEqual((dev["maps"], dev["map_seeds"], dev["planner_seeds"], dev["planning_budget_s"]),
+                         ("dev", [41001, 41002, 41003], list(range(416001, 416006)), 20.))
+        self.assertEqual([len(protocol.inventory(self.dev, name)) for name in self.dev["phases"]], [84, 900])
+        phases, lattice = self.kaggle["phases"], protocol.load_config(LatticeConfigTests.KAGGLE)["phases"]
+        self.assertEqual(list(phases), ["smoke_ompl", "gate_ompl", "heldout_ompl"])
+        without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
+        self.assertEqual(without(phases["smoke_ompl"]), without(lattice["smoke_lattice"]))
+        self.assertEqual(without(phases["gate_ompl"]), without(lattice["gate_lattice"]))
+        held = phases["heldout_ompl"]
+        self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
+        fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
+        self.assertEqual(fresh, set(range(161001, 161011)) | set(range(1616001, 1616004)))
+        self.assertEqual([len(protocol.inventory(self.kaggle, name)) for name in phases], [84, 60, 1800])
+        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+            config = protocol.load_config(path)
+            for name, phase in config["phases"].items():
+                if (path, name) != (self.KAGGLE, "heldout_ompl"):
+                    self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
+
+    def test_sem_refine_follows_its_source(self):
+        entries = protocol.inventory(self.kaggle, "heldout_ompl")
+        base = [name for name in self.ARMS if name != "sem_refine_l33"]
+        for block in range(150):
+            order = [entry["method"] for entry in entries if entry["block_index"] == block]
+            offset = block % len(base)
+            self.assertEqual([name for name in order if name != "sem_refine_l33"], base[offset:] + base[:offset])
+            self.assertEqual(order[order.index("sem_refine_l33") - 1], protocol.NATIVE)
+
+    def test_requests_carry_exactly_the_worker_fields(self):
+        info = dict(map_path=str(ROOT / "tests/fixtures/map.t25d"), cloud_path=str(ROOT / "tests/fixtures/cloud.npy"),
+                    cloud_sha256="cloud", map_sha256="map", start=[2., 10.], goal=[18., 10.])
+        arguments = dict(field_path=ROOT / "tests/fixtures/planner_field.txt", bridge=ROOT / "tests/fixtures/libbridge.dll",
+                         field_metadata=dict(field_sha256="field", cloud_sha256="cloud", builder_source_sha256="builder"))
+        entries = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "gate_ompl")[:12]}
+        a5 = protocol.request_for(entries[self.PRIMARY], info, self.kaggle, **arguments)
+        for name in (*self.RAW, *self.REFINED):
+            request, method = protocol.request_for(entries[name], info, self.kaggle, **arguments), self.kaggle["methods"][name]
+            # Exactly the fields the worker accepts (apps/RpOmplWorker.inc).
+            self.assertEqual(set(request), {"planner_id", "variant_id", "planner_seed", "objective_type", "sem_exposure", "map_path",
+                                            "start", "goal", "planning_budget_s", "collision_index", "cloud_phase_handshake",
+                                            "safe_length", "rp_ompl"})
+            self.assertEqual((request["planner_id"], request["variant_id"], request["rp_ompl"]),
+                             ("rp_ompl", name, {key: method[key] for key in ("planner", "refine", "window_samples")}))
+            for key in ("map_path", "start", "goal", "planning_budget_s", "safe_length", "sem_exposure", "planner_seed", "objective_type"):
+                self.assertEqual(request[key], a5[key], key)
+
+    def test_invalid_ompl_methods(self):
+        for change in (dict(planner="eitstar"), dict(planner=None), dict(refine=1), dict(refine=None), dict(window_samples=150),
+                       dict(window_samples=-100), dict(window_samples=4000.), dict(window_samples=True), {"lambda": 33},
+                       {"lambda": -1.}, dict(fast_validity=True)):
+            config = copy.deepcopy(self.dev)
+            config["methods"]["ompl_bit_l33"] = {k: v for k, v in dict(config["methods"]["ompl_bit_l33"], **change).items()
+                                                 if v is not None}
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "config.json"
+                path.write_text(json.dumps(config), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "invalid OMPL baseline method", msg=str(change)):
+                    protocol.load_config(path)
+
+    def test_runner_sends_the_baselines_to_the_cpp_worker_with_the_binary_field(self):
+        import rp_bit_a5_field
+        seen, exchange = {}, {}
+
+        def collect(task, *, request_builder, is_native, field_exchange):
+            for name in task["config"]["methods"]:
+                seen[name], exchange[name] = is_native(dict(method=name)), field_exchange(dict(method=name))
+        with mock.patch("run_sem_exposure._collect_trial", collect):
+            runner._collect(dict(config=self.kaggle))
+        self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.ARMS})
+        binary = (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
+        # The replay arm keeps the text exchange of the factorial.
+        self.assertEqual(exchange, {name: None if name in (protocol.NATIVE, "sem_refine_l33") else binary for name in self.ARMS})
+
+    def test_held_out_needs_the_flag(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(SystemExit, "held-out requires"):
+                runner.run(Path(folder) / "out", "heldout_ompl", "missing", "missing", config_path=self.KAGGLE)
+            self.assertFalse((Path(folder) / "out").exists())
+
+
+class ValidationOmplTests(unittest.TestCase):
+    """An OMPL baseline ran the registered planner and options, and its stop follows from its own unit log."""
+
+    def verdict(self, *, planner="bitstar", refine=False, window=300, request_update=None, worker_update=None, log=None,
+                published=((10., .1), (9., .2)), origin="ompl_intermediate_solution_callback", late=0):
+        import rp_bit_validation as validation
+        options = dict(planner=planner, refine=refine, window_samples=window)
+        config = dict(methods={"ompl": dict(kind=protocol.OMPL, **options, **{"lambda": 33.})},
+                      analysis=dict(sem_equivalent_lambda=30., checkpoints_s=[1.]))
+        request = dict(dict(planning_budget_s=5., start=[0., 0.], goal=[1., 1.], rp_ompl=options), **(request_update or {}))
+        lag = 0 if planner == "informed_rrtstar" else 1
+        if log is None:     # J 10, then 9, then no improvement until the window closes
+            values, stale = (None, 10., 9., 9., 9., 9.), (0, 0, 0, 100, 200, 300)
+            log = [dict(unit=k + 1, searched_samples=100 * (k + 1 - lag), stale_samples=s, published_J=j)
+                   for k, (j, s) in enumerate(zip(values, stale))]
+        worker = dict(planner_status="EXACT_SOLUTION" if published else "NO_SOLUTION", termination_reason="CONVERGED_NO_IMPROVEMENT",
+                      actual_solve_wall_s=1., improvement_count=len(published) + late, requested_rp_ompl=options,
+                      effective_rp_ompl=dict(options, unit_samples=100, stop_relative_eps=1e-3),
+                      effective_policy=dict(planner_class=protocol.OMPL_PLANNERS.get(planner)), planner_params=dict(rewire_factor="1.1"),
+                      rp_counters=dict(heuristic_violations=0, cost_mismatches=0, potential_evaluations=0), unit_log=log)
+        worker.update(worker_update or {})
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            for name, body in (("execution.json", dict(status="COMPLETED")), ("request.json", request), ("worker.json", worker)):
+                (directory / name).write_text(json.dumps(body), encoding="utf-8")
+            events = [*published, *((8., 6.),) * late]      # the late ones are stamped after the 5 s budget
+            lines = [dict(event_type="improvement", snapshot_id=f"snapshot_{i}", elapsed_s=t, objective_value=j, event_origin=origin)
+                     for i, (j, t) in enumerate(events)]
+            (directory / "progress.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+            with mock.patch.object(validation, "score_path", lambda *args: dict(safe=True)), \
+                    mock.patch.object(validation, "_csv_path", lambda path: []):
+                return validation.validate_trial(directory, dict(trial_id="m__s1__ompl", method="ompl"), {}, config,
+                                                 oracle=None, field=None)["correctness_errors"]
+
+    def test_planner_options_bounds_and_publications(self):
+        for planner in protocol.OMPL_PLANNERS:
+            self.assertEqual(self.verdict(planner=planner), [], planner)
+        self.assertEqual(self.verdict(refine=True, origin="rp_refinement"), [])
+        self.assertEqual(self.verdict(origin="rp_refinement"), ["refinement_event_with_refine_off"])
+        self.assertEqual(self.verdict(worker_update=dict(requested_rp_ompl={})), ["requested_rp_ompl_mismatch"])
+        for change in (dict(effective_rp_ompl=dict(planner="abitstar", refine=False, window_samples=300, unit_samples=100,
+                                                   stop_relative_eps=1e-3)),
+                       dict(effective_rp_ompl=dict(planner="bitstar", refine=False, window_samples=300, unit_samples=200,
+                                                   stop_relative_eps=1e-3)),
+                       dict(effective_policy=dict(planner_class="ompl::geometric::ABITstar")), dict(planner_params={})):
+            self.assertEqual(self.verdict(worker_update=change), ["effective_rp_ompl_mismatch"], change)
+        for key, error in (("heuristic_violations", "heuristic_bound_violation_on_incumbent"),
+                           ("cost_mismatches", "planner_cost_differs_from_objective"),
+                           ("potential_evaluations", "baseline_used_risk_potential")):
+            counters = dict(heuristic_violations=0, cost_mismatches=0, potential_evaluations=0)
+            self.assertEqual(self.verdict(worker_update=dict(rp_counters=dict(counters, **{key: 1}))), [error])
+            del counters[key]       # a counter the worker does not report is not a zero
+            self.assertEqual(self.verdict(worker_update=dict(rp_counters=counters)), [error])
+        self.assertEqual(self.verdict(origin="invented"), ["rp_ompl_publication_inconsistent"])
+        self.assertEqual(self.verdict(late=1), ["rp_ompl_publication_inconsistent"])
+
+    def test_failures_and_invalid_queries_are_results(self):
+        capped = dict(termination_reason="TIME_BUDGET", actual_solve_wall_s=5.01)
+        empty = [dict(unit=1, searched_samples=0, stale_samples=0, published_J=None)]
+        self.assertEqual(self.verdict(published=(), log=empty, worker_update=capped), [])
+        # An invalid query ends before the planner exists, so there is no class or parameter to report.
+        invalid = dict(planner_status="INVALID_START", termination_reason="INVALID_QUERY", planner_params={},
+                       effective_policy=dict(planner_class=""))
+        self.assertEqual(self.verdict(published=(), log=[], worker_update=invalid), [])
+        self.assertEqual(self.verdict(log=[], worker_update=dict(termination_reason="ANALYTIC_IDENTITY_QUERY")), [])
+
+    def test_stop_follows_from_the_unit_log(self):
+        bad = ["rp_ompl_stop_inconsistent"]
+        for reason in ("TIME_BUDGET", "LOWER_BOUND_REACHED", "UNKNOWN_NATIVE_PLANNER_STOP", "WORK_BUDGET", None):
+            self.assertEqual(self.verdict(worker_update=dict(termination_reason=reason)), bad, reason)
+        unit = lambda n, j, stale, searched=None: dict(unit=n, searched_samples=100 * (n - 1) if searched is None else searched,
+                                                       stale_samples=stale, published_J=j)
+        capped = dict(termination_reason="TIME_BUDGET", actual_solve_wall_s=5.)
+        self.assertEqual(self.verdict(log=[unit(1, 10., 0), unit(2, 10., 100)], worker_update=capped), [])
+        self.assertEqual(self.verdict(log=[unit(1, 10., 0), unit(2, 10., 100)], worker_update=dict(capped, actual_solve_wall_s=4.9)), bad)
+        for log in ([unit(1, 10., 0), unit(2, 10., 50)],                       # stale samples out of step
+                    [unit(1, 10., 0), unit(2, 9.995, 0)],                      # an improvement below eps does not reset the window
+                    [unit(1, 10., 0), unit(1, 10., 0)],                        # units repeat
+                    [unit(1, 10., 0), unit(2, 10., 200, searched=200)],        # a batch counted before it was searched
+                    [unit(1, 10., 0), unit(4, 10., 300), unit(5, 10., 400)]):  # ran on after the window closed
+            self.assertEqual(self.verdict(log=log, worker_update=capped), bad, log)
+        # A published J on the threshold itself: the worker's decision stands, either way.
+        edge = 10. * (1 - 1e-3)
+        for stale in (0, 100):
+            self.assertEqual(self.verdict(log=[unit(1, 10., 0), unit(2, edge, stale)], worker_update=capped), [])
+        # window_samples = 0 switches the convergence stop off.
+        self.assertEqual(self.verdict(window=0, log=[unit(1, 10., 0), unit(2, 10., 0)], worker_update=capped), [])
+
+
+class OmplVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_ompl.py: the registered W / L / U reading, the claim it allows and the integrity criterion."""
+    PRIMARY, ARMS = OmplConfigTests.PRIMARY, OmplConfigTests.ARMS
+    JUDGED = [*OmplConfigTests.RAW, *OmplConfigTests.REFINED, "sem_refine_l33"]
+    STRICT = (PRIMARY, "sem_refine_l33", "lattice_safe_l33")
+
+    def setUp(self):
+        import analyze_rp_bit_ompl
+        self.tool = analyze_rp_bit_ompl
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def verdict(self, *, j=None, seconds=None, fail=None, rows=None, drop=(), not_strict=(), arms=None, maps=10, sessions=None):
+        """Map i, one planner seed. RP-BIT*: J = 100 in 0.8 s; every other arm: J = 100 * j[arm] in seconds[arm] (default 1, 2 s),
+        failing on the maps fail[arm]; rows[arm] overrides fields of its verdict on map 0."""
+        j, seconds, fail, rows, arms = j or {}, seconds or {}, fail or {}, rows or {}, arms or self.ARMS
+        campaign = Path(self.folder.name) / f"campaign{len(list(Path(self.folder.name).iterdir()))}"
+        phase = campaign / "results/p"
+        phase.mkdir(parents=True)
+        config = protocol.load_config(OmplConfigTests.KAGGLE)
+        config["phases"] = dict(p=dict(config["phases"]["gate_ompl"], methods=list(arms)))
+        entries, fast, full = [], [], []
+        for slot in range(maps):
+            for method in arms:
+                trial = f"m{slot}__s1__{method}"
+                entries.append(dict(trial_id=trial, map_id=f"m{slot}", family="ridge_pass" if slot % 2 else "narrow_passage",
+                                    planner_seed=1, method=method))
+                cost = 100. * j.get(method, 1.)
+                row = dict(trial_id=trial, success=slot not in fail.get(method, ()), final_j_sem=cost, final_cost_terrain_m=.4 * cost,
+                           final_exposure=.8 * cost, solve_time_s=seconds.get(method, .8 if method == self.PRIMARY else 2.),
+                           preprocessing_s=.1, field_build_s=.2, full_validation=False, termination_reason="CONVERGED_NO_IMPROVEMENT",
+                           execution_status="COMPLETED")
+                if slot == 0:
+                    row.update(rows.get(method, {}))
+                if trial in drop:
+                    continue
+                fast.append(row)
+                if method in self.STRICT and method not in not_strict:
+                    full.append(dict(row, full_validation=True))
+        manifest = dict(protocol_id=protocol.PROTOCOL_ID, phase="p", config=config, entries=entries, config_sha256="c", binary_sha256="b")
+        (phase / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (phase / "summary.json").write_text(json.dumps(dict(rows=fast)), encoding="utf-8")
+        (phase / "summary_full.json").write_text(json.dumps(dict(rows=full)), encoding="utf-8")
+        for k, (utc, model) in enumerate(sessions[0] if sessions else ()):
+            (campaign / "setup").mkdir(exist_ok=True)
+            (campaign / f"setup/hardware_{k}.json").write_text(json.dumps(dict(utc=utc, cpu_model=model)), encoding="utf-8")
+        for trial, started in (sessions[1] if sessions else {}).items():
+            (phase / "trials" / trial).mkdir(parents=True)
+            (phase / "trials" / trial / "execution.json").write_text(json.dumps(dict(started_utc=started)), encoding="utf-8")
+        report = dict(sources=analysis.load([phase])[3], complete=not drop, correctness_failures=0)
+        return self.tool.build(phase, report)
+
+    def test_every_baseline_slower_allows_the_joint_claim(self):
+        out = self.verdict(j={"ompl_bit_l33": 1.02}, seconds={"lattice_safe_l33": .1})
+        self.assertTrue(out["criteria"]["1_integrity"]["pass"])
+        self.assertEqual(list(out["decision"]), self.JUDGED)        # nine judged baselines; the lattice arm is not one of them
+        self.assertEqual({row["outcome"] for row in out["decision"].values()}, {"W"})
+        self.assertEqual(out["claim"], "joint_claim")
+        row = out["decision"]["ompl_bit_l33"]
+        self.assertAlmostEqual(row["j30_relative"], 1 / 1.02 - 1)
+        self.assertAlmostEqual(row["j33_relative"], 1 / 1.02 - 1)
+        self.assertAlmostEqual(row["rp_minus_baseline_s"], -1.2)
+        self.assertEqual((row["rp_faster_pairs"], row["safe_pairs"]), (10, 10))
+        for value in row["baseline_over_rp"].values():
+            self.assertAlmostEqual(value, 2.5)
+        self.assertAlmostEqual(out["methods"][self.PRIMARY]["j33"]["mean"], 40. + 33. * 80. / 40.)
+        # SEM-RRT* and the lattice arm are described, never judged, even where one is faster.
+        self.assertEqual(list(out["described"]), ["sem_native", "lattice_safe_l33"])
+        self.assertTrue(all("outcome" not in described for described in out["described"].values()))
+        self.assertAlmostEqual(out["described"]["lattice_safe_l33"]["rp_minus_baseline_s"], .7)
+        self.assertEqual([(e["raw"], e["refined"]) for e in out["refine_effect"]],
+                         [*zip(OmplConfigTests.RAW, OmplConfigTests.REFINED), ("sem_native", "sem_refine_l33")])
+        self.assertAlmostEqual(out["refine_effect"][0]["relative_pooled"], 1 / 1.02 - 1)
+        text = self.tool.markdown(out)
+        for line in ("**Claim được phép:** `joint_claim`", "| `ompl_bit_l33` | 10/10 / 10/10 |", "**W** |",
+                     "## Chỉ mô tả: SEM-RRT* và lưới"):
+            self.assertIn(line, text)
+
+    def test_one_faster_baseline_drops_the_general_claim(self):
+        out = self.verdict(seconds={"ompl_ait_l33_refine": .3})
+        self.assertEqual({k: row["outcome"] for k, row in out["decision"].items() if row["outcome"] != "W"}, {"ompl_ait_l33_refine": "L"})
+        self.assertEqual(out["claim"], "no_general_speed_claim")
+        self.assertGreater(out["decision"]["ompl_ait_l33_refine"]["rp_minus_baseline_bounds"]["lower95_one_sided"], 0.)
+        # Faster but clearly worse than RP-BIT*, or worse at PSR, is a trade-off.
+        out = self.verdict(seconds={"ompl_bit_l33": .3}, j={"ompl_bit_l33": 1.01})
+        self.assertEqual((out["decision"]["ompl_bit_l33"]["outcome"], out["claim"]), ("U", "individual_w_only"))
+        out = self.verdict(seconds={"ompl_bit_l33": .3}, fail={"ompl_bit_l33": (0, 1, 2, 3, 4, 5)})
+        self.assertEqual((out["decision"]["ompl_bit_l33"]["outcome"], out["claim"]), ("U", "individual_w_only"))
+
+    def test_quality_and_psr_margins(self):
+        # RP-BIT* is sooner but worse by more than 0.1%: not W, and not L because it is not slower.
+        out = self.verdict(j={"sem_refine_l33": .99})
+        self.assertEqual((out["decision"]["sem_refine_l33"]["outcome"], out["claim"]), ("U", "individual_w_only"))
+        self.assertEqual(self.verdict(j={"sem_refine_l33": .9995})["decision"]["sem_refine_l33"]["outcome"], "W")
+        # A failing RP-BIT* loses the PSR margin against every baseline that solves the slot.
+        out = self.verdict(fail={self.PRIMARY: (2, 3)})
+        self.assertEqual({row["outcome"] for row in out["decision"].values()}, {"U"})
+        # No pair of safe runs: U, with the PSR numbers only.
+        out = self.verdict(fail={"ompl_irrt_l33": range(10)})
+        row = out["decision"]["ompl_irrt_l33"]
+        self.assertEqual((row["outcome"], row["safe_pairs"], row["psr_difference"]), ("U", 0, 1.))
+        self.assertNotIn("j30_relative", row)
+        text = self.tool.markdown(out)
+        self.assertIn("| `ompl_irrt_l33` | 10/10 / 0/10 |", text)
+
+    def test_integrity_comes_before_any_claim(self):
+        for arm in ("ompl_bit_l33", protocol.NATIVE, "sem_refine_l33"):
+            for change in (dict(execution_status="CRASH"), dict(execution_status="FAILED"), dict(execution_status="WATCHDOG"),
+                           dict(unavailable_reason="no_worker_output")):
+                out = self.verdict(rows={arm: dict(change, success=False)})
+                one = out["criteria"]["1_integrity"]
+                self.assertEqual((one["pass"], one["execution_failures"]), (False, [f"m0__s1__{arm}"]), (arm, change))
+                self.assertEqual(out["claim"], "no_claim_integrity_failed")
+        for arm in self.STRICT:
+            out = self.verdict(not_strict=(arm,))
+            self.assertFalse(out["criteria"]["1_integrity"]["pass"], arm)
+            self.assertEqual(out["claim"], "no_claim_integrity_failed")
+        # A planner that finds nothing in a completed process is a result, not a failure of the run.
+        self.assertTrue(self.verdict(rows={"ompl_bit_l33": dict(success=False)})["criteria"]["1_integrity"]["pass"])
+        out = self.verdict(drop=("m0__s1__ompl_bit_l33",))
+        self.assertEqual((out["decision"], out["claim"], out["reason"]), (None, None, "missing verdicts"))
+        self.assertIn("missing verdicts", self.tool.markdown(out))
+
+    def test_capped_runs_and_late_replay_steps_are_counted(self):
+        out = self.verdict(rows={"ompl_ait_l33": dict(solve_time_s=20.002, termination_reason="TIME_BUDGET"),
+                                 "sem_refine_l33": dict(replay=dict(late=2))})
+        self.assertEqual((out["methods"]["ompl_ait_l33"]["at_cap"], out["methods"]["ompl_bit_l33"]["at_cap"]), (1, 0))
+        self.assertEqual(out["methods"]["sem_refine_l33"]["runs_with_a_late_step"], 1)
+        # The capped run keeps its measured time.
+        self.assertAlmostEqual(out["decision"]["ompl_ait_l33"]["baseline_mean_s"], (9 * 2. + 20.002) / 10)
+
+    def test_arm_set(self):
+        for arms in ([a for a in self.ARMS if a != "ompl_ait_l33"], [a for a in self.ARMS if a != "lattice_safe_l33"],
+                     [a for a in self.ARMS if a != "sem_refine_l33"], [a for a in self.ARMS if a != protocol.NATIVE]):
+            with self.assertRaisesRegex(ValueError, "the phase needs exactly"):
+                self.verdict(arms=arms)
+
+    def test_blocks_split_between_sessions_are_listed(self):
+        records = [("2026-11-30T01:00:00+00:00", "CPU A"), ("2026-11-30T11:00:00+00:00", "CPU B")]
+        started = {"m0__s1__sem_native": "2026-11-30T02:00:00+00:00", "m0__s1__ompl_bit_l33": "2026-11-30T12:00:00+00:00",
+                   "m1__s1__sem_native": "2026-11-30T12:01:00+00:00"}
+        out = self.verdict(sessions=(records, started))["hardware"]
+        self.assertEqual(([(s["cpu_model"], s["trials"]) for s in out["sessions"]], out["blocks"], out["split_blocks"]),
+                         ([("CPU A", 1), ("CPU B", 2)], 2, ["m0__s1"]))
+        self.assertIsNone(self.verdict()["hardware"])
+
+
 class AnalysisTests(unittest.TestCase):
     def test_report_on_labeled_fixture(self):
         with tempfile.TemporaryDirectory() as folder:
