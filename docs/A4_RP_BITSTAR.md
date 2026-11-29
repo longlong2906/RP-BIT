@@ -25,9 +25,12 @@ BIT* tối thiểu trực tiếp
     J_λ(đường) = L_H + λ · E / 40,     E = ∫ F_R ds_H
 
 trong đó L_H là chiều dài trên mặt địa hình, F_R là risk của ô SEM (hằng trên từng ô 0,1 m), ds_H là
-độ dài trên mặt. Đây là objective `surface_length_sem_exposure` đã có của dự án. Trọng số của
-SEM-RRT* (0,48·chiều dài + 0,36·risk) tương đương λ = 30, nên **J₃₀ chính là hàm mục tiêu của
-SEM-RRT*** và được dùng làm thước đo chung, tính độc lập cho mọi planner.
+độ dài trên mặt. Đây là objective `surface_length_sem_exposure` đã có của dự án. SEM-RRT* tối thiểu
+0,48·chiều dài + 0,16·góc rẽ + 0,36·risk; tỉ lệ risk/chiều dài 0,36/0,48 = 0,75 tương đương λ = 30.
+Vì vậy **J₃₀ dùng cùng tỉ lệ đánh đổi chiều dài–rủi ro với SEM-RRT*** và được dùng làm thước đo chung,
+tính độc lập cho mọi planner. J₃₀ **không phải** hàm mục tiêu của SEM-RRT*: J₃₀ không có phần góc rẽ
+(SEM-RRT* chỉ phạt phần vượt 30°), dùng chiều dài trên mặt địa hình thay cho chiều dài XY, và tích
+phân risk trên từng đoạn thay cho trung bình risk của các ô trên cạnh.
 
 ### 2.2 Tích phân cạnh nhanh (`RpEdgeIntegrator`)
 
