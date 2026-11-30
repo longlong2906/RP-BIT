@@ -6,7 +6,8 @@ Thí nghiệm này trả lời hai câu hỏi mà reviewer nhiều khả năng s
 2. Phần hơn SEM-RRT* đến từ bộ tìm kiếm, hay chỉ từ `rpRefine`?
 
 Kế hoạch được người dùng duyệt ngày 29/11/2026. Tài liệu mô tả planner, phần dùng chung, lập luận đúng đắn, cách chạy,
-luật chấm, kết quả dev trên bản đồ **đã thấy** và bản đăng ký held-out trên Kaggle.
+luật chấm, kết quả dev trên bản đồ **đã thấy**, bản đăng ký held-out trên Kaggle và kết quả của lượt đó: cả chín so
+sánh đạt W, tức `joint_claim` (mục 9).
 
 RP-BIT* là nhánh `a5_rpbit_l33_w4000` (`docs/A5_RP_BITSTAR.md`). Thí nghiệm không sửa RP-BIT*, A4, SEM-RRT*, baseline
 lưới hay mã nguồn OMPL.
@@ -289,7 +290,7 @@ Mức này vượt mốc 8 giờ của kế hoạch và trần 9 giờ của con
 slot, chia hai phiên** (29/11/2026), thay vì giảm còn 2 planner seed. Thu thập dự kiến kết thúc sau 7,7–8,2 giờ, sát mốc
 ngừng nhận lượt mới (8h15), nên vài slot cuối có thể chạy ở phiên 2.
 
-## 8. Đăng ký held-out trên Kaggle (29/11/2026; chưa chạy)
+## 8. Đăng ký held-out trên Kaggle (29/11/2026; đã chạy, kết quả ở mục 9)
 
 - **Biên bản:** `logs/a4_rpbit_ompl_20261129/registration.json` (sha256 `f43ed512…`), viết bằng `write_registration.py`
   trong cùng thư mục, khi chưa có lượt held-out nào. Biên bản khóa 46 file nguồn: 32 file của S5 (6 file đã sửa cho thí
@@ -336,3 +337,143 @@ mục báo cáo A3 (28–30/9/2026) không đọc được; chúng có trước 
 - Nhiều lượt AIT*, ABIT* và Informed RRT* sẽ chạm trần. Ở các nhánh đó, tỉ số thời gian chỉ là cận dưới so với thời gian
   đến khi hội tụ.
 - Cả thí nghiệm khoảng 10–11 giờ, chia hai phiên.
+
+## 9. Kết quả held-out trên Kaggle (29–30/11/2026)
+
+**Lượt chạy và kiểm chứng.**
+- Kernel `notebooka041f3f556`, hai phiên trên cùng loại CPU Xeon 2,2 GHz, 8,82 giờ và 2,33 giờ theo log:
+  - **Phiên 1** dựng, kiểm thử, chạy cổng và thu thập **đủ 1 800 lượt** (6,84 giờ, xong sau 8,16 giờ). Phiên dừng ở
+    `PAUSED_TIME` khi đang validate nhanh, đúng kế hoạch, với 614 verdict.
+  - **Phiên 2** chỉ validate và lập báo cáo, trên ảnh Docker đã ghim `7de5e149…`, và kết thúc ở `DONE`. Notebook chỉ khác
+    bản giao ở dòng `PREVIOUS_OUTPUT`.
+- Cổng trên Linux: 41/41 nhóm CTest. `smoke_ompl` thành công 83/84 (lượt hỏng là SEM-RRT* trên `nodata_thin_obstacle`,
+  trần 2 s), `gate_ompl` 60/60, 0 lỗi correctness. SEM Python và C++ trùng từng bit 10/10.
+- Held-out: đủ 1 800/1 800 verdict, 0 lỗi correctness, 1 799 lượt thành công. Mỗi lượt bắt đầu đúng một lần trên CPU 0 và
+  thoát 0; không lúc nào hai lượt chạy cùng nhau. RP-BIT*, `sem_refine_l33` và `lattice_safe_l33` được validate nghiêm
+  ngặt, 150 lượt mỗi nhánh. Các nhánh OMPL chỉ được validate nhanh (mục 6).
+- **Phiên 2 không đổi dữ liệu thô.** Băm từng file trong hai kho `campaign.tar.gz` cho thấy cả 143 812 mục của
+  `heldout_ompl/trials` và 614 verdict cũ trùng từng byte; phiên 2 không có thư mục thu thập nào. Nó chỉ thêm 1 186 verdict
+  nhanh, 450 verdict nghiêm ngặt, log và báo cáo. Trong bốn file bị thay, ba file ghi trạng thái, phần cứng và tài nguyên;
+  `manifest.json` chỉ thêm một mục vào `sessions`. Biên bản chạy, các cổng và `linux_runtime.tar` trùng ở hai phiên. Không
+  block nào bị tách (0/150).
+- Biên bản chạy ghi lúc 17:09:26 UTC ngày 29/11, trước lượt held-out đầu tiên (17:12:46). Biên bản đăng ký, cấu hình và
+  cả 46 file nguồn trùng blob của commit `0a6eadd`. Hash của các pha và binary Linux trùng ở mọi chỗ ghi.
+- Báo cáo dựng lại trên máy cục bộ bằng công cụ của commit `0a6eadd` trùng báo cáo Kaggle ở mọi giá trị, chỉ khác đường
+  dẫn thư mục. Một chương trình riêng, không dùng mã dự án, ra cùng chín kết cục: giá trị điểm trùng, các cận chỉ lệch do
+  nhiễu bootstrap. Cả 43 kiểm tra dữ liệu đều đạt.
+- Biên nhận: `logs/a4_rpbit_ompl_20261129/heldout_receipt.json`. Verdict và báo cáo ở
+  `results/a4_rpbit_ompl_kaggle_20261129/` và `reports/a4_rpbit_ompl_kaggle_20261129/heldout_ompl/` (gồm
+  `TABLE2_STYLE.md`). Chúng chỉ có trên máy. Kho trial thô 3,07 GB nằm trong
+  `C:\Users\Long\Downloads\notebooka041f3f556_session2_output`; dữ liệu phiên 1 nằm cạnh đó, trong
+  `notebooka041f3f556_output`.
+
+**Kết quả theo luật đã đăng ký** (RP-BIT* trừ baseline; trong ngoặc là cận một phía 95%). Tiêu chí 1 **đạt** và cả chín
+so sánh là **W**, nên kết quả là **`joint_claim`**: RP-BIT* dừng sớm hơn mọi baseline lấy mẫu trong S6, chất lượng không
+kém, theo luật dừng và trần 20 s đã đăng ký.
+
+RP-BIT* mất trung bình **0,831 s** (trung vị 0,781, tối đa 2,135). RP-BIT* và cả chín baseline đều đạt PSR 150/150, nên
+ΔPSR = 0. RP-BIT* dừng sớm hơn ở 150/150 cặp của mọi so sánh. Cột "Chạm trần" đếm các lượt dừng vì `TIME_BUDGET`.
+
+| Baseline L | d (J₃₀) | Time L (s) | Time L / RP-BIT*: TB; trung vị; TB nhân | ΔT (s) | Chạm trần | Kết cục |
+|---|---|---:|---|---|---:|---|
+| `ompl_bit_l33` | −0,374% [−0,429; −0,326] | 10,252 | 12,34; 11,90; 10,93 | −9,422 [−10,479; −8,365] | 21 | **W** |
+| `ompl_abit_l33` | −0,430% [−0,506; −0,363] | 19,421 | 23,38; 25,61; 24,34 | −18,591 [−18,901; −18,236] | 134 | **W** |
+| `ompl_ait_l33` | −0,687% [−0,825; −0,566] | 20,011 | 24,09; 25,61; 25,23 | −19,180 [−19,237; −19,121] | 150 | **W** |
+| `ompl_irrt_l33` | −0,262% [−0,329; −0,210] | 20,002 | 24,08; 25,61; 25,22 | −19,172 [−19,228; −19,113] | 150 | **W** |
+| `ompl_bit_l33_refine` | −0,002% [−0,013; +0,006] | 3,664 | **4,41; 4,39; 4,25** | −2,833 [−3,147; −2,535] | 0 | **W** |
+| `ompl_abit_l33_refine` | −0,000% [−0,007; +0,006] | 14,309 | 17,23; 19,58; 16,79 | −13,478 [−14,528; −12,410] | 22 | **W** |
+| `ompl_ait_l33_refine` | −0,004% [−0,010; +0,002] | 20,005 | 24,09; 25,61; 25,23 | −19,175 [−19,231; −19,116] | 149 | **W** |
+| `ompl_irrt_l33_refine` | +0,002% [−0,003; +0,008] | 19,923 | 23,99; 25,61; 25,12 | −19,092 [−19,165; −19,015] | 127 | **W** |
+| `sem_refine_l33` | +0,004% [−0,005; +0,010] | 5,624 | 6,77; 4,93; 5,51 | −4,794 [−5,679; −3,966] | 2 | **W** |
+
+**Đây là tỉ số thời gian dừng, không phải thời gian đạt cùng chất lượng.** Bảng dưới so J₃₀ ở **cùng mốc thời gian** T:
+d(T) = ΣJ₃₀(RP-BIT* lúc T) / ΣJ₃₀(L lúc T) − 1, đơn vị %, trên các slot mà cả hai đã có đường an toàn lúc T. Số slot ghi
+trong ngoặc khi ít hơn 150. Mọi ô khớp `report.json`; luật không chấm bảng này.
+
+| T (s) | `sem_refine_l33` | `ompl_bit_l33_refine` | `ompl_abit_l33_refine` | `ompl_ait_l33_refine` | `ompl_irrt_l33_refine` |
+|---:|---:|---:|---:|---:|---:|
+| 0,25 | −0,867 (136) | −0,833 (136) | −0,484 (136) | −0,770 (136) | −10,629 (2) |
+| 0,5 | −0,526 | −0,159 | −0,211 | −0,521 | −1,228 (139) |
+| 1 | −0,013 | −0,036 | −0,086 | −0,350 | −0,926 (146) |
+| 2 | −0,004 | −0,019 | −0,023 | −0,154 | −0,137 |
+| 5 | +0,001 | −0,002 | −0,012 | −0,046 | −0,028 |
+| 10 | +0,003 | −0,002 | −0,003 | −0,022 | −0,013 |
+| 20 | +0,004 | −0,002 | −0,000 | −0,004 | +0,002 |
+
+- **RP-BIT\* có đường đầu tiên muộn hơn bốn trong năm nhánh này.** Thời điểm trung bình do worker ghi là 0,221 s, so với
+  0,016 s ở `sem_refine_l33`, 0,13–0,14 s ở BIT*, ABIT* và AIT* + refine, và 0,376 s ở Informed RRT* + refine. Ở 0,25 s,
+  RP-BIT* mới có đường an toàn ở 136/150 slot, còn bốn nhánh đầu trong bảng đã có ở cả 150.
+- **Khoảng cách chất lượng thu hẹp nhanh.** Ở 1 s, RP-BIT* chỉ tốt hơn `sem_refine_l33` 0,013% và `ompl_bit_l33_refine`
+  0,036%. Từ 5 s, chênh lệch với hai nhánh này không quá 0,004%. Khi nêu tỉ số 4,41 hoặc 6,77 lần, paper phải nói rõ đó
+  là thời gian **dừng** theo luật đã đăng ký.
+
+**Đọc kết quả:**
+- **Có refine thì chất lượng ngang nhau.** Với năm nhánh có refine, |d| ≤ 0,004% và cận trên lớn nhất là +0,010%, nên ưu
+  thế của RP-BIT* chỉ là dừng sớm hơn. RP-BIT* kém hơn quá 0,1% ở đúng một slot, và cùng một slot với cả năm nhánh:
+  `ridge_pass_161005`, planner seed 1616003 (kém 0,11–0,13%).
+- **So với planner OMPL gốc,** J₃₀ của RP-BIT* thấp hơn 0,26–0,69%.
+- **Nhiều lượt OMPL chạm trần (753/1 200).** Với nhánh có lượt chạm trần, tỉ số thời gian chỉ là cận dưới so với thời gian
+  đến khi hội tụ.
+- **Vượt trần:** 28 lượt OMPL vượt 20 s hơn 10 ms (18 AIT*, 9 AIT* + refine, 1 ABIT* + refine), nhiều nhất 157 ms. Không
+  đường OMPL nào được công bố sau trần. Lượt ABIT* + refine đó (`rolling_terrain_161009`, seed 1616003) kết thúc ở 20,081 s
+  với lý do `CONVERGED_NO_IMPROVEMENT`. Vì vậy `OMPL_VERDICT.md`, vốn đếm các lượt từ 20 s trở lên, ghi 23 thay vì 22.
+- **`sem_refine_l33`** có 2 lượt mà một bước refine xong sau trần (kết thúc ở 20,651 s và 20,771 s). Bước đó không được
+  công bố, và J₃₀ cuối của cả hai lượt vẫn thấp hơn SEM-RRT* gốc.
+- **Tính cả phần trước solve,** `ompl_bit_l33_refine` mất 3,921 s và RP-BIT* mất 1,080 s, tức 3,63 lần. Phần trước solve
+  của `sem_refine_l33` gồm hai lần nạp dữ liệu, nên không so trực tiếp được (mục 6).
+
+**Ảnh hưởng của `rpRefine`** (chỉ mô tả). Ở **mọi** cặp, bản có refine có J₃₀ thấp hơn bản gốc, ít nhất 0,044%. Tính gộp,
+J₃₀ giảm 0,264–0,683% ở các planner OMPL và 0,622% ở SEM-RRT*. BIT* dừng sớm hơn nhiều (10,252 → 3,664 s), ABIT* cũng sớm
+hơn (19,421 → 14,309 s). AIT* và Informed RRT* phần lớn vẫn chạm trần. SEM-RRT* chậm hơn một chút (5,179 → 5,624 s).
+
+**So với SEM-RRT*** (chỉ mô tả):
+- SEM / RP-BIT* = 5,179 / 0,832 = 6,22 trên 149 cặp (trung vị 4,51; TB nhân 4,94). RP-BIT* nhanh hơn ở 149/149 cặp và
+  d = −0,618% [−0,712; −0,529].
+- RP-BIT* đạt 9/10 kiểm tra của mục 5.3. Mục không đạt là mục tiêu ΔPRI < 0 (+0,0003, gần như bằng nhau).
+- SEM-RRT* không an toàn ở 1/150 lượt (`mixed_obstacles_161001`, seed 1616003, `missing_sem_support`) và chạm trần 2 lượt.
+  Ở slot hỏng, `sem_refine_l33` vẫn thành công vì replay loại 17 đường SEM không an toàn và chỉ công bố đường an toàn. Đây
+  là hiệu ứng chọn lọc đã khai báo (`docs/A4_RP_BITSTAR.md` mục 6.9).
+
+**So với lưới** (chỉ mô tả, không chấm lại luật của S5):
+- `lattice_safe_l33` **nhanh hơn RP-BIT\*** ở 150/150 cặp: 0,164 s so với 0,831 s. Tỉ số RP-BIT* / lưới là 5,08 theo trung
+  bình, 4,75 theo trung vị và 4,92 theo TB nhân.
+- J₃₀ của RP-BIT* thấp hơn 0,117% [−0,167; −0,074]. Nó thấp hơn quá 0,1% ở 39 slot và không kém quá 0,03% ở slot nào.
+- Ở `ridge_pass`, RP-BIT* đi ngắn hơn 1,30% nhưng PRI cao hơn 2,16%.
+- Vì vậy **không viết RP-BIT\* "nhanh nhất"**, cũng không viết RP-BIT* tốt hơn lưới ở mọi chỉ số.
+
+**Bảng theo kiểu Table II của bài SEM-RRT*** (trung bình ± độ lệch chuẩn trên các đường hợp lệ của từng nhánh, không
+ghép cặp; chữ đậm là giá trị tốt nhất trước khi làm tròn; bản đủ theo họ ở `TABLE2_STYLE.md`):
+
+| Phương pháp (150 lượt) | PSR ↑ | APL [m] ↓ | PRI ↓ | STI ↓ | Time [ms] ↓ |
+|---|---:|---:|---:|---:|---:|
+| SEM-RRT* | 99,3% (149/150) | 37,35 ± 3,93 | 3,93 ± 2,33 | 0,082 ± 0,080 | 5179 ± 4354 |
+| `sem_refine_l33` | **100%** (150/150) | **37,10 ± 3,92** | 3,95 ± 2,34 | 0,004 ± 0,010 | 5624 ± 4483 |
+| RP-BIT* | **100%** (150/150) | 37,12 ± 3,93 | 3,94 ± 2,33 | 0,002 ± 0,008 | 831 ± 269 |
+| `lattice_safe_l33` | **100%** (150/150) | 37,17 ± 3,97 | **3,92 ± 2,28** | **0,001 ± 0,005** | **164 ± 28** |
+| `ompl_bit_l33` | **100%** (150/150) | 37,28 ± 3,95 | 3,94 ± 2,34 | 0,011 ± 0,019 | 10252 ± 5455 |
+| `ompl_abit_l33` | **100%** (150/150) | 37,28 ± 3,96 | 3,94 ± 2,33 | 0,014 ± 0,020 | 19421 ± 1871 |
+| `ompl_ait_l33` | **100%** (150/150) | 37,40 ± 4,04 | 3,94 ± 2,31 | 0,015 ± 0,023 | 20011 ± 32 |
+| `ompl_irrt_l33` | **100%** (150/150) | 37,22 ± 3,97 | 3,94 ± 2,32 | 0,014 ± 0,019 | 20002 ± 1 |
+| `ompl_bit_l33_refine` | **100%** (150/150) | 37,13 ± 3,90 | 3,94 ± 2,34 | 0,003 ± 0,009 | 3664 ± 1659 |
+| `ompl_abit_l33_refine` | **100%** (150/150) | 37,13 ± 3,93 | 3,94 ± 2,33 | 0,003 ± 0,009 | 14309 ± 4764 |
+| `ompl_ait_l33_refine` | **100%** (150/150) | 37,13 ± 3,92 | 3,94 ± 2,33 | 0,004 ± 0,011 | 20005 ± 21 |
+| `ompl_irrt_l33_refine` | **100%** (150/150) | 37,15 ± 3,95 | 3,94 ± 2,33 | 0,004 ± 0,010 | 19923 ± 252 |
+
+Dòng SEM-RRT* chỉ tính trên 149 đường hợp lệ, nên APL, PRI, STI và Time của nó **không so trực tiếp được** với các dòng
+khác.
+
+**So với dự đoán ghi trước** (mục 8 và biên bản đăng ký):
+- **Đúng:** tiêu chí 1 đạt và cả chín kết cục là W. RP-BIT* có PSR 150/150 và mất 0,831 s (dự đoán 0,75–0,9 s). Các nhánh
+  có refine ngang RP-BIT* trong khoảng 0,05%. d của BIT*, Informed RRT* và AIT* gốc nằm trong khoảng đã nêu. Tỉ số thời
+  gian của ABIT* gốc, AIT* (cả hai bản), Informed RRT* gốc, `sem_refine_l33` và lưới cũng vậy.
+- **Lệch:** d của ABIT* gốc là −0,430% (dự đoán −0,15% đến −0,4%). Bốn tỉ số thời gian cao hơn dự đoán: BIT* 12,3 (11–12),
+  BIT* + refine 4,4 (4), ABIT* + refine 17,2 (14) và Informed RRT* + refine 24,0 (22).
+- **Nhiều lượt chạm trần hơn dự đoán:** Informed RRT* + refine 85% (5–20%), AIT* + refine 99% (khoảng 80%), ABIT* gốc 89%
+  (khoảng 80%), ABIT* + refine 15% (5–10%) và BIT* gốc 14% (khoảng 10%).
+- **Thời gian:** hai phiên mất 11,15 giờ (dự đoán 10–11), trong đó thu thập 6,84 giờ (6,3–6,8). Mọi block đều chạy xong ở
+  phiên 1.
+
+**Giới hạn.** Kết quả nói về thời gian dừng theo luật và trần đã đăng ký, trên địa hình tổng hợp và một loại CPU Kaggle.
+Baseline dùng tham số mặc định hoặc cấu hình có sẵn và không được tinh chỉnh. Các nhánh OMPL dùng bộ lấy mẫu mạnh hơn mặc
+định của OMPL, chung C2 với RP-BIT* và chung C3 ở bản refine (mục 2); trên held-out chúng chỉ được validate nhanh. PUTN
+không thuộc S6; S4 được báo cáo riêng, kể cả tiêu chí APL không đạt.
