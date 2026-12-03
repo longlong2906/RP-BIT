@@ -1,34 +1,98 @@
-# BIT* 2.5D — A4 / RP-BIT*
+# RP-BIT* — tìm đường có xét rủi ro trên địa hình 2.5D
 
-A4 / RP-BIT* (`a4_rpbitstar_v1`) là planner tìm đường cho robot trên bản đồ địa hình 2.5D (z = H(x, y)), có xét
-rủi ro địa hình. Lõi là `ompl::geometric::BITstar` thật của OMPL 1.7.0, không patch. A4 thêm hàm mục tiêu
-chiều dài + rủi ro, cận dưới "biết rủi ro" (risk potential), lấy mẫu informed theo rủi ro, luật dừng khi hội tụ và
-một bước tinh chỉnh đường có ablation. Baseline so sánh là SEM-RRT* (bản tái dựng Python, kèm bản C++ trùng từng bit).
+RP-BIT* (Risk-Potential BIT*) là planner tìm đường cho robot trên bản đồ địa hình 2.5D (z = H(x, y)), có xét rủi ro
+địa hình. Lõi là `ompl::geometric::BITstar` thật của OMPL 1.7.0, không patch. RP-BIT* thêm hàm mục tiêu chiều dài +
+rủi ro, cận dưới "biết rủi ro" (risk potential), lấy mẫu theo rủi ro, luật dừng khi hội tụ, bước tinh chỉnh đường
+RP-Refine và bốn cơ chế tăng tốc. Baseline chính là SEM-RRT*, chạy bằng **bản tái dựng của dự án** (Python, kèm bản C++
+trùng từng bit), không phải mã của tác giả SEM-RRT*.
 
-Mô tả thuật toán, tham số, tiêu chí đã đăng ký và toàn bộ kết quả: [docs/A4_RP_BITSTAR.md](docs/A4_RP_BITSTAR.md).
+## Đọc gì trước
 
-## Kết quả chính
+1. [docs/A5_RP_BITSTAR.md](docs/A5_RP_BITSTAR.md): RP-BIT* bản cuối. Bốn cơ chế tăng tốc (mục 2), cách chạy (mục 5),
+   kết quả S1–S4 và S7 (mục 6), hạn chế (mục 7).
+2. [docs/A4_RP_BITSTAR.md](docs/A4_RP_BITSTAR.md): phần lõi mà bản cuối giữ nguyên. Hàm mục tiêu, risk potential, lấy
+   mẫu, luật dừng, RP-Refine (mục 2); held-out đầu tiên S0 (mục 6.6).
+3. [docs/RP_LATTICE_BASELINE.md](docs/RP_LATTICE_BASELINE.md) mục 8 (S5) và
+   [docs/RP_OMPL_BASELINES.md](docs/RP_OMPL_BASELINES.md) mục 9 (S6).
+4. Biên bản đăng ký của từng held-out: `logs/<thí nghiệm>/registration.json`.
 
-Held-out đã đăng ký trước, chạy trên Kaggle 4 vCPU (16/11/2026): 50 bản đồ mới × 5 seed, 1 500 lượt, 0 lỗi
-correctness. Cấu hình chính đã khóa (λ = 33, M = 20) đạt mọi tiêu chí đã đăng ký so với SEM-RRT* 7 425 vòng lặp:
+`docs/EXPERIMENT_SPEC.md` và `docs/IMPLEMENTATION_PLAN.md` là đặc tả ban đầu của dự án (09/2026), có trước RP-BIT*.
 
-| Phương pháp | PSR | APL (m) | PRI | STI (1/m) | Time (s) | J₃₀ |
-|---|---:|---:|---:|---:|---:|---:|
-| SEM-RRT* | 249/250 | 39,694 | 3,750 | 0,0245 | 90,2 | 154,63 |
-| A4 chính | 250/250 | 39,515 | 3,745 | 0,0015 | 5,37 | 153,61 |
+Tài liệu dùng tên nội bộ. Bảng đối chiếu:
 
-Cách đọc bảng, ablation, các thí nghiệm cùng thời gian với SEM-RRT* bản C++ và các hạn chế: mục 6–7 của
-[docs/A4_RP_BITSTAR.md](docs/A4_RP_BITSTAR.md). Dữ liệu thô và báo cáo đầy đủ không nằm trong repo này.
+| Tên gọi | Tên trong mã và tài liệu |
+|---|---|
+| RP-BIT* (bản cuối) | A5, cấu hình `a5_rpbit_l33_w4000` |
+| cấu hình nền (chưa có bốn cơ chế tăng tốc) | A4, cấu hình `a4_rpbit_l33_m20` |
+| bốn cơ chế tăng tốc | C1 `batch_growth`, C2 `fast_validity`, C3 `lazy_refine`, C4 `seed` |
+| RP-Refine | `rpRefine` |
+| SEM-RRT* | `sem_native` |
+| Grid + RP-Refine; Seed only | `lattice_safe_l33`; `lattice_c4_l33` |
+| S0–S7 | các held-out trong bảng ở mục "Kết quả held-out" |
+
+## RP-BIT* gồm những gì
+
+- **Hàm mục tiêu** J_λ = L_H + λ·E/40: L_H là chiều dài trên mặt địa hình, E = ∫F_R ds_H là rủi ro tích lũy dọc
+  đường, λ = 33 (chọn trên dev). Thước đo chung J₃₀ có cùng tỉ lệ đánh đổi chiều dài–rủi ro với SEM-RRT*, nhưng không
+  phải hàm mục tiêu của SEM-RRT* (hàm đó còn tính góc rẽ).
+- **Miền an toàn**, chung cho mọi planner: mọi ô mà đường tâm chạm phải có support và risk ≤ 40; cả cạnh được kiểm va
+  chạm với footprint; độ dốc quét ≤ 35°.
+- **Risk potential:** cận dưới của J, dựng bằng Dijkstra trên lưới góc ô 8-liên thông. Nó cho các cận ĝ, ĥ, ĉ của BIT*
+  và định hướng việc lấy mẫu.
+- **Lấy mẫu theo rủi ro**, **tích phân cạnh nhanh** và **RP-Refine** (tinh chỉnh đường theo J).
+- **Luật dừng:** dừng khi J của đường đã công bố không giảm ít nhất 0,1% qua 4 000 mẫu, bằng cửa sổ 4 000 vòng lặp của
+  SEM-RRT* tự dừng.
+- **Bốn cơ chế tăng tốc:** đếm cửa sổ hội tụ theo mẫu với lô tăng dần; chứng chỉ độ dốc để bỏ phép tính độ dốc quét;
+  tinh chỉnh lười; nghiệm mồi từ lưới cùng cận lấy mẫu theo J đã công bố.
+
+## Kết quả held-out
+
+Mỗi held-out được đăng ký trước khi chạy: bản đồ mới sinh từ seed chưa dùng (5 họ địa hình × 10 bản đồ), luật chấm và
+dự đoán ghi sẵn trong biên bản, chạy một lần trên Kaggle, mỗi lúc một lượt. S1–S7 có 8 900 lượt trên 350 bản đồ, 0 lỗi
+correctness, và RP-BIT* có đường an toàn ở mọi lượt (1 450/1 450).
+
+| Bộ | Câu hỏi | Lượt | Kết quả | Tài liệu |
+|---|---|---:|---|---|
+| S0 (16/11) | Cấu hình nền có đạt các tiêu chí đã đăng ký so với SEM-RRT* (7 425 vòng lặp) không | 1 500 | Đạt mọi tiêu chí. Tắt risk potential: chất lượng ngang nhưng chậm gấp 2,9 lần | A4, mục 6.6 |
+| S1 (22/11) | RP-BIT* so với SEM-RRT* tự dừng, trần 20 s | 1 000 | Đạt cả 4 tiêu chí. SEM-RRT* / RP-BIT* = 6,20 (tỉ số hai trung bình), 4,92 (tỉ số hai trung vị) | A5, mục 6.11 |
+| S2 (22/11) | Như S1, trần 10 s | 500 | Đạt cả 3 tiêu chí. 5,33 (trung bình), 5,50 (trung vị) | A5, mục 6.14 |
+| S3 (22/11) | Mỗi cơ chế tăng tốc góp bao nhiêu (giai thừa 2⁴ của C1–C4) | 2 550 | Cả bốn giảm thời gian mà không làm kém chất lượng. Phần Shapley: 46%, 34%, 13%, 7% | A5, mục 6.15 |
+| S4 (23/11) | RP-BIT* so với SEM-RRT* và PUTN, trần 20 s | 1 000 | **Không đạt**: đường dài hơn SEM-RRT* 1,72% (cận trên +4,13%, ngưỡng +1%), chủ yếu do hai bản đồ `mixed_obstacles`. Tốc độ 5,13 vẫn đạt | A5, mục 6.17 |
+| S5 (28/11) | Có cần BIT* không, hay lưới + RP-Refine là đủ | 1 000 | Chưa kết luận: J₃₀ của RP-BIT* thấp hơn 0,068% [−0,129%, −0,031%], chưa vượt biên 0,1%; lưới + RP-Refine nhanh hơn 4,7 lần | Lưới, mục 8 |
+| S6 (29–30/11) | So với BIT*, ABIT*, AIT*, Informed RRT* của OMPL trên cùng J (có và không có RP-Refine) và SEM-RRT* + RP-Refine | 1 800 | Cả 9 so sánh là W: RP-BIT* dừng sớm hơn, chất lượng không kém. Gần nhất là BIT* + RP-Refine (4,41 lần) | OMPL, mục 9 |
+| S7 (02/12) | Risk potential còn có ích không khi bốn cơ chế đang bật | 1 050 | Cả 3 so sánh là H: tắt potential thì dừng muộn hơn 1,56–1,94 lần (cấu hình nền 3,06 lần), chất lượng không kém | A5, mục 6.19 |
+
+Tóm lại: RP-BIT* dừng sớm hơn SEM-RRT* 5,1–6,3 lần theo tỉ số hai thời gian trung bình, 4,2–5,5 lần theo trung vị hay
+trung bình nhân của từng cặp (S1–S4, S7). Ở S6, nó dừng sớm hơn mọi planner lấy mẫu được so, với chất lượng không kém.
+
+**Cách đọc số liệu.**
+- PSR: tỉ lệ lượt có đường an toàn. APL: chiều dài đường trên mặt địa hình (m). PRI: risk trung bình trên các ô mà đường
+  tâm chạm. STI: số góc gấp > 30° trên mỗi mét. Time: thời gian solve tới khi planner tự dừng hoặc chạm trần. Mọi số do
+  một bộ chấm độc lập tính lại từ bản đồ và point cloud gốc.
+- Cận tin cậy: bootstrap phân cấp bản đồ → seed, 20 000 lần, một phía 95%.
+- H, W, A/B/C là kết cục theo luật đã đăng ký của từng bộ; định nghĩa nằm trong tài liệu ở cột cuối.
+
+**Giới hạn phải nói kèm.**
+- Tỉ số thời gian là thời gian **dừng** theo luật dừng của từng planner, không phải thời gian đạt cùng chất lượng. Ở 1 s,
+  RP-BIT* chỉ hơn SEM-RRT* + RP-Refine 0,013% và BIT* + RP-Refine 0,036% về J₃₀ (S6).
+- RP-BIT* **không phải nhanh nhất**: lưới + RP-Refine nhanh hơn 4,7 lần (S5) và 5,1 lần (S6), với J₃₀ kém hơn
+  0,07–0,12%.
+- S4 không đạt tiêu chí chiều dài, nên không viết rằng RP-BIT* luôn đi đường không dài hơn SEM-RRT*.
+- Về risk potential (S7) chỉ được viết "dừng sớm hơn": ở 0,25 s, nhánh có potential mới có đường ở 112–116/150 slot so
+  với 150/150 khi tắt, vì dựng potential mất khoảng 0,12 s trong đồng hồ solve.
+- Không viết "an toàn hơn": mọi planner được chấm trong cùng một miền an toàn.
+- Số góc gấp của SEM-RRT* phụ thuộc luật dừng của nó: 2,59 mỗi đường khi tự dừng (S7), 0,97 khi chạy cố định 7 425
+  vòng lặp (S0).
 
 ## Repo này có gì
 
 - Mã C++17 (`include/`, `src/`, `apps/`), CMake (`CMakeLists.txt`, `cmake/`) và hai bản vá OMPL (`patches/`).
 - Runner, validator độc lập và công cụ phân tích bằng Python (`tools/`), test (`tests/`), cấu hình (`configs/`).
-- Bộ điều khiển Kaggle của A4 (`kaggle_a4_rpbit/`) và vài helper dùng chung.
-- Lock của cấu hình chính và biên bản đăng ký các thí nghiệm (`logs/`). Code A4 đọc các tệp này, đừng sửa chúng.
+- Bộ điều khiển Kaggle của các held-out (`kaggle_a4_rpbit/`) và vài helper dùng chung.
+- Lock của cấu hình nền và biên bản đăng ký các thí nghiệm (`logs/`). Mã đọc các tệp này, đừng sửa chúng.
 
-Không có trong repo: dependency (tải bằng script bên dưới), bản đồ dev, kết quả thô. Vì vậy các pha `dev_*`
-không chạy được từ bản clone. Pha `smoke` và các pha held-out tự sinh bản đồ từ seed.
+Không có trong repo: dependency (tải bằng script bên dưới), bản đồ dev, kết quả thô và báo cáo đầy đủ của các
+held-out. Vì vậy các pha `dev_*` không chạy được từ bản clone. Pha `smoke` và các pha held-out tự sinh bản đồ từ seed.
 
 ## Build trên Linux x86_64
 
