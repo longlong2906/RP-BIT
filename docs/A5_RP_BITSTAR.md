@@ -8,7 +8,10 @@ nhánh chính đạt cả bốn tiêu chí, SEM / A5 = 6,20 (mục 6.11). Held-o
 cũng đạt cả ba tiêu chí đã đăng ký: SEM / A5 = 5,33 (mục 6.14). Ablation giai thừa 2⁴ (đăng ký ở mục 6.13) đã chạy:
 cả bốn cơ chế đều giảm Time mà không làm kém chất lượng; phần Shapley của C1, C2, C3, C4 là 46%, 34%, 13% và 7%
 (mục 6.15). Held-out so A5 với SEM-RRT* và PUTN ở trần 20 s (đăng ký ở mục 6.16) **không đạt**: 2a chỉ đạt 8/10 vì A5
-đi đường dài hơn SEM-RRT* (APL gộp +1,72%, cận trên +4,13%), dù tiêu chí 1 và 3 đạt (mục 6.17).
+đi đường dài hơn SEM-RRT* (APL gộp +1,72%, cận trên +4,13%), dù tiêu chí 1 và 3 đạt (mục 6.17). Held-out tắt risk
+potential (đăng ký ở mục 6.18) cho kết cục H ở cả ba so sánh: tắt potential thì RP-BIT* dừng muộn hơn 1,56–1,94 lần và
+cấu hình nền muộn hơn 3,06 lần, chất lượng không kém. Bảng J ở cùng mốc thời gian không khớp, nên chỉ được viết "dừng
+sớm hơn" (mục 6.19).
 
 ## 1. Mục tiêu và những gì giữ nguyên
 
@@ -188,7 +191,7 @@ python -B tools/analyze_rp_bit.py --input results/<thư mục>/dev_a5 --output r
 Chạy `ctest` từ PowerShell. Trong Git Bash, `safe_length_unit` và `safe_length_oracle` nạp nhầm DLL runtime của Git
 và báo lỗi giả (đã gặp ngày 21/11/2026; hai test đó đạt khi chạy lại từ PowerShell).
 
-## 6. Kết quả: dev ngày 21/11/2026 trên bản đồ đã thấy (6.1–6.9), held-out Kaggle ngày 22–23/11/2026 (6.11, 6.14, 6.15, 6.17)
+## 6. Kết quả: dev ngày 21/11/2026 trên bản đồ đã thấy (6.1–6.9), held-out Kaggle ngày 22–23/11/2026 (6.11, 6.14, 6.15, 6.17) và 02/12/2026 (6.19)
 
 Mọi số do oracle Python độc lập tính lại từ bản đồ và point cloud gốc. SEM-RRT* là bản C++ của dự án, tự dừng theo
 đúng luật của A4. Time là thời gian solve tới lúc tự dừng; với A4 và A5 nó gồm dựng potential, BIT* và tinh chỉnh.
@@ -1036,7 +1039,7 @@ số này với hai hàng đầu**; hãy dùng bảng ghép cặp ở trên.
 - **Sai:** dự đoán `pri_target_lower` dễ trượt nhất, nhưng tiêu chí này đạt. **Hai kiểm tra APL bị trượt thì không được dự
   đoán.** Tỉ số thời gian 5,13 thấp hơn khoảng 5,3–6,3 đã nêu, dù vẫn trên ngưỡng 5.
 
-### 6.18 Đăng ký held-out trên Kaggle: tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s (02/12/2026; chưa chạy)
+### 6.18 Đăng ký held-out trên Kaggle: tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s (02/12/2026; đã chạy, kết quả ở 6.19)
 
 Biên bản: `logs/a4_rpbit_a5_potential_20261202/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_potential_kaggle.json`.
 Mục đích: tiểu mục H của paper (thành phần lõi) mới có một held-out tách riêng tác dụng của risk potential, là bộ ngày
@@ -1114,6 +1117,90 @@ Dự đoán ghi trước (sau dev, trước held-out):
   khoảng 8–9 s (vài lượt, tối đa khoảng 5/150, có thể chạm trần 20 s).
 - Một phiên khoảng 4–5,5 giờ.
 
+### 6.19 Kết quả held-out trên Kaggle: tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s (02/12/2026)
+
+**Kết luận.** Tiêu chí 1 đạt. K_acc, K_full và K_base đều là **H**, nên claim là `potential_shortens_stop_time`, và cấu
+hình nền lặp lại kết cục H của bộ 16/11. R_base: RP-Refine hạ J. Bảng J ở cùng mốc thời gian **không khớp** với nhánh có
+potential ở cả ba so sánh, nên câu được phép là "risk potential làm RP-BIT* **dừng sớm hơn** mà không làm kém chất
+lượng", **không** phải "đạt cùng chất lượng sớm hơn". Dự đoán ở 6.18 sai ở điểm này.
+
+**Lượt chạy và kiểm chứng.**
+- Kernel `notebook9eefa54a4d`, Intel Xeon @ 2.20GHz, một phiên khoảng 4,4 giờ (controller 18:47–23:10 UTC ngày 02/12).
+  Thu thập mất 2,1 giờ, chia ba đoạn trong cùng phiên.
+- Cổng trên Linux: 34/34 nhóm CTest, test bundle 47/47. `smoke_a5_pot` thành công 48/49; lượt hỏng là SEM-RRT* trên
+  `nodata_thin_obstacle` (`missing_sem_support`, chạm trần 2 s) như mọi lần. `gate_a5_pot` 35/35. 0 lỗi correctness. SEM
+  Python và C++ trùng 10/10.
+- Held-out: đủ 1 050/1 050 verdict, 0 lỗi correctness, 1 045 lượt thành công. Năm lượt hỏng đều của SEM-RRT*
+  (`missing_sem_support` trên `mixed_obstacles`). Mỗi lượt bắt đầu đúng một lần trên CPU 0 và thoát mã 0; không lúc nào
+  hai lượt chạy cùng nhau. Ba nhánh A5 được validate nghiêm ngặt 150/150 mỗi nhánh.
+- Biên bản chạy ghi lúc 19:28:38 UTC, trước lượt held-out đầu tiên (19:32:15). Biên bản đăng ký (`2be6f2ea…`), cấu hình
+  và cả 47 file nguồn trùng blob của commit `e4cc58e`. Commit này được tạo sau lượt chạy (04/12), từ các file trùng từng
+  byte với gói đã giao. Binary Linux trùng ở mọi chỗ ghi.
+- Báo cáo dựng lại trên máy bằng công cụ của chính commit `e4cc58e`, với đúng lệnh Kaggle đã ghi, trùng báo cáo Kaggle ở
+  mọi giá trị; chỉ khác đường dẫn thư mục.
+- Biên nhận: `logs/a4_rpbit_a5_potential_20261202/heldout_receipt.json` (34 kiểm tra, đều đạt). Verdict và báo cáo ở
+  `results/a4_rpbit_a5_potential_kaggle_20261203/` và `reports/a4_rpbit_a5_potential_kaggle_20261203/heldout_a5_pot/`
+  (gồm `TABLE2_STYLE.md`). Chúng chỉ có trên máy. Kho trial thô 2,36 GB nằm trong
+  `C:\Users\Long\Downloads\notebook9eefa54a4d_output`.
+
+**Bốn so sánh đã đăng ký** (A trừ B; cận một phía 95%, bootstrap bản đồ → seed 20 000 lần). PSR là 150/150 ở mọi nhánh
+RP-BIT* và nền, nên ΔPSR = 0 ở cả bốn.
+
+| So sánh | A / B | Time A / B (s) | B / A: TB; trung vị; TB nhân | A nhanh hơn | Mẫu thật A / B | d₃₀ | d₃₃ | Kết cục |
+|---|---|---|---|---:|---|---|---|---|
+| K_acc | không nghiệm mồi / không nghiệm mồi, tắt potential | 1,082 / 1,694 | 1,56; 1,65; 1,54 | 141/150 | 5 460 / 5 602 | −0,129% [−0,245%, −0,028%] | −0,121% [−0,231%, −0,026%] | **H** |
+| K_full | RP-BIT* / không nghiệm mồi, tắt potential | 0,871 / 1,694 | 1,94; 2,00; 1,92 | 144/150 | 4 850 / 5 602 | −0,127% [−0,241%, −0,028%] | −0,119% [−0,227%, −0,027%] | **H** |
+| K_base | nền / nền tắt potential | 3,329 / 10,191 | 3,06; 3,13; 2,96 | 150/150 | 4 744 / 5 110 | −0,088% [−0,190%, −0,007%] | −0,084% [−0,179%, −0,008%] | **H** |
+| R_base | nền / nền tắt RP-Refine | 3,329 / 6,844 | 2,06; 1,75; 1,90 | 144/150 | 4 744 / 9 660 | −0,286% [−0,392%, −0,217%] | −0,287% [−0,395%, −0,216%] | RP-Refine hạ J |
+
+- ΔT [cận trên]: K_acc −0,611 s [−0,519], K_full −0,822 [−0,701], K_base −6,862 [−6,214], R_base −3,516 [−2,950].
+- Một lượt của nhánh nền tắt potential chạm trần 20 s, nên tỉ số K_base là cận dưới. Không nhánh RP-BIT* hay nền nào
+  khác chạm trần.
+- Mẫu thật gần nhau ở K_acc (5 460 so với 5 602) và K_base (4 744 so với 5 110): dừng sớm hơn không phải do bộ lấy mẫu
+  loại nhiều mẫu làm cửa sổ trôi nhanh. K_full gộp tác dụng của potential với tác dụng của nghiệm mồi.
+- Tương tác (chỉ mô tả): tỉ số TB nhân là 1,54 khi C1–C3 bật và 2,96 trên cấu hình nền.
+
+**J ở cùng mốc thời gian** (chỉ mô tả; theo 6.18, bảng này giới hạn câu chữ). d₃₀(T) tính trên các slot mà cả hai phía
+đã có đường an toàn lúc T; trong ngoặc là số slot có đường của A / B.
+
+| T (s) | K_acc | K_full | K_base |
+|---:|---|---|---|
+| 0,25 | +17,35% (116 / 150) | −4,17% (112 / 150) | +3,51% (71 / 73) |
+| 0,5 | −0,214% (150 / 150) | −0,415% (150 / 150) | −2,579% (150 / 150) |
+| 1 | −0,075% | −0,190% | −0,415% |
+| 2 | −0,131% | −0,129% | −0,295% |
+| 5 | −0,129% | −0,127% | −0,154% |
+| 20 | −0,129% | −0,127% | −0,088% |
+
+- Ở 0,25 s, nhánh có potential mới có đường an toàn ở 112–116/150 slot, nhánh tắt potential đã có ở 150/150. Trung vị
+  thời điểm có đường an toàn đầu tiên là 0,235 s so với 0,134 s (tính thêm từ `worker.json` sau khi chạy, chỉ mô tả).
+  Lý do: dựng potential mất khoảng 0,12 s (bước dựng bài toán 0,118 s so với 0,0004 s) và nằm trong đồng hồ solve.
+- Từ 0,5 s, cả hai phía đều có đường ở 150/150 slot, và J của nhánh có potential thấp hơn ở mọi mốc.
+- Công cụ chấm ghi `stops_sooner_only` cho cả ba so sánh.
+
+**PRI** (chỉ mô tả; luật H / N / U không chấm PRI). PRI gộp của nhánh có potential cao hơn: +1,13% [cận trên +2,42%] ở
+K_acc, +1,05% [+2,20%] ở K_full, +0,74% [+1,86%] ở K_base. Gần như toàn bộ đến từ `ridge_pass`: ở đó đường ngắn hơn
+1,4–2,3%, PRI cao hơn 1,9–2,9% và J₃₀ thấp hơn. Ở bốn họ còn lại, APL và PRI lệch không quá 0,12%. Không được viết rằng
+potential làm đường an toàn hơn.
+
+**SEM-RRT\*** (chỉ mô tả, không chấm): PSR 145/150 (năm lượt `missing_sem_support` trên `mixed_obstacles`), 3 lượt chạm
+trần. Trên 145 cặp, SEM / RP-BIT* = 6,30 (tỉ số hai trung bình), 4,71 (trung vị), 4,99 (TB nhân); RP-BIT* nhanh hơn ở
+141/145 cặp; d₃₀ −0,579%.
+
+**So với dự đoán ghi trước ở 6.18.**
+- **Đúng:** tiêu chí 1; PSR 150/150 ở mọi nhánh RP-BIT* và nền; K_acc H với 1,56 lần (dự đoán 1,4–1,7), K_full H với
+  1,94 (1,6–2,0), K_base H với 3,06 (2,6–3,3); RP-Refine hạ J; không có N; RP-BIT* 0,871 s (0,8–0,9 s); phiên 4,4 giờ
+  (4–5,5 giờ).
+- **Sai:** dự đoán bảng J cùng mốc thời gian khớp với nhánh có potential, nên được viết "đạt cùng chất lượng sớm hơn".
+  Thực tế không khớp ở 0,25 s, nên chỉ được viết "dừng sớm hơn".
+- Time trên Kaggle của hai nhánh tắt potential cao hơn khoảng đã nêu: 1,694 s (dự đoán 1,4–1,6 s) và 10,19 s (8–9 s).
+  Chỉ 1 lượt chạm trần (dự đoán tối đa khoảng 5).
+
+**Hệ quả cho paper.** Tiểu mục H có bằng chứng held-out về potential khi các cơ chế tăng tốc đang bật, chạy 1 làn như
+S1–S6. Câu được phép: "tắt risk potential thì RP-BIT* dừng muộn hơn 1,56–1,94 lần (tỉ số hai trung bình), chất lượng
+không kém", kèm số mẫu thật, số lượt chạm trần và giới hạn ở 0,25 s. Cấu hình nền lặp lại kết cục H của bộ 16/11 (3,06
+lần ở đây; luật chỉ hỏi kết cục, không hỏi con số).
+
 ## 7. Hạn chế đã biết
 
 - **C3, C4 được thiết kế lại sau khi xem probe trên bản đồ dev.** Held-out (mục 6.11) là lần thử đầu tiên của chúng
@@ -1123,8 +1210,13 @@ Dự đoán ghi trước (sau dev, trước held-out):
 - **Held-out cạnh PUTN không đạt 2a (mục 6.17).** APL gộp dài hơn SEM-RRT* 1,72% (cận trên +4,13%, ngưỡng +1%), chủ yếu
   do hai bản đồ `mixed_obstacles`, nơi đường của A5 dài hơn hẳn nhưng có PRI và J₃₀ thấp hơn. Không được viết rằng A5 luôn giữ APL không kém
   SEM-RRT*, hay rằng mọi held-out đều đạt.
+- **Potential chỉ được chứng minh là làm dừng sớm hơn (mục 6.19).** Ba so sánh đều H, nhưng ở T = 0,25 s nhánh có
+  potential có đường an toàn ở ít slot hơn (112–116/150 so với 150/150), vì dựng potential (khoảng 0,12 s) nằm trong đồng
+  hồ solve. Không được viết rằng potential giúp đạt cùng chất lượng sớm hơn hay có đường đầu tiên sớm hơn. PRI gộp của
+  nhánh có potential cao hơn khoảng 1% (cận trên 2,2–2,4%), chủ yếu ở `ridge_pass`.
 - **Mục tiêu 7–10 lần không đạt.** Tỉ số gộp là 6,28 trên dev, 6,20 trên held-out 20 s, 5,33 trên held-out 10 s,
-  5,54 ở ô 1111 của ablation (chỉ báo, không chấm) và 5,13 trên held-out cạnh PUTN (mục 6.17). Có họ dưới 5: trên
+  5,54 ở ô 1111 của ablation (chỉ báo, không chấm), 5,13 trên held-out cạnh PUTN (mục 6.17) và 6,30 trên held-out tắt
+  potential (chỉ mô tả, 145 cặp, mục 6.19). Có họ dưới 5: trên
   held-out cạnh PUTN là `mixed_obstacles` 3,40 và `traversable_hill` 4,17; trên dev là `traversable_hill` 3,91 và
   `narrow_passage` 4,58; trên held-out 20 s là `traversable_hill` 4,78 và `ridge_pass` 4,14; trên held-out 10 s là
   `traversable_hill` 4,24; trong ablation là `narrow_passage` 4,21 và `traversable_hill` 4,41.
@@ -1134,7 +1226,8 @@ Dự đoán ghi trước (sau dev, trước held-out):
   5,13 và 4,29.
 - **Tỉ số giữa hai trung bình chịu ảnh hưởng của các lượt SEM dài.** Trên held-out 20 s, tỉ số hai trung vị là 4,92 và
   trung bình nhân của tỉ số từng cặp là 5,00 (mục 6.11); trên held-out 10 s là 5,50 và 4,91 (mục 6.14); ở ô 1111 của
-  ablation là 4,44 và 4,69 (mục 6.15); trên held-out cạnh PUTN là 4,28 và 4,19 (mục 6.17).
+  ablation là 4,44 và 4,69 (mục 6.15); trên held-out cạnh PUTN là 4,28 và 4,19 (mục 6.17); trên held-out tắt potential là
+  4,71 và 4,99 (mục 6.19).
 - **A4 với M = 5 đã đạt 0,448 s** nhờ cửa sổ ngắn 1 000 mẫu; A5 chính chỉ nhanh hơn nó ở 48/75 cặp. Lợi ích của A5
   chính là đạt thời gian đó mà vẫn giữ cửa sổ kiểm chứng 4 000 mẫu, đối xứng với luật dừng của SEM.
 - **C2 phụ thuộc địa hình.** Trên dev và trong ablation, mọi cạnh đều được chứng nhận vì địa hình thoải so với trần
