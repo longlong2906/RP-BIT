@@ -31,6 +31,7 @@ A5_ABLATION_REGISTRATION = 'logs/a4_rpbit_a5_ablation_20261122/registration.json
 A5_PUTN_REGISTRATION = 'logs/a4_rpbit_a5_putn_20261123/registration.json'
 LATTICE_REGISTRATION = 'logs/a4_rpbit_lattice_20261128/registration.json'
 OMPL_REGISTRATION = 'logs/a4_rpbit_ompl_20261129/registration.json'
+A5_POTENTIAL_REGISTRATION = 'logs/a4_rpbit_a5_potential_20261202/registration.json'
 
 
 def code_cell(source):
@@ -509,6 +510,48 @@ Lượt đã bắt đầu không bao giờ chạy lại, và kết quả validat
 block bị tách qua hai phiên. SEM-RRT* là bản tái dựng của dự án, không phải mã của tác giả.
 '''
 
+A5_POTENTIAL_INTRO = '''# Tắt risk potential trên RP-BIT* và trên cấu hình nền — trần 20 s, trên Kaggle
+
+Notebook build lại RP-BIT* (A5), cấu hình nền (A4) và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu
+vào **không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong
+`logs/a4_rpbit_a5_potential_20261202/registration.json`:
+5 họ × seed bản đồ 171001–171010 × planner seed 1716001–1716003 × 7 phương pháp = **1 050 lượt**.
+
+- `a5_rpbit_l33_w4000`: RP-BIT* đầy đủ, nhánh chính.
+- `a5_rpbit_l33_w4000_noseed`: ba cơ chế C1–C3, không nghiệm mồi.
+- `a5_rpbit_l33_w4000_nopot`: như nhánh trên nhưng **tắt risk potential** (cận là khoảng cách thẳng 3D, bộ lấy mẫu chỉ
+  bám miền an toàn). Nghiệm mồi cần potential nên nhánh này không có nghiệm mồi.
+- `a4_rpbit_l33_m20`, `a4_rpbit_l33_m20_nopotential`, `a4_rpbit_l33_m20_norefine`: cấu hình nền (không có bốn cơ
+  chế), bản tắt potential và bản tắt RP-Refine.
+- SEM-RRT* (bản C++, tự dừng) chỉ để mô tả.
+- Các nhánh tự dừng theo luật 0,1% / 4 000 mẫu hoặc vòng lặp; trần **20 s** cho mọi phương pháp.
+- Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
+  lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
+
+Thứ tự:
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 34 nhóm CTest.
+2. Chạy hai cổng `smoke_a5_pot` và `gate_a5_pot` (seed 51001). Cổng hỏng nếu một lượt RP-BIT* hay cấu hình nền không
+   thành công, hoặc có lượt nào bị crash, hết giờ giám sát hay thiếu kết quả.
+3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
+4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint. Dự kiến khoảng 4–5,5 giờ cho cả phiên.
+5. Validate nghiêm ngặt ba nhánh A5, viết báo cáo và phán quyết theo luật H / N / U đã đăng ký (`A5_POTENTIAL.md`).
+
+Nếu một cổng không đạt, notebook dừng trước held-out.
+
+Cách chạy:
+1. Upload file `.b64` thành một Kaggle Dataset riêng tư rồi **Add Input** vào notebook này.
+2. Settings: **Accelerator = None**, **Internet = On**. Chạy **Save Version → Save & Run All (Commit)**.
+3. Kết quả nằm trong `/kaggle/working/a4_rpbit/`:
+   - `bootstrap_status.json`, `reports/heldout_a5_pot/REPORT.md` và `reports/heldout_a5_pot/A5_POTENTIAL.md`;
+   - `results_light.tar.gz`: nhỏ, đủ để phân tích;
+   - `campaign.tar.gz` và `linux_runtime.tar`: lớn, để kiểm toán và chạy tiếp.
+
+Nếu trạng thái là `PAUSED_TIME`: mở phiên mới **càng sớm càng tốt**, giữ nguyên Environment, thêm toàn bộ Output của
+phiên trước làm Input, rồi đặt `PREVIOUS_OUTPUT` ở ô cấu hình thành thư mục chứa `campaign.tar.gz` và
+`linux_runtime.tar`. Lượt đã bắt đầu không bao giờ chạy lại. SEM-RRT* là bản tái dựng của dự án, không phải mã của tác
+giả.
+'''
+
 # One delivery per registered Kaggle run; 'heldout' is the spent 2026-11-16 delivery, kept reproducible.
 PROFILES = dict(
     heldout=dict(delivery=DELIVERY, payload=PAYLOAD, notebook=NOTEBOOK, config=protocol.KAGGLE_CONFIG,
@@ -599,7 +642,19 @@ PROFILES = dict(
               extra_files=(OMPL_REGISTRATION, LATTICE_REGISTRATION, A5_PUTN_REGISTRATION, A5_ABLATION_REGISTRATION,
                            A5_10S_REGISTRATION, A5_REGISTRATION, PUTN_REGISTRATION, SELFSTOP_REGISTRATION,
                            FAIRTIME_REGISTRATION, 'logs/sem_cpp_20261117/dev_equivalence/summary.json',
-                           'docs/A5_RP_BITSTAR.md', 'docs/RP_LATTICE_BASELINE.md', 'docs/RP_OMPL_BASELINES.md')))
+                           'docs/A5_RP_BITSTAR.md', 'docs/RP_LATTICE_BASELINE.md', 'docs/RP_OMPL_BASELINES.md')),
+    a5_potential=dict(delivery='a5_rpbit_potential_kaggle_r1', payload='a5_rpbit_potential_source',
+                      notebook='a5_rpbit_potential_kaggle.ipynb',
+                      config=ROOT / 'configs/a4_rpbitstar_v1_a5_potential_kaggle.json', module='kaggle_a4_rpbit.a5_potential',
+                      heldout='heldout_a5_pot', seeds='171001-171010', intro=A5_POTENTIAL_INTRO,
+                      changed_after_lock=CHANGED_AFTER_LOCK + ('CMakeLists.txt', 'tools/rp_bit_validation.py',
+                                                               'apps/terrain_benchmark.cpp'),
+                      phases=('smoke_a5_pot', 'gate_a5_pot', 'heldout_a5_pot'),
+                      extra_files=(A5_POTENTIAL_REGISTRATION, OMPL_REGISTRATION, LATTICE_REGISTRATION, A5_PUTN_REGISTRATION,
+                                   A5_ABLATION_REGISTRATION, A5_10S_REGISTRATION, A5_REGISTRATION, PUTN_REGISTRATION,
+                                   SELFSTOP_REGISTRATION, FAIRTIME_REGISTRATION,
+                                   'logs/sem_cpp_20261117/dev_equivalence/summary.json', 'docs/A5_RP_BITSTAR.md',
+                                   'docs/RP_LATTICE_BASELINE.md', 'docs/RP_OMPL_BASELINES.md')))
 
 
 def create_notebook(payload_name, payload_sha256, profile=PROFILES['heldout']):

@@ -75,6 +75,23 @@ def a5_next_batch(stale, drawn, options):
     return min(max(options["batch_min"], used), options["window_samples"] - used)
 
 
+def _potential_checks(registered, worker, reported):
+    """The risk potential ran exactly when registered (absent = on): the worker reports it and its counters show
+    it, so a label alone cannot pass. On: the bounds evaluated it (box bounds may never be needed, e.g. on a flat map
+    where only the straight edge is tried). Off: no potential, box bound or potential-sampler draw at all. A query
+    rejected before planning builds nothing and is not judged on counters."""
+    on = registered.get("potential", True)
+    counters = worker.get("rp_counters") or {}
+    used = [counters.get(key) for key in ("potential_evaluations", "box_bound_calls", "sampler_cell_draws")]
+    if worker.get("termination_reason") == "INVALID_QUERY":
+        shown = True
+    elif on:
+        shown = finite(used[0]) and used[0] > 0
+    else:
+        shown = used == [0, 0, 0]
+    return [] if reported is on and shown else ["potential_switch_inconsistent"]
+
+
 def _a5_checks(request, worker, usable):
     """A5 ran the registered options, and its batch sizes and stop follow from its own batch log."""
     errors, options = [], request["rp_bit_a5"]
@@ -83,6 +100,9 @@ def _a5_checks(request, worker, usable):
         errors.append("requested_rp_bit_a5_mismatch")
     if any(effective.get(key) != options[key] for key in ("window_samples", "batch_min", *A5_SWITCHES)):
         errors.append("effective_rp_bit_a5_mismatch")
+    # Only records of arms that register the switch carry the field.
+    reported = effective.get("potential") if "potential" in options else (None if "potential" in effective else True)
+    errors.extend(_potential_checks(options, worker, reported))
     if worker.get("rp_counters", {}).get("heuristic_violations") != 0:
         errors.append("heuristic_bound_violation_on_incumbent")
     origins = [event.get("event_origin") for event in usable]
@@ -396,6 +416,7 @@ def validate_trial(directory, entry, info, config, *, oracle, field, full=False)
             errors.append("heuristic_bound_violation_on_incumbent")
         if not request["rp_bit"].get("refine", True) and any(e.get("event_origin") == "rp_refinement" for e in usable):
             errors.append("refinement_event_with_refine_off")
+        errors.extend(_potential_checks(request["rp_bit"], worker, (worker.get("effective_rp_bit") or {}).get("potential")))
     if kind == A5:
         errors.extend(_a5_checks(request, worker, usable))
     if kind == LATTICE:

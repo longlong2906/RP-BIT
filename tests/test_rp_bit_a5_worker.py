@@ -117,6 +117,20 @@ def run(worker, directory):
     assert off[2] == reference[2] and off[0]["iterations"] == reference[0]["iterations"] == WORK, "A5 with every switch off differs from A4"
     assert off[0]["requested_rp_bit_a5"] == request_for(OFF)["rp_bit_a5"] and off[0]["seed_status"] == "disabled"
     assert all(value == 0 for value in off[0]["a5_counters"].values()), off[0]["a5_counters"]
+    # The same with the risk potential off: A5 then publishes what the A4 worker publishes with the potential off.
+    # A request that does not register the switch gets no new field, so the existing arms keep their records.
+    plain = execute("switches_off_potential_off", request_for(dict(OFF, potential=False)))
+    a4_plain = copy.deepcopy(a4)
+    a4_plain["rp_bit"]["potential"] = False
+    plain_reference = execute("a4_reference_potential_off", a4_plain, method="synthetic_rp_bit")
+    assert plain[2] == plain_reference[2] and plain[0]["iterations"] == plain_reference[0]["iterations"] == WORK, \
+        "A5 with every switch and the potential off differs from A4 with the potential off"
+    assert plain[0]["effective_rp_bit_a5"]["potential"] is False and "potential" not in off[0]["effective_rp_bit_a5"]
+    assert plain[0]["effective_rp_bit_a5"]["potential_lattice"] == "none"
+    for key in ("edge_lower_bound", "cost_to_go_lower_bound", "informed_sampling"):
+        assert plain[0]["effective_policy"][key] == plain_reference[0]["effective_policy"][key], key
+    assert plain[0]["effective_policy"]["informed_sampling"] == "I_phi_atlas"
+    assert [plain[0]["rp_counters"][key] for key in ("potential_evaluations", "box_bound_calls", "sampler_cell_draws")] == [0, 0, 0]
 
     # 2. Every switch on: reproducible at fixed work, in the path bytes and in the search itself.
     fixed = dict(FULL, window_samples=0)
@@ -172,6 +186,11 @@ def run(worker, directory):
     assert grown[0]["a5_counters"]["refine_deferred"] == 0 < lazy[0]["a5_counters"]["refine_deferred"], lazy[0]["a5_counters"]
     assert lazy[0]["refinement_count"] < grown[0]["refinement_count"], (lazy[0]["refinement_count"], grown[0]["refinement_count"])
     assert lazy[0]["objective_value"] <= grown[0]["objective_value"]*1.001, "lazy refinement lost quality on the fixture"
+    # The ablation control of the potential (C1-C3, no seed, potential off) stops by itself and passes the strict validator.
+    nopot = execute("potential_off_window_stop", request_for(dict(FULL, window_samples=1000, seed=False, potential=False), across,
+                                                             fixed=False))
+    assert nopot[0]["termination_reason"] == "CONVERGED_NO_IMPROVEMENT" and nopot[0]["seed_status"] == "disabled", nopot[0]["termination_reason"]
+    assert nopot[0]["rp_counters"]["potential_evaluations"] == 0 and nopot[0]["counters"]["samples_returned_before_validity"] > 0
     # The SEM field does not know the obstacle, so the lattice path crosses it: no seed, A4-style start.
     blocked = execute("seed_unsafe", request_for(fixed, across))
     assert blocked[0]["seed_status"] == "seed_unsafe" and blocked[1][0]["event_origin"] == "rp_refinement", blocked[0]["seed_status"]
@@ -198,6 +217,10 @@ def run(worker, directory):
     def other_options(record, events): record["effective_rp_bit_a5"]["lazy_refine"] = False
     def other_request(record, events): record["requested_rp_bit_a5"]["window_samples"] = 4000
     def violation(record, events): record["rp_counters"]["heuristic_violations"] = 1
+    def potential_claim(record, events): record["effective_rp_bit_a5"]["potential"] = True
+    def potential_label(record, events): record["effective_rp_bit_a5"]["potential"] = False
+    def potential_used(record, events): record["rp_counters"]["potential_evaluations"] = 1
+    def potential_unused(record, events): record["rp_counters"]["potential_evaluations"] = 0
     for name, source, change, expected in (
             ("stale_count", stopped, shorter, "a5_convergence_inconsistent"),
             ("window_reached_earlier", stopped, earlier, "a5_convergence_inconsistent"),
@@ -207,7 +230,11 @@ def run(worker, directory):
             ("seed_event_without_seed", around, seed_label, "a5_seed_event_inconsistent"),
             ("effective_options", stopped, other_options, "effective_rp_bit_a5_mismatch"),
             ("requested_options", stopped, other_request, "requested_rp_bit_a5_mismatch"),
-            ("bound_violation", stopped, violation, "heuristic_bound_violation_on_incumbent")):
+            ("bound_violation", stopped, violation, "heuristic_bound_violation_on_incumbent"),
+            ("potential_claimed", nopot, potential_claim, "potential_switch_inconsistent"),
+            ("potential_label_unregistered", stopped, potential_label, "potential_switch_inconsistent"),
+            ("potential_used_when_off", nopot, potential_used, "potential_switch_inconsistent"),
+            ("potential_unused_when_on", stopped, potential_unused, "potential_switch_inconsistent")):
         tampered("tampered_"+name, source, change, expected)
     # The schedule restated in the scorer is the worker's.
     options = stopped[0]["requested_rp_bit_a5"]
@@ -228,6 +255,7 @@ def run(worker, directory):
     invalid.append(("empty_batch", request))
     request = copy.deepcopy(base); request["rp_bit_a5"]["refine"] = False; invalid.append(("seed_without_refine", request))
     request = copy.deepcopy(base); request["rp_bit_a5"].update(refine=False, seed=False); invalid.append(("lazy_without_refine", request))
+    request = copy.deepcopy(base); request["rp_bit_a5"]["potential"] = False; invalid.append(("seed_without_potential", request))
     request = copy.deepcopy(base); request["objective_type"] = "surface_length"; invalid.append(("objective_mismatch", request))
     request = copy.deepcopy(base); request["variant_id"] = "bitstar_a3"; invalid.append(("no_variant", request))
     request = copy.deepcopy(base); request["sem_exposure"]["risk_scale"] = 20.; invalid.append(("wrong_scale", request))

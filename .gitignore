@@ -61,6 +61,9 @@
 !/logs/a4_rpbit_ompl_20261129/
 /logs/a4_rpbit_ompl_20261129/*
 !/logs/a4_rpbit_ompl_20261129/registration.json
+!/logs/a4_rpbit_a5_potential_20261202/
+/logs/a4_rpbit_a5_potential_20261202/*
+!/logs/a4_rpbit_a5_potential_20261202/registration.json
 !/logs/sem_cpp_20261117/
 /logs/sem_cpp_20261117/*
 !/logs/sem_cpp_20261117/dev_equivalence/

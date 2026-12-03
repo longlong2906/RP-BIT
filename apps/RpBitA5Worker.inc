@@ -31,6 +31,8 @@ int runRpBitA5Worker(const bj::object &request,const fs::path &output,bool cloud
         else if(key=="fast_validity")options.fast_validity=bj::value_to<bool>(entry.value());
         else if(key=="lazy_refine")options.lazy_refine=bj::value_to<bool>(entry.value());
         else if(key=="seed")options.seed=bj::value_to<bool>(entry.value());
+        // Optional ablation switch (absent = on): d_Phi bounds and the atlas sampler, as in the A4 worker.
+        else if(key=="potential")options.planner.potential=bj::value_to<bool>(entry.value());
         else if(key=="stop_relative_eps")options.stop_relative_eps=bj::value_to<double>(entry.value());
         else if(key=="test_max_iterations") {
             if(!request.if_contains("test_only_fixed_work")||!bj::value_to<bool>(request.at("test_only_fixed_work")))
@@ -39,6 +41,7 @@ int runRpBitA5Worker(const bj::object &request,const fs::path &output,bool cloud
         } else throw std::runtime_error("rp_bit_a5: unknown field "+key);
     }
     if(options.batch_min==0)throw std::runtime_error("rp_bit_a5: batch_min must be positive");
+    if(options.seed&&!options.planner.potential)throw std::runtime_error("rp_bit_a5: potential=false requires seed=false");
     if(bj::value_to<unsigned>(request.at("samples_per_batch"))!=100||
        bj::value_to<unsigned>(request.at("batch_after_first_solution"))!=options.batch_min||
        bj::value_to<double>(request.at("rewire_factor"))!=1.1||bj::value_to<unsigned>(request.at("sample_attempts"))!=100)
@@ -79,12 +82,13 @@ int runRpBitA5Worker(const bj::object &request,const fs::path &output,bool cloud
             {"objective_value",number(length+exposure.lambda*integral/40.)}};
     };
     const RpRefineOptions refinement=options.refinement;
+    const bool potential=options.planner.potential;
     bj::object effective{{"planner_class","ompl::geometric::BITstar"},{"motion_objective","surface_length_sem_exposure"},
         {"informed_cost_bound","objective_value_J"},
-        {"edge_lower_bound","max(d_phi*(1+lambda*min_box_risk/40),potential_differences)"},
-        {"cost_to_go_lower_bound","max(d_phi,risk_potential)"},
+        {"edge_lower_bound",potential?"max(d_phi*(1+lambda*min_box_risk/40),potential_differences)":"d_phi"},
+        {"cost_to_go_lower_bound",potential?"max(d_phi,risk_potential)":"d_phi"},
         {"informed_sampling",options.seed?"uniform_over_risk_potential_sublevel_cells_exact_rejection_capped_by_published_J":
-            "uniform_over_risk_potential_sublevel_cells_exact_rejection"},
+            potential?"uniform_over_risk_potential_sublevel_cells_exact_rejection":"I_phi_atlas"},
         {"k_nearest",true},{"jit",false},{"pruning",true},{"samples_per_batch",100},{"batch_after_first_solution",options.batch_min},
         {"safety_atlas_sampling",true},{"nearest_neighbor_metric","euclidean_xy"},{"rewire_factor",1.1},{"sample_attempts",100},
         {"simplification",false},{"declared_refinement",options.refine}};
@@ -118,7 +122,7 @@ int runRpBitA5Worker(const bj::object &request,const fs::path &output,bool cloud
             {"seed_search",options.seed?"astar_over_open_sem_cell_centres_guided_by_goal_potential":"none"},
             {"sampling_bound",options.seed?"published_J":"bitstar_cost"},
             {"seed_expansion_limit",options.seed?bj::value(RP_A5_SEED_EXPANSIONS):bj::value(nullptr)},
-            {"potential_lattice","sem_cell_corners_8_connected_kappa_0.92387953251_four_side_lipschitz_extension"},
+            {"potential_lattice",potential?"sem_cell_corners_8_connected_kappa_0.92387953251_four_side_lipschitz_extension":"none"},
             {"refinement",{{"shortcut_window",8},{"round_turns",refinement.round_turns},
                 {"max_edge_m",refinement.max_edge_m},{"step_m",refinement.step_m},
                 {"min_step_m",refinement.min_step_m},{"turn_limit_deg",30.},{"min_chord_m",refinement.min_chord_m},
@@ -148,6 +152,8 @@ int runRpBitA5Worker(const bj::object &request,const fs::path &output,bool cloud
         {"path_available",!run.publications.empty()},{"first_solution_time_s",nullptr},{"first_safe_solution_time_s",nullptr}};
     for(const char *key:{"objective_value","cost_terrain_m","best_cost_terrain_m","length_xy_m","sem_exposure_risk_m","sem_exposure_normalized_m"})
         result[key]=nullptr;
+    // Only a request that registers the switch gets the field: records of the existing arms keep their schema.
+    if(registered.if_contains("potential"))result.at("effective_rp_bit_a5").as_object()["potential"]=potential;
     if(request.if_contains("test_only_fixed_work"))result["test_only_fixed_work"]=request.at("test_only_fixed_work");
     std::ofstream progress(output/"progress.jsonl");
     double previous=std::numeric_limits<double>::infinity(),worst=0.;

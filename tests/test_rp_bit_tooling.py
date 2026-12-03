@@ -1991,6 +1991,229 @@ class OmplVerdictTests(unittest.TestCase):
         self.assertIsNone(self.verdict()["hardware"])
 
 
+class A5PotentialConfigTests(unittest.TestCase):
+    """The risk potential turned off on RP-BIT* and on the base configuration: dev on seen maps, Kaggle on fresh seeds."""
+    PRIMARY = "a5_rpbit_l33_w4000"
+    ARMS = ["sem_native", PRIMARY, "a5_rpbit_l33_w4000_noseed", "a5_rpbit_l33_w4000_nopot",
+            "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_nopotential", "a4_rpbit_l33_m20_norefine"]
+    CONTRASTS = [["a5_rpbit_l33_w4000_noseed", "a5_rpbit_l33_w4000_nopot"], [PRIMARY, "a5_rpbit_l33_w4000_nopot"],
+                 ["a4_rpbit_l33_m20", "a4_rpbit_l33_m20_nopotential"], ["a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine"]]
+    DEV = ROOT / "configs/a4_rpbitstar_v1_a5_potential_dev.json"
+    KAGGLE = ROOT / "configs/a4_rpbitstar_v1_a5_potential_kaggle.json"
+
+    def setUp(self):
+        self.dev, self.kaggle = protocol.load_config(self.DEV), protocol.load_config(self.KAGGLE)
+
+    def test_arms_and_phases(self):
+        a5, factorial = protocol.load_config(protocol.A5_DEV_CONFIG), protocol.load_config(protocol.FACTORIAL_DEV_CONFIG)
+        ompl = protocol.load_config(OmplConfigTests.KAGGLE)
+        for config in (self.dev, self.kaggle):
+            methods = config["methods"]
+            self.assertEqual(list(methods), self.ARMS)
+            # Every existing arm is the arm of its earlier runs, unchanged; the new arm differs from the no-seed arm
+            # only in the potential.
+            self.assertEqual(methods["sem_native"], ompl["methods"]["sem_native"])
+            for name in (self.PRIMARY, "a5_rpbit_l33_w4000_noseed"):
+                self.assertEqual(methods[name], a5["methods"][name], name)
+            for name in ("a4_rpbit_l33_m20", "a4_rpbit_l33_m20_nopotential", "a4_rpbit_l33_m20_norefine"):
+                self.assertEqual(methods[name], factorial["methods"][name], name)
+            self.assertEqual(methods["a5_rpbit_l33_w4000_nopot"], dict(methods["a5_rpbit_l33_w4000_noseed"], potential=False))
+            self.assertEqual(config["analysis"], dict(ompl["analysis"], contrasts=self.CONTRASTS))
+            for name, phase in config["phases"].items():
+                self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, self.PRIMARY), name)
+        self.assertEqual(self.kaggle["execution"], ompl["execution"])
+        dev = self.dev["phases"]["dev_a5_pot"]
+        self.assertEqual((dev["maps"], dev["map_seeds"], dev["planner_seeds"], dev["planning_budget_s"]),
+                         ("dev", [41001, 41002, 41003], list(range(416001, 416006)), 20.))
+        self.assertEqual([len(protocol.inventory(self.dev, name)) for name in self.dev["phases"]], [49, 525])
+        phases = self.kaggle["phases"]
+        self.assertEqual(list(phases), ["smoke_a5_pot", "gate_a5_pot", "heldout_a5_pot"])
+        without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
+        self.assertEqual(without(phases["smoke_a5_pot"]), without(ompl["phases"]["smoke_ompl"]))
+        self.assertEqual(without(phases["gate_a5_pot"]), without(ompl["phases"]["gate_ompl"]))
+        held = phases["heldout_a5_pot"]
+        self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
+        fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
+        self.assertEqual(fresh, set(range(171001, 171011)) | set(range(1716001, 1716004)))
+        self.assertEqual([len(protocol.inventory(self.kaggle, name)) for name in phases], [49, 35, 1050])
+        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+            config = protocol.load_config(path)
+            for name, phase in config["phases"].items():
+                if (path, name) != (self.KAGGLE, "heldout_a5_pot"):
+                    self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
+
+    def test_only_the_new_arm_requests_the_potential_off(self):
+        info = dict(map_path=str(ROOT / "tests/fixtures/map.t25d"), cloud_path=str(ROOT / "tests/fixtures/cloud.npy"),
+                    cloud_sha256="cloud", map_sha256="map", start=[2., 10.], goal=[18., 10.])
+        arguments = dict(field_path=ROOT / "tests/fixtures/planner_field.txt", bridge=ROOT / "tests/fixtures/libbridge.dll",
+                         field_metadata=dict(field_sha256="field", cloud_sha256="cloud", builder_source_sha256="builder"))
+        entries = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "gate_a5_pot")[:7]}
+        requests = {name: protocol.request_for(entries[name], info, self.kaggle, **arguments) for name in self.ARMS[1:]}
+        self.assertEqual({name: "potential" in request.get("rp_bit_a5", request.get("rp_bit")) for name, request in requests.items()},
+                         {name: name in ("a5_rpbit_l33_w4000_nopot", "a4_rpbit_l33_m20_nopotential") for name in self.ARMS[1:]})
+        self.assertIs(requests["a5_rpbit_l33_w4000_nopot"]["rp_bit_a5"]["potential"], False)
+
+    def test_the_potential_key_is_only_false_and_only_without_the_seed(self):
+        for change in (dict(potential=True), dict(potential=0), dict(seed=True)):
+            config = copy.deepcopy(self.dev)
+            config["methods"]["a5_rpbit_l33_w4000_nopot"] = dict(config["methods"]["a5_rpbit_l33_w4000_nopot"], **change)
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "config.json"
+                path.write_text(json.dumps(config), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "invalid A5 method", msg=str(change)):
+                    protocol.load_config(path)
+
+    def test_held_out_needs_the_flag(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(SystemExit, "held-out requires"):
+                runner.run(Path(folder) / "out", "heldout_a5_pot", "missing", "missing", config_path=self.KAGGLE)
+            self.assertFalse((Path(folder) / "out").exists())
+
+
+class ValidationPotentialTests(unittest.TestCase):
+    """The potential ran exactly when registered: judged on the worker's counters, not only on its label."""
+
+    def setUp(self):
+        import rp_bit_validation
+        self.validation = rp_bit_validation
+
+    def check(self, registered, reported, counters, termination="CONVERGED_NO_IMPROVEMENT"):
+        worker = dict(rp_counters=dict(zip(("potential_evaluations", "box_bound_calls", "sampler_cell_draws"), counters)),
+                      termination_reason=termination)
+        return self.validation._potential_checks(registered, worker, reported)
+
+    def test_label_and_counters(self):
+        bad = ["potential_switch_inconsistent"]
+        self.assertEqual(self.check({}, True, (10, 0, 5)), [])            # box bounds may never be needed (flat map)
+        self.assertEqual(self.check({}, True, (0, 0, 0)), bad)           # labelled on, never used
+        self.assertEqual(self.check({}, None, (10, 3, 5)), bad)          # a label the request did not register
+        self.assertEqual(self.check(dict(potential=False), False, (0, 0, 0)), [])
+        self.assertEqual(self.check(dict(potential=False), False, (0, 0, 1)), bad)
+        self.assertEqual(self.check(dict(potential=False), True, (0, 0, 0)), bad)
+        self.assertEqual(self.check({}, True, (0, 0, 0), termination="INVALID_QUERY"), [])
+
+    def test_a5_records_carry_the_field_only_when_registered(self):
+        def errors(options, effective, counters):
+            worker = dict(requested_rp_bit_a5=options, effective_rp_bit_a5=dict(effective, stop_relative_eps=1e-3),
+                          rp_counters=dict(potential_evaluations=counters, box_bound_calls=0, sampler_cell_draws=0,
+                                           heuristic_violations=0), termination_reason="TIME_BUDGET", batch_log=[])
+            return self.validation._a5_checks(dict(rp_bit_a5=options), worker, [])
+        options = dict(refine=True, window_samples=4000, batch_min=500, batch_growth=True, fast_validity=True,
+                       lazy_refine=True, seed=False)
+        self.assertNotIn("potential_switch_inconsistent", errors(options, options, 5))
+        self.assertIn("potential_switch_inconsistent", errors(options, dict(options, potential=True), 5))
+        off = dict(options, potential=False)
+        self.assertNotIn("potential_switch_inconsistent", errors(off, off, 0))
+        self.assertIn("potential_switch_inconsistent", errors(off, options, 0))
+        self.assertIn("potential_switch_inconsistent", errors(off, off, 7))
+
+
+class A5PotentialVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_a5_potential.py: the registered H / N / U reading on J30 and J33, the equal-time wording limit."""
+    ARMS = A5PotentialConfigTests.ARMS
+    STRICT = ARMS[1:4]
+    FAST = dict(a5_rpbit_l33_w4000=.5, a5_rpbit_l33_w4000_noseed=.8, a5_rpbit_l33_w4000_nopot=2., a4_rpbit_l33_m20=1.5,
+                a4_rpbit_l33_m20_nopotential=4., a4_rpbit_l33_m20_norefine=1.2, sem_native=3.)
+
+    def setUp(self):
+        import analyze_rp_bit_a5_potential
+        self.tool = analyze_rp_bit_a5_potential
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def verdict(self, *, seconds=None, j30=None, j33=None, fail=None, checkpoints=None, not_strict=(), arms=None, maps=10):
+        """Map i, one planner seed. Arm X: J30 = 100 * j30[X], J33 = 106 * j33[X] (default the J30 factor), time seconds[X]
+        (default FAST), failing on the maps fail[X]; checkpoints[X] = {T: J30 factor} of the path published by T."""
+        seconds, j30, j33, fail, arms = dict(self.FAST, **(seconds or {})), j30 or {}, j33 or {}, fail or {}, arms or self.ARMS
+        checkpoints = checkpoints or {}
+        phase = Path(self.folder.name) / f"campaign{len(list(Path(self.folder.name).iterdir()))}" / "results/p"
+        phase.mkdir(parents=True)
+        config = protocol.load_config(A5PotentialConfigTests.KAGGLE)
+        config["phases"] = dict(p=dict(config["phases"]["gate_a5_pot"], methods=list(arms)))
+        entries, fast, full = [], [], []
+        for slot in range(maps):
+            for method in arms:
+                trial = f"m{slot}__s1__{method}"
+                entries.append(dict(trial_id=trial, map_id=f"m{slot}", family="ridge_pass" if slot % 2 else "narrow_passage",
+                                    planner_seed=1, method=method))
+                factor = j30.get(method, 1.)
+                # J33 = L + 33 E / 40 = 106 * j33 with E = 80: L = 106 * j33 - 66.
+                length = 106. * j33.get(method, factor) - 66.
+                row = dict(trial_id=trial, success=slot not in fail.get(method, ()), final_j_sem=100. * factor,
+                           final_cost_terrain_m=length, final_exposure=80., final_sharp_turn_count=0, solve_time_s=seconds[method],
+                           preprocessing_s=.1, field_build_s=.2, full_validation=False, termination_reason="CONVERGED_NO_IMPROVEMENT",
+                           execution_status="COMPLETED",
+                           checkpoints={format(t, "g"): dict(safe=True, j_sem=100. * value, cost_terrain_m=100. * value - 60.,
+                                                             exposure=80.) for t, value in checkpoints.get(method, {}).items()})
+                fast.append(row)
+                if method in self.STRICT and method not in not_strict:
+                    full.append(dict(row, full_validation=True))
+        manifest = dict(protocol_id=protocol.PROTOCOL_ID, phase="p", config=config, entries=entries, config_sha256="c", binary_sha256="b")
+        (phase / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (phase / "summary.json").write_text(json.dumps(dict(rows=fast)), encoding="utf-8")
+        (phase / "summary_full.json").write_text(json.dumps(dict(rows=full)), encoding="utf-8")
+        report = dict(sources=analysis.load([phase])[3], complete=True, correctness_failures=0)
+        return self.tool.build(phase, report)
+
+    def test_the_potential_helps_everywhere(self):
+        out = self.verdict(j30={"a4_rpbit_l33_m20_norefine": 1.003})
+        self.assertTrue(out["criteria"]["1_integrity"]["pass"])
+        self.assertEqual(list(out["decision"]), ["K_acc", "K_full", "K_base", "R_base"])
+        self.assertEqual({k: out["decision"][k]["outcome"] for k in ("K_acc", "K_full", "K_base")}, dict.fromkeys(("K_acc", "K_full", "K_base"), "H"))
+        self.assertEqual(out["claim"], dict(main="potential_shortens_stop_time", base_replicated=True))
+        row = out["decision"]["K_acc"]
+        self.assertEqual((row["a"], row["b"]), ("a5_rpbit_l33_w4000_noseed", "a5_rpbit_l33_w4000_nopot"))
+        self.assertAlmostEqual(row["rp_minus_baseline_s"], -1.2)
+        self.assertAlmostEqual(row["baseline_over_rp"]["geometric_mean"], 2.5)
+        # Without checkpoints the equal-time table has no pairs: it contradicts neither arm.
+        self.assertEqual(row["wording"], "stops_sooner_and_same_quality_sooner")
+        self.assertTrue(out["decision"]["R_base"]["refine_lowers_j"])
+        self.assertAlmostEqual(out["interaction"]["base_over_acc"], (4. / 1.5) / 2.5)
+        self.assertNotIn("outcome", out["described"]["sem_native"])
+        text = self.tool.markdown(out)
+        for line in ("**Claim:** `potential_shortens_stop_time`", "| K_acc | `a5_rpbit_l33_w4000_noseed` / `a5_rpbit_l33_w4000_nopot` |",
+                     "**H** | `stops_sooner_and_same_quality_sooner` |", "**R_base** (`a4_rpbit_l33_m20` − `a4_rpbit_l33_m20_norefine`)"):
+            self.assertIn(line, text)
+
+    def test_quality_is_judged_on_j33_as_well(self):
+        # Same J30, but the no-potential arm is better on J33 by 0.5%: H needs both, so K_acc and K_full become U.
+        out = self.verdict(j33={"a5_rpbit_l33_w4000_nopot": .995})
+        self.assertEqual([out["decision"][k]["outcome"] for k in ("K_acc", "K_full", "K_base")], ["U", "U", "H"])
+        self.assertEqual(out["claim"], dict(main="no_potential_claim", base_replicated=True))
+        # Better on J33 only, by RP-Refine: not enough to say it lowers J.
+        out = self.verdict(j33={"a4_rpbit_l33_m20_norefine": 1.003})
+        self.assertFalse(out["decision"]["R_base"]["refine_lowers_j"])
+
+    def test_n_is_stated_only_where_the_equal_time_table_agrees(self):
+        quick = dict(a5_rpbit_l33_w4000_nopot=.3)
+        out = self.verdict(seconds=quick)
+        self.assertEqual([out["decision"][k]["outcome"] for k in ("K_acc", "K_full")], ["N", "N"])
+        self.assertEqual(out["decision"]["K_acc"]["wording"], "n_stated")
+        self.assertEqual(out["claim"]["main"], "potential_not_needed_in_a_configuration")
+        # The arm without the potential stops sooner, but at 1 s the arm with it is 0.5% better: N is not stated.
+        early = {"a5_rpbit_l33_w4000_noseed": {.25: 1.01, 1.: 1.}, self.ARMS[1]: {.25: 1.01, 1.: 1.},
+                 "a5_rpbit_l33_w4000_nopot": {.25: 1.01, 1.: 1.005}}
+        out = self.verdict(seconds=quick, checkpoints=early)
+        row = out["decision"]["K_acc"]
+        self.assertEqual((row["outcome"], row["wording"]), ("N", "n_not_stated_equal_time_disagrees"))
+        self.assertEqual([r["pairs"] for r in row["equal_time"]["table"]], [10, 0, 10, 0, 0, 0, 0])
+        self.assertAlmostEqual(row["equal_time"]["table"][2]["d30"], 1 / 1.005 - 1)
+        self.assertEqual(out["claim"]["main"], "no_potential_claim")
+        # A path that only one arm has by T counts against "same quality sooner" for the other.
+        late = {"a5_rpbit_l33_w4000_noseed": {1.: 1.}, "a5_rpbit_l33_w4000_nopot": {.5: 1., 1.: 1.}}
+        out = self.verdict(checkpoints=late)
+        row = out["decision"]["K_acc"]
+        self.assertEqual((row["outcome"], row["wording"]), ("H", "stops_sooner_only"))
+        self.assertEqual((row["equal_time"]["table"][1]["paths_a"], row["equal_time"]["table"][1]["paths_b"]), (0, 10))
+
+    def test_integrity_and_arm_set(self):
+        out = self.verdict(not_strict=("a5_rpbit_l33_w4000_nopot",))
+        self.assertFalse(out["criteria"]["1_integrity"]["pass"])
+        self.assertEqual(out["claim"]["main"], "no_claim_integrity_failed")
+        with self.assertRaisesRegex(ValueError, "the phase needs exactly"):
+            self.verdict(arms=[name for name in self.ARMS if name != "a4_rpbit_l33_m20_norefine"])
+
+
 class AnalysisTests(unittest.TestCase):
     def test_report_on_labeled_fixture(self):
         with tempfile.TemporaryDirectory() as folder:

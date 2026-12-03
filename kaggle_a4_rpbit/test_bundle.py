@@ -139,6 +139,20 @@ class NotebookTests(unittest.TestCase):
             self.assertIn(text, intro)
         self.assertNotIn('SESSION_ESTIMATE', intro)
 
+    def test_a5_potential_notebook(self):
+        notebook = package_notebook.create_notebook('payload.b64', '4' * 64, package_notebook.PROFILES['a5_potential'])
+        code = [''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code']
+        for index, source in enumerate(code):
+            compile(source, f'cell{index}', 'exec')
+        self.assertIn('map seeds 171001-171010', code[1])
+        self.assertIn("'kaggle_a4_rpbit.a5_potential'", code[2])
+        self.assertIn("reports/heldout_a5_pot/REPORT.md", code[2])
+        intro = ''.join(notebook['cells'][0]['source'])
+        for text in ('1 050 lượt', '20 s', '34 nhóm CTest', 'A5_POTENTIAL.md', 'a5_rpbit_l33_w4000_nopot',
+                     'a4_rpbit_l33_m20_norefine', package_notebook.A5_POTENTIAL_REGISTRATION):
+            self.assertIn(text, intro)
+        self.assertNotIn('SESSION_ESTIMATE', intro)
+
     def test_cells_compile_and_carry_the_registered_identity(self):
         notebook = package_notebook.create_notebook('payload.b64', 'a' * 64)
         code = [''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type'] == 'code']
@@ -202,14 +216,17 @@ class PayloadTests(unittest.TestCase):
                 'tests/integration/aitstar_patch_tests.cpp', 'tests/integration/ompl_tests.cpp',
                 'patches/ompl-1.7.0-aitstar-paper-formulas.patch',
                 'patches/ompl-1.7.0-rrtstar-admissible-terrain-heuristic.patch', 'tools/apply_aitstar_patch.py',
-                'tools/apply_rrtstar_patch.py', 'tools/build_dependencies.py', 'docs/RP_OMPL_BASELINES.md')
+                'tools/apply_rrtstar_patch.py', 'tools/build_dependencies.py', 'docs/RP_OMPL_BASELINES.md',
+                # the risk potential turned off on RP-BIT* and on the base configuration
+                'configs/a4_rpbitstar_v1_a5_potential_kaggle.json', 'kaggle_a4_rpbit/a5_potential.py',
+                package_notebook.A5_POTENTIAL_REGISTRATION, 'tools/analyze_rp_bit_a5_potential.py')
 
     def test_payload_holds_the_registered_sources_only(self):
         catalog = ROOT / '_bundle_catalog.json'
         if catalog.is_file():  # inside the extracted Kaggle payload: membership only, CTest may add files
             names = set(json.loads(catalog.read_text(encoding='utf-8'))['files'])
         else:  # the current delivery; the spent held-out delivery predates the C++ port
-            names = {path.relative_to(ROOT).as_posix() for path in package_notebook.source_files(package_notebook.PROFILES['ompl'])}
+            names = {path.relative_to(ROOT).as_posix() for path in package_notebook.source_files(package_notebook.PROFILES['a5_potential'])}
         self.assertFalse(set(self.REQUIRED) - names)
         self.assertFalse([name for name in names if name.startswith(('results/', 'build', 'dist/', 'runs/'))])
 
@@ -291,11 +308,13 @@ class ControllerTests(unittest.TestCase):
             fairtime.main(['--started-epoch', '0', '--session-seconds', '10'], experiment='lattice')
         with self.assertRaises((RuntimeError, ValueError)):
             fairtime.main(['--started-epoch', '0', '--session-seconds', '10'], experiment='ompl')
+        with self.assertRaises((RuntimeError, ValueError)):
+            fairtime.main(['--started-epoch', '0', '--session-seconds', '10'], experiment='a5_potential')
 
     def test_a_spent_registration_is_never_run_again(self):
         import argparse
         spent = sorted(name for name, experiment in fairtime.EXPERIMENTS.items() if experiment.get('spent'))
-        self.assertEqual(spent, ['a5', 'a5_10s', 'a5_ablation', 'a5_putn', 'lattice'])
+        self.assertEqual(spent, ['a5', 'a5_10s', 'a5_ablation', 'a5_putn', 'lattice', 'ompl'])
         for name in spent:
             with self.assertRaisesRegex(ValueError, 'spent registration'):
                 fairtime.pipeline(argparse.Namespace(experiment=name), *[None] * 7)
@@ -866,7 +885,7 @@ class OmplControllerTests(unittest.TestCase):
         self.assertFalse(set(read(lattice['registration'])['source_sha256']) - set(registered['source_sha256']))
         self.assertEqual((self.experiment['a5_verdict'], self.experiment['strict'], self.experiment['all_completed']),
                          ('tools/analyze_rp_bit_ompl.py', self.STRICT, True))
-        self.assertFalse(self.experiment.get('spent') or self.experiment.get('seed_identity'))
+        self.assertFalse(self.experiment.get('seed_identity'))
         gate, heldout = self.experiment['identity_gate'], self.experiment['heldout']
         self.assertEqual({k: v for k, v in gate.items() if k != 'phase'}, {k: v for k, v in fairtime.IDENTITY_GATE.items() if k != 'phase'})
         self.assertIn(gate['phase'], self.experiment['gates'])
@@ -887,11 +906,7 @@ class OmplControllerTests(unittest.TestCase):
             path.write_text(json.dumps(changed), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'differs from the registration'):
                 fairtime.check_registration(path, changed, self.experiment)
-        real = fairtime.file_hash
-        for path in ('src/RpOmpl.cpp', 'tools/analyze_rp_bit_ompl.py', 'patches/ompl-1.7.0-aitstar-paper-formulas.patch'):
-            with mock.patch.object(fairtime, 'file_hash', lambda p, name=Path(path).name: '0' * 64 if Path(p).name == name else real(p)):
-                with self.assertRaisesRegex(ValueError, 'source differs from the registration: ' + path):
-                    fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+        check_spent(self, self.experiment)
 
     def verdict(self, rows, entries, **kwargs):
         with tempfile.TemporaryDirectory() as folder:
@@ -929,6 +944,81 @@ class OmplControllerTests(unittest.TestCase):
         self.assertTrue(self.verdict(crashed, entries)['passed'])       # the earlier experiments keep their registered rule
         rows = [dict(r, success=False) if r['method'] == self.PRIMARY else r for r in good]
         self.assertFalse(self.verdict(rows, entries, all_completed=True)['passed'])
+
+
+class A5PotentialControllerTests(unittest.TestCase):
+    """Same controller with the potential-off registration: seven methods, 20 s cap, fresh seeds."""
+    PRIMARY = 'a5_rpbit_l33_w4000'
+    STRICT = (PRIMARY, 'a5_rpbit_l33_w4000_noseed', 'a5_rpbit_l33_w4000_nopot')
+
+    def setUp(self):
+        self.experiment = fairtime.EXPERIMENTS['a5_potential']
+        self.config = protocol.load_config(self.experiment['config'])
+
+    def test_registration_and_constants(self):
+        registered = fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+        self.assertEqual(registered['planned_trials'], {'smoke_a5_pot': 49, 'gate_a5_pot': 35, 'heldout_a5_pot': 1050})
+        self.assertEqual(self.experiment['ctest'], fairtime.EXPERIMENTS['a5']['ctest'])
+        # Sources: the files the OMPL run froze (three edited since, for this experiment) plus the verdict tool.
+        ompl = read(fairtime.EXPERIMENTS['ompl']['registration'])['source_sha256']
+        self.assertEqual(set(registered['source_sha256']) - set(ompl), {'tools/analyze_rp_bit_a5_potential.py'})
+        self.assertFalse(set(ompl) - set(registered['source_sha256']))
+        self.assertEqual((self.experiment['a5_verdict'], self.experiment['strict'], self.experiment['all_completed']),
+                         ('tools/analyze_rp_bit_a5_potential.py', self.STRICT, True))
+        self.assertFalse(self.experiment.get('spent') or self.experiment.get('seed_identity') or self.experiment.get('path_identity'))
+        gate, heldout = self.experiment['identity_gate'], self.experiment['heldout']
+        self.assertEqual({k: v for k, v in gate.items() if k != 'phase'}, {k: v for k, v in fairtime.IDENTITY_GATE.items() if k != 'phase'})
+        self.assertIn(gate['phase'], self.experiment['gates'])
+        self.assertIn(self.config['phases'][gate['phase']]['planner_seeds'][0], gate['seeds'])
+        self.assertIn(gate['core'], self.config['execution']['cores'])
+        phase = self.config['phases'][heldout]
+        self.assertEqual((phase['primary_method'], len(phase['methods'])), (self.PRIMARY, 7))
+        self.assertTrue(set(self.STRICT) <= set(phase['methods']))
+        profile = package_notebook.PROFILES['a5_potential']
+        self.assertEqual((profile['module'], profile['config'], profile['heldout']),
+                         (self.experiment['module'], self.experiment['config'], heldout))
+
+    def test_a_changed_config_or_source_is_refused(self):
+        changed = copy.deepcopy(self.config)
+        changed['methods']['a5_rpbit_l33_w4000_nopot']['window_samples'] = 8000
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'config.json'
+            path.write_text(json.dumps(changed), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'differs from the registration'):
+                fairtime.check_registration(path, changed, self.experiment)
+        real = fairtime.file_hash
+        for path in ('apps/RpBitA5Worker.inc', 'tools/rp_bit_validation.py', 'tools/analyze_rp_bit_a5_potential.py'):
+            with mock.patch.object(fairtime, 'file_hash', lambda p, name=Path(path).name: '0' * 64 if Path(p).name == name else real(p)):
+                with self.assertRaisesRegex(ValueError, 'source differs from the registration: ' + path):
+                    fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+
+    def test_gate_rules(self):
+        entries = protocol.inventory(self.config, 'gate_a5_pot')
+        good = [dict(trial_id=e['trial_id'], method=e['method'], success=True, correctness_errors=[], execution_status='COMPLETED',
+                     iterations=9000 if e['method'] == protocol.NATIVE else None, solve_time_s=2.) for e in entries]
+        self.assertEqual(len(good), 35)
+
+        def verdict(rows):
+            with tempfile.TemporaryDirectory() as folder:
+                directory = Path(folder) / 'gate_a5_pot'
+                directory.mkdir()
+                manifest = dict(entries=entries, sessions=[dict(collection_status='COMPLETE')], config_sha256='c', binary_sha256='b')
+                (directory / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+                summary = dict(planned=len(entries), validated=len(rows), success=sum(r['success'] for r in rows),
+                               correctness_failures=sum(bool(r['correctness_errors']) for r in rows), rows=rows)
+                (directory / 'summary_full.json').write_text(json.dumps(summary), encoding='utf-8')
+                return bootstrap.gate_verdict(directory, self.config, 'gate_a5_pot', all_completed=True)
+        self.assertTrue(verdict(good)['passed'])
+        # A SEM-RRT* failure is a result; a failure of any RP-BIT* or base arm, a crash or a correctness error stops the run.
+        for method, change, passed in ((protocol.NATIVE, dict(success=False), True),
+                                       (protocol.NATIVE, dict(success=False, execution_status='CRASH'), False),
+                                       ('a5_rpbit_l33_w4000_nopot', dict(success=False), False),
+                                       ('a4_rpbit_l33_m20_nopotential', dict(success=False), False),
+                                       ('a4_rpbit_l33_m20_norefine', dict(success=False), False),
+                                       ('a5_rpbit_l33_w4000_noseed', dict(correctness_errors=['potential_switch_inconsistent']), False)):
+            rows = copy.deepcopy(good)
+            next(r for r in rows if r['method'] == method).update(change)
+            self.assertEqual(verdict(rows)['passed'], passed, (method, change))
 
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ validation of the primary method -> reports -> stop. Registrations: EXPERIMENTS 
 logs/a4_rpbit_fairtime_20261117, selfstop: logs/a4_rpbit_selfstop_20261117, putn: logs/a4_rpbit_putn_20261119,
 a5: logs/a4_rpbit_a5_heldout_20261122, a5_10s: logs/a4_rpbit_a5_10s_20261122, a5_ablation:
 logs/a4_rpbit_a5_ablation_20261122, a5_putn: logs/a4_rpbit_a5_putn_20261123, lattice: logs/a4_rpbit_lattice_20261128,
-ompl: logs/a4_rpbit_ompl_20261129); a started trial is never retried. A spent registration (run on Kaggle; its frozen sources were edited afterwards and stay
+ompl: logs/a4_rpbit_ompl_20261129, a5_potential: logs/a4_rpbit_a5_potential_20261202); a started trial is never retried. A spent registration (run on Kaggle; its frozen sources were edited afterwards and stay
 at its `spent` commit) is checked on its config and phases only and is never run again.
 """
 from __future__ import annotations
@@ -118,9 +118,23 @@ EXPERIMENTS = dict(
               ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit', 'rp_lattice_core', 'rp_lattice_worker',
                                       'rp_refine_replay_worker', 'ompl_policies', 'aitstar_paper_formulas',
                                       'rp_ompl_core', 'rp_ompl_worker'),
-              a5_verdict='tools/analyze_rp_bit_ompl.py', all_completed=True,
+              a5_verdict='tools/analyze_rp_bit_ompl.py', all_completed=True, spent='0a6eadd',
               strict=('a5_rpbit_l33_w4000', 'sem_refine_l33', 'lattice_safe_l33'),
-              title='RP-BIT* so với planner OMPL cùng J₃₃ và SEM-RRT* + rpRefine, trần 20 s, Kaggle `heldout_ompl`'))
+              title='RP-BIT* so với planner OMPL cùng J₃₃ và SEM-RRT* + rpRefine, trần 20 s, Kaggle `heldout_ompl`'),
+    # The risk potential turned off on RP-BIT* (C1-C3 without the seed, which needs the potential) and on the base
+    # configuration, beside RP-BIT*, its no-seed arm, the base arm without RP-Refine and the self-stop SEM-RRT*, 20 s cap,
+    # fresh seeds (logs/a4_rpbit_a5_potential_20261202); CTest set of a5; the gates also require every process to
+    # complete; the three A5 arms are strictly validated; the verdict reads the registered H / N / U rule
+    # (tools/analyze_rp_bit_a5_potential.py).
+    a5_potential=dict(config=ROOT / 'configs/a4_rpbitstar_v1_a5_potential_kaggle.json',
+                      registration=ROOT / 'logs/a4_rpbit_a5_potential_20261202/registration.json',
+                      heldout='heldout_a5_pot', gates=('smoke_a5_pot', 'gate_a5_pot'),
+                      identity_gate=dict(IDENTITY_GATE, phase='gate_a5_pot'), record='a5_rpbit_potential_heldout_record_v1',
+                      module='kaggle_a4_rpbit.a5_potential',
+                      ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit'),
+                      a5_verdict='tools/analyze_rp_bit_a5_potential.py', all_completed=True,
+                      strict=('a5_rpbit_l33_w4000', 'a5_rpbit_l33_w4000_noseed', 'a5_rpbit_l33_w4000_nopot'),
+                      title='Tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s, Kaggle `heldout_a5_pot`'))
 
 
 def check_registration(config_path, config, experiment=EXPERIMENTS['fairtime']):

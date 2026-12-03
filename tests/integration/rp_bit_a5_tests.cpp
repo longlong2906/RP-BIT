@@ -419,12 +419,35 @@ void fullRun() {
     check(identity.run.status=="EXACT_SOLUTION"&&identity.run.publications.size()==1&&identity.run.publications[0].cost.objective==0.,
           "identity query failed");
 }
+
+// Ablation control: C1-C3 without the seed, with and without the risk potential (d_Phi bounds and the atlas sampler).
+void potentialOff() {
+    const auto map=steepTerrain();const auto field=steepField();const Point start{1.,1.},goal{4.2,11.};
+    SafetyPolicy policy(map,field,40.,35.);
+    RpA5Options options;options.planner.lambda=33.;options.budget_s=60.;options.planner_seed=7;
+    options.batch_growth=options.fast_validity=options.lazy_refine=true;options.batch_min=500;options.window_samples=4000;
+    const auto on=runRpBitA5(map,field,start,goal,options);
+    options.planner.potential=false;
+    const auto off=runRpBitA5(map,field,start,goal,options);
+    for(const auto *run:{&on,&off}) {
+        check(run->run.status=="EXACT_SOLUTION"&&run->run.termination=="CONVERGED_NO_IMPROVEMENT","C1-C3 run did not converge");
+        check(run->seed_status=="disabled"&&run->a5.seed_expansions==0&&run->a5.bounded_samples==0,"seed ran with seed off");
+        publicationsAreSafe(run->run,policy,start,goal);
+    }
+    const auto &rp=off.run.rp;
+    check(on.run.rp.potential_evaluations>0&&on.run.rp.box_bound_calls>0&&on.run.rp.sampler_cell_draws>0,"potential unused when on");
+    check(rp.potential_evaluations==0&&rp.box_bound_calls==0&&rp.sampler_cell_draws==0&&
+          off.run.counters.atlas_sample_proposals+off.run.counters.ellipse_sample_proposals>0,"potential switch is not effective");
+    std::cout<<"C1-C3 on the steep fixture: potential on "<<on.run.actual_wall_s<<" s, J "<<on.run.publications.back().cost.objective
+             <<"; off "<<off.run.actual_wall_s<<" s, J "<<off.run.publications.back().cost.objective<<"\n";
+}
 }
 int main() {
     try {
         ompl::msg::setLogLevel(ompl::msg::LOG_NONE);
-        scheduleFunction();fieldExchange();a4Equivalence();batchGrowth();slopeShortcut();lazyRefine();seed();fullRun();
-        std::cout<<"PASS A5: sample window and batch schedule, field exchange, A4 equivalence, slope shortcut, lazy refinement, seed\n";
+        scheduleFunction();fieldExchange();a4Equivalence();batchGrowth();slopeShortcut();lazyRefine();seed();fullRun();potentialOff();
+        std::cout<<"PASS A5: sample window and batch schedule, field exchange, A4 equivalence, slope shortcut, lazy refinement, seed, "
+                   "potential off\n";
         return 0;
     } catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}
 }

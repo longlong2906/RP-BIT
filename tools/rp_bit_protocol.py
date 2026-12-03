@@ -81,8 +81,11 @@ def load_config(path=CONFIG):
                 raise ValueError("invalid PUTN method: " + name)
         if method["kind"] == A5:
             # Every switch and size is registered explicitly; lazy refinement and the seed need refinement.
+            # Optional "potential": only false (the ablation control, which has no seed); absent means on, so the
+            # arms registered before it was added load as they did.
             sizes = [method.get("window_samples"), method.get("batch_min")]
-            if (set(method) != {"kind", "lambda", "window_samples", "batch_min", *A5_SWITCHES}
+            if (set(method) - {"potential"} != {"kind", "lambda", "window_samples", "batch_min", *A5_SWITCHES}
+                    or ("potential" in method and (method["potential"] is not False or method.get("seed") is not False))
                     or type(method["lambda"]) is not float or not math.isfinite(method["lambda"]) or method["lambda"] < 0
                     or any(type(method[key]) is not bool for key in A5_SWITCHES)
                     or any(type(size) is not int for size in sizes) or sizes[0] < 0 or sizes[1] <= 0

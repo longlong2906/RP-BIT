@@ -1036,6 +1036,84 @@ số này với hai hàng đầu**; hãy dùng bảng ghép cặp ở trên.
 - **Sai:** dự đoán `pri_target_lower` dễ trượt nhất, nhưng tiêu chí này đạt. **Hai kiểm tra APL bị trượt thì không được dự
   đoán.** Tỉ số thời gian 5,13 thấp hơn khoảng 5,3–6,3 đã nêu, dù vẫn trên ngưỡng 5.
 
+### 6.18 Đăng ký held-out trên Kaggle: tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s (02/12/2026; chưa chạy)
+
+Biên bản: `logs/a4_rpbit_a5_potential_20261202/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_potential_kaggle.json`.
+Mục đích: tiểu mục H của paper (thành phần lõi) mới có một held-out tách riêng tác dụng của risk potential, là bộ ngày
+16/11 trên cấu hình nền, chạy 4 làn song song. Bộ này đo lại tác dụng đó **khi các cơ chế tăng tốc đang bật**, chạy 1 làn
+như S1–S6. Kế hoạch được người dùng duyệt ngày 02/12. Sau phản biện độc lập, người dùng chọn thêm hai ràng buộc: d phải
+đạt điều kiện trên cả J₃₀ và J₃₃; mọi tỉ số thời gian kèm số mẫu thật, và câu "đạt cùng chất lượng sớm hơn" cũng như mọi
+kết cục N chỉ được viết khi bảng J ở cùng mốc thời gian không mâu thuẫn.
+
+| Mục | Nội dung |
+|---|---|
+| Nhánh | `a5_rpbit_l33_w4000` (chính), `a5_rpbit_l33_w4000_noseed`, `a5_rpbit_l33_w4000_nopot` (**mới**: nhánh noseed tắt potential), `a4_rpbit_l33_m20`, `a4_rpbit_l33_m20_nopotential`, `a4_rpbit_l33_m20_norefine`, `sem_native` (chỉ mô tả) |
+| Đầu vào | 5 họ × seed bản đồ 171001–171010 × planner seed 1716001–1716003 = 150 slot; chưa dùng ở đâu trước đó |
+| Pha | `smoke_a5_pot` 49, `gate_a5_pot` 35 (seed 51001, 20 s), `heldout_a5_pot` 1 050 lượt |
+| Thực thi | Kaggle, 1 làn trên CPU 0, mỗi lúc một lượt; validate trên 4 lõi; 34 nhóm CTest như các held-out A5 |
+| Chấm | `tools/analyze_rp_bit.py` và `tools/analyze_rp_bit_a5_potential.py` |
+
+**Tắt potential** nghĩa là `RpBitOptions.potential = false`: cận ĝ, ĥ, ĉ là khoảng cách thẳng 3D, bộ lấy mẫu là
+`TerrainInformedSampler` có atlas ô an toàn, đúng như nhánh tắt potential của A4. Worker A5 nhận khóa tùy chọn
+`potential` (thiếu khóa nghĩa là bật, output như cũ); lõi C++ không đổi. Nghiệm mồi cần potential nên nhánh mới không có
+nghiệm mồi; `potential: false` cùng `seed: true` bị từ chối ở cả protocol lẫn worker.
+
+Bốn so sánh, A (có) trừ B (không), ghép theo slot, bootstrap bản đồ → seed 20 000 lần (seed 61016), cận một phía 95%:
+
+| Ký hiệu | Cặp | Câu hỏi |
+|---|---|---|
+| K_acc | `noseed` − `nopot` | tác dụng của potential khi C1–C3 đang bật |
+| K_full | chính − `nopot` | phương pháp đầy đủ so với bản rút potential (mất cả nghiệm mồi) |
+| K_base | `a4_rpbit_l33_m20` − `_nopotential` | lặp lại kết cục H của bộ 16/11 (không lặp lại con số 2,9) |
+| R_base | `a4_rpbit_l33_m20` − `_norefine` | RP-Refine trên cấu hình nền, chỉ hỏi "có hạ J không" |
+
+- **H** (potential có ích): cận dưới ΔPSR ≥ −1 điểm %, cận trên d₃₀ và d₃₃ ≤ +0,1%, cận trên ΔT < 0.
+- **N** (không cần potential): cận trên ΔPSR ≤ +1 điểm %, cận dưới d₃₀ và d₃₃ ≥ −0,1%, cận dưới ΔT > 0.
+- **U**: còn lại. H xét trước N.
+- R_base: RP-Refine hạ J khi cận trên d₃₀ và d₃₃ đều < 0.
+- Câu được phép: K_acc và K_full đều H → "risk potential rút ngắn thời gian dừng của RP-BIT* mà không làm kém chất
+  lượng", kèm tỉ số, số mẫu thật và số lượt chạm trần. Chỉ một H → chỉ nêu so sánh đó. Có N được phép nêu → xem lại đóng
+  góp 1 với người dùng trước khi viết. K_base là H → tiểu mục H dùng bộ này cho cấu hình nền. Không hiệu chỉnh nhiều
+  phép so; K_full gộp potential với nghiệm mồi.
+
+Validator kiểm hành vi chứ không chỉ nhãn (`potential_switch_inconsistent`):
+- bật potential: phải có `potential_evaluations > 0`;
+- tắt: `potential_evaluations`, `box_bound_calls` và `sampler_cell_draws` đều bằng 0;
+- truy vấn không hợp lệ được miễn.
+Kế hoạch ban đầu đòi thêm `box_bound_calls > 0` khi bật. Smoke cho thấy trên bản đồ phẳng chỉ cạnh thẳng start–goal được
+thử, nên không có lần tính cận hộp nào. Điều kiện đó được bỏ trước khi có dữ liệu held-out.
+
+Dev trên bản đồ đã thấy (không phải bằng chứng; 41001–41003 × 416001–416005, 525 lượt, validate nghiêm ngặt mọi nhánh):
+- 525/525 thành công, 0 lỗi correctness, không lượt nào chạm trần.
+- Sáu nhánh có sẵn cho đường cuối trùng từng byte với các lượt dev cũ ở 75/75 slot mỗi nhánh, nên cờ mới không đổi gì
+  khi vắng.
+- Time trung bình (s): RP-BIT* 0,427; không nghiệm mồi 0,493; tắt potential 0,764; nền 1,404; nền tắt potential 4,317;
+  nền tắt RP-Refine 2,911; SEM-RRT* 2,671.
+- Mẫu thật trung bình gần nhau: 5 320 có và 5 589 không có potential (nhánh A5 không nghiệm mồi). Vậy dừng sớm hơn
+  không phải do bộ lấy mẫu loại nhiều mẫu làm cửa sổ trôi nhanh.
+- Tool chấm trên dev: K_acc **H** (1,55 lần theo trung bình), K_full **H** (1,79), K_base **H** (3,07); RP-Refine hạ J₃₀
+  0,31%. Bảng J ở cùng mốc thời gian khớp với nhánh có potential ở cả ba.
+
+Chạy thử trên Windows (không phải bằng chứng):
+- Smoke 48/49 (SEM-RRT* chạm trần 2 s trên `nodata_thin_obstacle` như mọi lần) và gate 35/35; 0 lỗi correctness; cả
+  hai cổng đạt luật của controller. SEM Python và C++ trùng 10/10.
+- Trên 5 map của cổng, ba so sánh về potential đều H. Trên 7 fixture smoke rất nhỏ (2 s), cả ba là U: ở đó dựng
+  potential tốn hơn phần tiết kiệm được.
+- CTest: `terrain_compare_scheduler` (test thời gian của bộ lập lịch so sánh, không liên quan thí nghiệm này) hỏng một
+  lần, chạy riêng đạt 16/16.
+
+Quét seed (`scan_seeds.py`, 509 523 file, 462 s): không tên file hay thư mục nào chứa seed. Ngoài file của chính thí
+nghiệm, các số này chỉ xuất hiện như bộ đếm hoặc chữ số trong hash (`seed_hits_context.txt`).
+
+Dự đoán ghi trước (sau dev, trước held-out):
+- Tiêu chí 1 đạt; PSR 150/150 ở mọi nhánh RP-BIT* và nền.
+- K_acc H, tỉ số khoảng 1,4–1,7; K_full H, khoảng 1,6–2,0; K_base H, khoảng 2,6–3,3; RP-Refine hạ J. Rủi ro chính của
+  K_full là U, nếu vài slot held-out có nhánh có nghiệm mồi kết thúc ở tuyến kém hơn (như `ridge_pass_151007` ở S5).
+- Bảng J cùng mốc thời gian khớp, nên câu được phép là "dừng sớm hơn và đạt cùng chất lượng sớm hơn"; không dự kiến N.
+- Time trên Kaggle khoảng 1,9–2 lần dev: RP-BIT* khoảng 0,8–0,9 s, tắt potential khoảng 1,4–1,6 s, nền tắt potential
+  khoảng 8–9 s (vài lượt, tối đa khoảng 5/150, có thể chạm trần 20 s).
+- Một phiên khoảng 4–5,5 giờ.
+
 ## 7. Hạn chế đã biết
 
 - **C3, C4 được thiết kế lại sau khi xem probe trên bản đồ dev.** Held-out (mục 6.11) là lần thử đầu tiên của chúng
