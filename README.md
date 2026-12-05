@@ -42,8 +42,8 @@ Tài liệu dùng tên nội bộ. Bảng đối chiếu:
 - **Lấy mẫu theo rủi ro**, **tích phân cạnh nhanh** và **RP-Refine** (tinh chỉnh đường theo J).
 - **Luật dừng:** dừng khi J của đường đã công bố không giảm ít nhất 0,1% qua 4 000 mẫu, bằng cửa sổ 4 000 vòng lặp của
   SEM-RRT* tự dừng.
-- **Bốn cơ chế tăng tốc:** đếm cửa sổ hội tụ theo mẫu với lô tăng dần; chứng chỉ độ dốc để bỏ phép tính độ dốc quét;
-  tinh chỉnh lười; nghiệm mồi từ lưới cùng cận lấy mẫu theo J đã công bố.
+- **Bốn cơ chế tăng tốc:** đếm cửa sổ hội tụ theo mẫu với lô tăng dần; kiểm tra nhanh độ dốc để bỏ phép tính độ dốc quét
+  ở các cạnh chắc chắn đạt (kết luận không đổi); tinh chỉnh lười; nghiệm mồi từ lưới cùng cận lấy mẫu theo J đã công bố.
 
 ## Kết quả held-out
 
