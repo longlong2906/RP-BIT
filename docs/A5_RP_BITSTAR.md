@@ -48,26 +48,26 @@ Cỡ batch kế tiếp = max(`batch_min`, số mẫu cũ + số mẫu của batc
 - Khi A5 nhìn thấy một ranh giới, BIT* đã rút xong batch mới. Cỡ đặt tại ranh giới vì vậy áp dụng cho batch sau đó,
   và lúc dừng BIT* đã rút thêm một batch `batch_min` mẫu chưa xử lý.
 
-### 2.2 C2 — bỏ qua phép tính độ dốc quét khi đã có chứng chỉ (`fast_validity`)
+### 2.2 C2 — kiểm tra nhanh độ dốc (`fast_validity`)
 
 `SafetyPolicy::rejectionReason` kiểm tra theo thứ tự: ô SEM (support, risk ≤ 40) → hình học footprint → độ dốc
 quét lớn nhất ≤ 35° (`Terrain::maximumSweptSlope`, duyệt mọi tam giác trong capsule). Phép cuối đắt nhất.
 
-`RpA5SlopeEnvelope` được dựng một lần, khoảng 2 ms trên bản đồ dev:
+Bảng độ dốc lớn nhất (`RpA5SlopeEnvelope`) được dựng một lần, khoảng 2 ms trên bản đồ dev:
 
 1. Với mỗi ô địa hình, lấy gradient lớn hơn trong hai tam giác SW-SE-NE và SW-NE-NW (cùng cách chia với
    `maximumSweptSlope`). Ô có nút thiếu độ cao nhận +∞.
 2. Lấy max trong cửa sổ ±reach ô theo mỗi trục, reach = ⌈bán kính footprint / cỡ ô⌉ + 2.
 
-Một cạnh được **chứng nhận** khi tại mọi điểm lấy cách nhau nửa ô trên cạnh, giá trị envelope của ô chứa điểm
-đó ≤ tan(35°)·(1 − 10⁻⁹). Khi đó mọi tam giác trong capsule đều thoải hơn trần, phép tính chính xác chắc chắn đạt,
-nên được bỏ qua. Cạnh không được chứng nhận thì gọi phép tính chính xác như cũ.
+Một cạnh **chắc chắn đạt điều kiện độ dốc** khi tại mọi điểm lấy cách nhau nửa ô trên cạnh, giá trị trong bảng của ô
+chứa điểm đó ≤ tan(35°)·(1 − 10⁻⁹). Khi đó mọi tam giác trong capsule đều thoải hơn trần, phép tính chi tiết chắc chắn
+đạt, nên được bỏ qua. Với các cạnh khác, kiểm tra nhanh chưa kết luận được, nên gọi phép tính chi tiết như cũ.
 
 - **Vì sao reach đủ.** Tam giác cách một điểm p của cạnh không quá bán kính thì nằm trong ô lệch tối đa
   ⌈bán kính / cỡ ô⌉ chỉ số so với ô chứa p. Điểm p cách điểm lấy mẫu gần nhất không quá 1/4 ô, nên lệch thêm tối đa
   1 chỉ số.
 - **Vì sao thiếu dữ liệu không lọt.** `Terrain` coi một ô là có dữ liệu khi cả bốn nút hữu hạn. Một nút thiếu độ cao
-  làm cả bốn ô quanh nó nhận +∞ trong envelope, nên không cạnh nào chạm ô đó được chứng nhận.
+  làm cả bốn ô quanh nó nhận +∞ trong bảng, nên không cạnh nào chạm ô đó được coi là chắc chắn đạt.
 - Thứ tự kiểm tra và lý do từ chối giữ nguyên. **Quyết định hợp lệ trùng từng cạnh với `SafetyPolicy`.**
 - Chỉ validator của BIT* được thay. `rpRefine` và bước kiểm tra trước khi công bố vẫn dùng `SafetyPolicy` chính xác.
 
@@ -299,8 +299,8 @@ Tương phản đã đăng ký, mỗi bậc so với bậc trước (cận trên
 | C3 | −0,012 [−0,006] | +0,001% [+0,001%] | 5,83 → 5,49 lần tinh chỉnh mỗi lượt |
 | C4 | −0,066 [−0,030] | +0,015% [+0,044%] | 5,49 → 4,09 lần tinh chỉnh mỗi lượt |
 
-- **C2** chứng nhận 100% phép kiểm của BIT* trên dev: không lần nào phải tính độ dốc chính xác. Phần tìm kiếm giảm
-  từ 0,51 s xuống 0,24 s mỗi lượt.
+- **C2** kết luận đạt ngay ở bước kiểm tra nhanh cho 100% phép kiểm độ dốc của BIT* trên dev: không lần nào phải tính
+  độ dốc chi tiết. Phần tìm kiếm giảm từ 0,51 s xuống 0,24 s mỗi lượt.
 - **C3** gần như không đóng góp.
 - **C4** có ba tác dụng đo được:
   - Nghiệm mồi được công bố ở 75/75 lượt, thuộc đủ 5 họ, tại 0,102 s.
@@ -861,8 +861,8 @@ thấp hơn 1,06%.
 - **C1 và C2 chiếm 80% phần giảm.** Tương tác giữa chúng (+0,127 s) nhỏ so với hai hiệu ứng chính.
 - **C3 và C1 trùng phần lớn tác dụng.** Cả hai cùng giảm số lần tinh chỉnh: từ 16,22 lần mỗi lượt ở ô 0000 xuống 8,29
   khi chỉ có C3, 5,81 khi chỉ có C1, và 5,38 khi có cả hai. Khi C1 đã bật, C3 còn ít lần tinh chỉnh để hoãn.
-- **C2 chứng nhận mọi cạnh** ở mọi ô có C2 (0 phép tính độ dốc chính xác), như trên dev; địa hình dốc hơn sẽ được lợi
-  ít hơn (mục 7).
+- **C2: kiểm tra nhanh kết luận đạt cho mọi cạnh cần kiểm độ dốc** ở mọi ô có C2 (0 phép tính độ dốc chi tiết), như
+  trên dev; địa hình dốc hơn sẽ được lợi ít hơn (mục 7).
 - **Tốc độ so với SEM-RRT\*** (chỉ báo, ablation không chấm tiêu chí này):
   - SEM / ô 1111 là 5,54 theo tỉ số hai trung bình (148 cặp), 4,44 theo tỉ số hai trung vị, 4,69 theo trung bình nhân
     của tỉ số từng cặp. SEM không chạm trần 20 s lượt nào (lâu nhất 19,46 s), nhưng 4 lượt trên 10 s kéo trung bình
@@ -1230,8 +1230,8 @@ lần ở đây; luật chỉ hỏi kết cục, không hỏi con số).
   4,71 và 4,99 (mục 6.19).
 - **A4 với M = 5 đã đạt 0,448 s** nhờ cửa sổ ngắn 1 000 mẫu; A5 chính chỉ nhanh hơn nó ở 48/75 cặp. Lợi ích của A5
   chính là đạt thời gian đó mà vẫn giữ cửa sổ kiểm chứng 4 000 mẫu, đối xứng với luật dừng của SEM.
-- **C2 phụ thuộc địa hình.** Trên dev và trong ablation, mọi cạnh đều được chứng nhận vì địa hình thoải so với trần
-  35°. Địa hình dốc hơn được lợi ít hơn; quyết định hợp lệ thì không đổi.
+- **C2 phụ thuộc địa hình.** Trên dev và trong ablation, kiểm tra nhanh kết luận đạt cho mọi cạnh cần kiểm độ dốc vì
+  địa hình thoải so với trần 35°. Địa hình dốc hơn được lợi ít hơn; quyết định hợp lệ thì không đổi.
 - **Nghiệm mồi không phải là BIT\*.** Nó là A* trên lưới cộng `rpRefine`, được ghi nguồn riêng trong mọi bản ghi.
   Nhánh `…_noseed` cho thấy BIT* tự đạt cùng J cuối khi không có nó. Trên held-out 20 s, đường cuối chính là nghiệm
   mồi ở 47/250 lượt, và BIT* cải thiện nghiệm mồi trung bình 0,048%; trên held-out 10 s là 39/250 lượt và 0,066%;
