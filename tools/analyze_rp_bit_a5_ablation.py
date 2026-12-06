@@ -242,7 +242,7 @@ def markdown(out):
              "1111 = A5 chính. Time là thời gian solve (s).", "",
              "## Từng ô", "",
              "| Ô | PSR | Time | sd | SEM / ô | Nhanh hơn SEM | Đường đầu (s) | J₃₀ tại 0,25 s / J₃₀ cuối của 0000 | "
-             "Có đường tại 0,25 s | Batch | Tinh chỉnh | Cạnh phải kiểm độ dốc chi tiết | Đường cuối là nghiệm mồi | "
+             "Có đường tại 0,25 s | Batch | Tinh chỉnh | Cạnh phải kiểm độ dốc chi tiết | Đường cuối là nghiệm khởi tạo | "
              "10 tiêu chí so với SEM |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for name, c in out["cells"].items():

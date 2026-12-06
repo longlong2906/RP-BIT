@@ -44,7 +44,7 @@ Cỡ batch kế tiếp = max(`batch_min`, số mẫu cũ + số mẫu của batc
 
 - W = 4 000 đúng bằng cửa sổ của A4 với M = 20 và của SEM-RRT* tự dừng (4 000 vòng lặp, mỗi vòng một mẫu).
 - Trước nghiệm đầu, batch vẫn là 100 mẫu như A4. BIT* chuyển sang `batch_min` tại incumbent đầu tiên, hoặc ngay từ
-  đầu nếu nghiệm mồi (2.4) được công bố.
+  đầu nếu nghiệm khởi tạo (2.4) được công bố.
 - Khi A5 nhìn thấy một ranh giới, BIT* đã rút xong batch mới. Cỡ đặt tại ranh giới vì vậy áp dụng cho batch sau đó,
   và lúc dừng BIT* đã rút thêm một batch `batch_min` mẫu chưa xử lý.
 
@@ -84,7 +84,7 @@ Trường hợp khác incumbent chờ (bộ đếm `refine_deferred`). Nhờ đi
 incumbent chưa tinh chỉnh; nếu lần tinh chỉnh đó hạ J ít nhất ε thì cửa sổ chạy lại. Với ε = 0, tinh chỉnh lười
 trùng từng bit với tinh chỉnh ở mọi ranh giới (có test).
 
-### 2.4 C4 — nghiệm mồi từ lưới và cận lấy mẫu theo J đã công bố (`seed`) — thiết kế đổi sau probe 1
+### 2.4 C4 — nghiệm khởi tạo từ lưới và cận lấy mẫu theo J đã công bố (`seed`) — thiết kế đổi sau probe 1
 
 Trước khi BIT* chạy:
 
@@ -96,10 +96,10 @@ Trước khi BIT* chạy:
 4. **BIT\* chạy như cũ** trên cùng đối tượng planner và cùng cấu hình. Sampler informed nhận thêm một cận trên là J
    đã công bố: không rút mẫu nào có ĝ + ĥ ≥ J đã công bố.
 
-BIT* **không** nhận trạng thái nào của nghiệm mồi. Nó vẫn tự tìm nghiệm của mình; incumbent của nó chỉ được công bố
+BIT* **không** nhận trạng thái nào của nghiệm khởi tạo. Nó vẫn tự tìm nghiệm của mình; incumbent của nó chỉ được công bố
 khi sau tinh chỉnh thấp hơn J đã công bố.
 
-Mọi thất bại (`no_lattice_path`, `lattice_path_undefined`, `seed_unsafe`) đều dẫn tới không có nghiệm mồi và khởi
+Mọi thất bại (`no_lattice_path`, `lattice_path_undefined`, `seed_unsafe`) đều dẫn tới không có nghiệm khởi tạo và khởi
 động như A4.
 
 ### 2.5 Vì sao vẫn đúng
@@ -108,11 +108,11 @@ Mọi thất bại (`no_lattice_path`, `lattice_path_undefined`, `seed_unsafe`) 
 - C1 chỉ đổi cách chia batch và cách đếm cửa sổ. C3 chỉ đổi thời điểm gọi `rpRefine`.
 - C2 không đổi quyết định hợp lệ nào (lập luận ở 2.2, kiểm bằng `==` trên 80 000 cạnh ngẫu nhiên).
 - C4: mọi đường tốt hơn J đã công bố chỉ đi qua các điểm có ĝ + ĥ nhỏ hơn J đó, nên cận lấy mẫu chặt hơn không loại
-  nghiệm tốt hơn nào. Nghiệm mồi phải qua `SafetyPolicy` như mọi đường khác.
+  nghiệm tốt hơn nào. Nghiệm khởi tạo phải qua `SafetyPolicy` như mọi đường khác.
 - Mọi đường công bố vẫn qua `SafetyPolicy` chính xác, kiểm toán canonical lúc ghi và validator Python độc lập trên
   mọi snapshot.
 - Validator có thêm ba kiểm tra cho A5: tùy chọn worker báo phải trùng request; luật dừng và lịch batch được dựng
-  lại từ `batch_log`; sự kiện nghiệm mồi chỉ được đứng đầu và chỉ khi bật `seed`.
+  lại từ `batch_log`; sự kiện nghiệm khởi tạo chỉ được đứng đầu và chỉ khi bật `seed`.
 
 ## 3. Tham số và các nhánh
 
@@ -122,7 +122,7 @@ Mọi thất bại (`no_lattice_path`, `lattice_path_undefined`, `seed_unsafe`) 
 | `window_samples` (W) | 4 000 | bằng cửa sổ của A4 M = 20 và của SEM-RRT* tự dừng |
 | `batch_min` | 500 | cỡ batch sau nghiệm đầu; A4 dùng 200 |
 | `batch_growth`, `fast_validity`, `lazy_refine`, `seed` | bật cả bốn | mỗi request phải ghi rõ cả bốn cờ |
-| trần mở rộng của A* mồi | 60 000 | hằng số `RP_A5_SEED_EXPANSIONS` |
+| trần mở rộng của A* tìm nghiệm khởi tạo | 60 000 | hằng số `RP_A5_SEED_EXPANSIONS` |
 | tham số `rpRefine` | mặc định của A4 | không đổi |
 
 Các nhánh của `configs/a4_rpbitstar_v1_a5_dev.json`:
@@ -167,7 +167,7 @@ Các nhánh của `configs/a4_rpbitstar_v1_a5_dev.json`:
   - C2: 80 000 cạnh và điểm ngẫu nhiên trên fixture có dốc khoảng 40°, lỗ NoData và vật cản, lý do từ chối trùng
     `SafetyPolicy::rejectionReason`; bật hay tắt C2 cho cùng công bố, số vòng lặp và bộ đếm;
   - C3: tái lập được; không dừng trên incumbent chưa tinh chỉnh; ε = 0 trùng từng bit với tinh chỉnh ở mọi ranh giới;
-  - C4: nghiệm mồi là công bố đầu tiên và tất định; tường chặn mà trường SEM không biết cho `seed_unsafe` rồi khởi
+  - C4: nghiệm khởi tạo là công bố đầu tiên và tất định; tường chặn mà trường SEM không biết cho `seed_unsafe` rồi khởi
     động như A4; trường bị chia cắt cho `no_lattice_path`; trần mở rộng có hiệu lực;
   - lượt đầy đủ trên fixture dốc; tổ hợp tùy chọn sai và truy vấn sai bị từ chối;
   - container nhị phân của trường rủi ro cho đúng từng bit các ô của file văn bản; file cụt, thừa byte, support khác
@@ -214,7 +214,7 @@ Probe = 15 bản đồ dev × planner seed 416001 × 8 nhánh = 120 lượt. Pro
 ghi trong kế hoạch:
 
 - C3 cũ: bơm các điểm của đường đã tinh chỉnh ngược vào BIT* qua sampler, để BIT* nối lại và hạ cận của nó;
-- C4 cũ: nghiệm mồi được bơm vào batch đầu của BIT* theo cùng đường đó.
+- C4 cũ: nghiệm khởi tạo được bơm vào batch đầu của BIT* theo cùng đường đó.
 
 | Nhánh (probe 1) | Time (s) | SEM / nhánh | J₃₀ so với A4 | Slot kém A4 quá 0,1% (tệ nhất) |
 |---|---:|---:|---:|---:|
@@ -303,20 +303,20 @@ Tương phản đã đăng ký, mỗi bậc so với bậc trước (cận trên
   độ dốc chi tiết. Phần tìm kiếm giảm từ 0,51 s xuống 0,24 s mỗi lượt.
 - **C3** gần như không đóng góp.
 - **C4** có ba tác dụng đo được:
-  - Nghiệm mồi được công bố ở 75/75 lượt, thuộc đủ 5 họ, tại 0,102 s.
+  - Nghiệm khởi tạo được công bố ở 75/75 lượt, thuộc đủ 5 họ, tại 0,102 s.
   - Nghiệm công bố đầu tiên gần nghiệm cuối: J cao hơn J cuối trung bình 0,13%, nhiều nhất 0,57%. Không có nghiệm
-    mồi, 25/75 lượt có nghiệm đầu cao hơn nghiệm cuối trên 1%, 10/75 lượt trên 10%, tệ nhất 4,5 lần. Tại 0,25 s,
+    khởi tạo, 25/75 lượt có nghiệm đầu cao hơn nghiệm cuối trên 1%, 10/75 lượt trên 10%, tệ nhất 4,5 lần. Tại 0,25 s,
     J₃₀ là 151,45 so với 151,87 của A4 (Δ −0,418 [−0,023]).
   - Time giảm 0,066 s.
 - **Giá phải trả của C4:**
-  - BIT* cải thiện được nghiệm mồi ở 69/75 lượt (trung vị 0,03%, nhiều nhất 0,57%). Ở 6/75 lượt, đường cuối chính là
-    nghiệm mồi.
-  - Hai slot `ridge_pass_41003` (seed 416002 và 416003) kết thúc trên nghiệm mồi, J = 314,133, kém A4 0,29% và 0,27%.
+  - BIT* cải thiện được nghiệm khởi tạo ở 69/75 lượt (trung vị 0,03%, nhiều nhất 0,57%). Ở 6/75 lượt, đường cuối chính là
+    nghiệm khởi tạo.
+  - Hai slot `ridge_pass_41003` (seed 416002 và 416003) kết thúc trên nghiệm khởi tạo, J = 314,133, kém A4 0,29% và 0,27%.
     Ở slot đầu J₃₀ còn cao hơn SEM 0,07%, nên nhánh chính thấp hơn SEM ở 74/75 cặp, còn A4 là 75/75.
-- **Phân rã Time của nhánh chính:** 0,419 s = dựng policy và potential 0,056 + nghiệm mồi 0,047 + pha BIT* 0,316.
+- **Phân rã Time của nhánh chính:** 0,419 s = dựng policy và potential 0,056 + nghiệm khởi tạo 0,047 + pha BIT* 0,316.
   `rpRefine` chiếm tổng cộng 0,132 s (31%).
 - **W = 1 000** (thăm dò): 0,211 s, nhanh hơn SEM ở 75/75 cặp. J₃₀ cao hơn A4 0,059%, cận trên +0,106%, vượt nhẹ
-  ngưỡng 0,1%; 9 slot kém A4 quá 0,1%; đường cuối là nghiệm mồi ở 18/75 lượt. So với A4 M = 5, cùng cửa sổ 1 000
+  ngưỡng 0,1%; 9 slot kém A4 quá 0,1%; đường cuối là nghiệm khởi tạo ở 18/75 lượt. So với A4 M = 5, cùng cửa sổ 1 000
   mẫu: nhanh hơn 0,237 s [0,201], J₃₀ +0,049% [+0,094%].
 
 ### 6.7 Hồi quy
@@ -569,14 +569,14 @@ gốc (100 lượt cho một bài toán).
   trần 20 s (`mixed_obstacles`) làm SEM có lợi; bỏ hai cặp đó tỉ số là 6,07.
 - **Chất lượng so với SEM:** APL −0,52% [−0,38%], PRI −0,03% [+0,21%], ΔJ₃₀ −0,92 [−0,78], STI gộp 0,0047 so với 0,078.
   **So với A4:** J₃₀ −0,003%; 1 slot kém hơn 0,1% (+0,102%, `ridge_pass_111009` seed 1116001), 4 slot tốt hơn 0,1%.
-- **Nghiệm mồi (C4):** được công bố ở 245/250 lượt; 5 lượt nghiệm mồi không an toàn, đều ở `ridge_pass`. Đường cuối
-  chính là nghiệm mồi ở 47/250 lượt (dev: 6/75). BIT* cải thiện nghiệm mồi trung bình 0,048%, nhiều nhất 0,59%. Nghiệm
+- **Nghiệm khởi tạo (C4):** được công bố ở 245/250 lượt; 5 lượt nghiệm khởi tạo không an toàn, đều ở `ridge_pass`. Đường cuối
+  chính là nghiệm khởi tạo ở 47/250 lượt (dev: 6/75). BIT* cải thiện nghiệm khởi tạo trung bình 0,048%, nhiều nhất 0,59%. Nghiệm
   đầu tiên của A5 công bố lúc khoảng 0,227 s và chỉ cách J₃₀ cuối trung bình 0,06%; với A4 và nhánh eager, 92 và 90
   lượt có nghiệm đầu kém J₃₀ cuối hơn 1%.
 - **C3 + C4 đóng góp nhiều hơn trên dev:** từ nhánh eager sang nhánh chính, Time giảm 0,235 s (23%), so với khoảng
   0,08 s trên dev. Không có C3 + C4, tỉ số chỉ là 4,78.
-- **Chia thời gian solve của nhánh chính** (trung bình): setup 0,128 s, `rpRefine` 0,253 s (gồm tinh chỉnh nghiệm mồi),
-  phần còn lại 0,409 s (BIT* và A* trên lưới của nghiệm mồi); riêng nghiệm mồi 0,096 s.
+- **Chia thời gian solve của nhánh chính** (trung bình): setup 0,128 s, `rpRefine` 0,253 s (gồm tinh chỉnh nghiệm khởi tạo),
+  phần còn lại 0,409 s (BIT* và A* trên lưới của nghiệm khởi tạo); riêng nghiệm khởi tạo 0,096 s.
 - **Anytime:** tại 0,1 s chưa nhánh RP-BIT* nào có đường, còn SEM có 250/250. Tại 0,25 s A5 có đường an toàn ở 220/250
   lượt; từ đó trở đi, trên các cặp đều có đường, J₃₀ của A5 thấp hơn SEM ở mọi checkpoint (cận trên đều âm).
 - A4 trên lượt này: SEM / A4 = 1,63 (held-out selfstop 1,57, PUTN 1,49).
@@ -722,14 +722,14 @@ kém hơn (3,32 so với 3,22). Trên 48 cặp chung, A5 tốt hơn: 3,18 so v�
   - APL −0,36% [−0,16%], PRI −0,45% [−0,13%], ΔJ₃₀ −1,06 [−0,83];
   - STI gộp 0,0023 so với 0,0765;
   - tổng số góc gấp 22 so với 718.
-- **Nghiệm mồi (C4):**
-  - Được công bố ở 235/250 lượt. 15 lượt nghiệm mồi không an toàn: 10 ở `ridge_pass`, 5 ở `mixed_obstacles`.
-  - Đường cuối chính là nghiệm mồi ở 39/250 lượt.
-  - BIT* cải thiện nghiệm mồi trung bình 0,066%, nhiều nhất 0,70%.
+- **Nghiệm khởi tạo (C4):**
+  - Được công bố ở 235/250 lượt. 15 lượt nghiệm khởi tạo không an toàn: 10 ở `ridge_pass`, 5 ở `mixed_obstacles`.
+  - Đường cuối chính là nghiệm khởi tạo ở 39/250 lượt.
+  - BIT* cải thiện nghiệm khởi tạo trung bình 0,066%, nhiều nhất 0,70%.
   - Nghiệm đầu tiên công bố lúc 0,243 s (trung bình), cách J₃₀ cuối trung bình 0,16%. Chỉ 5 lượt có nghiệm đầu kém
     hơn J₃₀ cuối quá 1%.
-- **Chia thời gian solve** (trung bình): setup 0,138 s, `rpRefine` 0,296 s (gồm tinh chỉnh nghiệm mồi), phần còn lại
-  0,567 s (BIT* và A* trên lưới của nghiệm mồi); riêng nghiệm mồi 0,099 s.
+- **Chia thời gian solve** (trung bình): setup 0,138 s, `rpRefine` 0,296 s (gồm tinh chỉnh nghiệm khởi tạo), phần còn lại
+  0,567 s (BIT* và A* trên lưới của nghiệm khởi tạo); riêng nghiệm khởi tạo 0,099 s.
 - **Anytime:**
   - Tại 0,1 s A5 chưa có đường, SEM có 250/250.
   - Tại 0,25 s A5 có đường an toàn ở 166/250 lượt (lượt 20 s: 220/250); từ 0,5 s trở đi là 250/250.
@@ -792,7 +792,7 @@ Theo luật đọc đã đăng ký, cả bốn cơ chế đều giảm Time và 
 **Từng ô** (Time solve trung bình trên 150 lượt; tỉ số với SEM tính trên 148 cặp mà SEM có đường an toàn; số batch,
 số lần tinh chỉnh và thời gian tinh chỉnh là trung bình mỗi lượt):
 
-| Ô | Time (s) | SEM / ô | Nhanh hơn SEM | Batch | Tinh chỉnh | Thời gian tinh chỉnh (s) | Đường cuối là nghiệm mồi |
+| Ô | Time (s) | SEM / ô | Nhanh hơn SEM | Batch | Tinh chỉnh | Thời gian tinh chỉnh (s) | Đường cuối là nghiệm khởi tạo |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 0000 (= A4) | 2,230 | 1,56 | 104/148 | 23,7 | 16,22 | 0,780 | — |
 | 0001 | 2,133 | 1,63 | 100/148 | 21,5 | 15,51 | 0,736 | 13 |
@@ -848,7 +848,7 @@ thấp hơn 1,06%.
 - C3 giảm Time chủ yếu khi C1 tắt: thêm vào A4 −0,345 s, bỏ khỏi A5 chỉ −0,059 s; C1 × C3 dương. Đúng. Bậc thang ở 6.6
   đo C3 khi C1 đã bật, nên chỉ thấy −0,012 s.
 - C4 giảm Time vừa phải (−0,109 s). Thêm C4 vào ô 0000 đưa J₃₀ tại 0,25 s từ 1,043 xuống 1,001 lần J₃₀ cuối của ô
-  0000. Hiệu ứng lên J₃₀ cuối hơi âm (−0,003%), không hơi dương như dự đoán. Đường cuối là nghiệm mồi ở 114/600 lượt
+  0000. Hiệu ứng lên J₃₀ cuối hơi âm (−0,003%), không hơi dương như dự đoán. Đường cuối là nghiệm khởi tạo ở 114/600 lượt
   của bốn ô bật cả C1 và C4 (19%; ô 1111: 32/150), sát mức khoảng 1/5 đã dự đoán.
 - C1 × C2 và C1 × C3 dương, khoảng tin cậy nằm trên 0. C1 × C4 dương nhưng khoảng tin cậy chứa 0, nên chưa khẳng định
   được.
@@ -1058,15 +1058,15 @@ kết cục N chỉ được viết khi bảng J ở cùng mốc thời gian kh�
 
 **Tắt potential** nghĩa là `RpBitOptions.potential = false`: cận ĝ, ĥ, ĉ là khoảng cách thẳng 3D, bộ lấy mẫu là
 `TerrainInformedSampler` có atlas ô an toàn, đúng như nhánh tắt potential của A4. Worker A5 nhận khóa tùy chọn
-`potential` (thiếu khóa nghĩa là bật, output như cũ); lõi C++ không đổi. Nghiệm mồi cần potential nên nhánh mới không có
-nghiệm mồi; `potential: false` cùng `seed: true` bị từ chối ở cả protocol lẫn worker.
+`potential` (thiếu khóa nghĩa là bật, output như cũ); lõi C++ không đổi. Nghiệm khởi tạo cần potential nên nhánh mới không có
+nghiệm khởi tạo; `potential: false` cùng `seed: true` bị từ chối ở cả protocol lẫn worker.
 
 Bốn so sánh, A (có) trừ B (không), ghép theo slot, bootstrap bản đồ → seed 20 000 lần (seed 61016), cận một phía 95%:
 
 | Ký hiệu | Cặp | Câu hỏi |
 |---|---|---|
 | K_acc | `noseed` − `nopot` | tác dụng của potential khi C1–C3 đang bật |
-| K_full | chính − `nopot` | phương pháp đầy đủ so với bản rút potential (mất cả nghiệm mồi) |
+| K_full | chính − `nopot` | phương pháp đầy đủ so với bản rút potential (mất cả nghiệm khởi tạo) |
 | K_base | `a4_rpbit_l33_m20` − `_nopotential` | lặp lại kết cục H của bộ 16/11 (không lặp lại con số 2,9) |
 | R_base | `a4_rpbit_l33_m20` − `_norefine` | RP-Refine trên cấu hình nền, chỉ hỏi "có hạ J không" |
 
@@ -1077,7 +1077,7 @@ Bốn so sánh, A (có) trừ B (không), ghép theo slot, bootstrap bản đồ
 - Câu được phép: K_acc và K_full đều H → "risk potential rút ngắn thời gian dừng của RP-BIT* mà không làm kém chất
   lượng", kèm tỉ số, số mẫu thật và số lượt chạm trần. Chỉ một H → chỉ nêu so sánh đó. Có N được phép nêu → xem lại đóng
   góp 1 với người dùng trước khi viết. K_base là H → tiểu mục H dùng bộ này cho cấu hình nền. Không hiệu chỉnh nhiều
-  phép so; K_full gộp potential với nghiệm mồi.
+  phép so; K_full gộp potential với nghiệm khởi tạo.
 
 Validator kiểm hành vi chứ không chỉ nhãn (`potential_switch_inconsistent`):
 - bật potential: phải có `potential_evaluations > 0`;
@@ -1090,9 +1090,9 @@ Dev trên bản đồ đã thấy (không phải bằng chứng; 41001–41003 �
 - 525/525 thành công, 0 lỗi correctness, không lượt nào chạm trần.
 - Sáu nhánh có sẵn cho đường cuối trùng từng byte với các lượt dev cũ ở 75/75 slot mỗi nhánh, nên cờ mới không đổi gì
   khi vắng.
-- Time trung bình (s): RP-BIT* 0,427; không nghiệm mồi 0,493; tắt potential 0,764; nền 1,404; nền tắt potential 4,317;
+- Time trung bình (s): RP-BIT* 0,427; không nghiệm khởi tạo 0,493; tắt potential 0,764; nền 1,404; nền tắt potential 4,317;
   nền tắt RP-Refine 2,911; SEM-RRT* 2,671.
-- Mẫu thật trung bình gần nhau: 5 320 có và 5 589 không có potential (nhánh A5 không nghiệm mồi). Vậy dừng sớm hơn
+- Mẫu thật trung bình gần nhau: 5 320 có và 5 589 không có potential (nhánh A5 không nghiệm khởi tạo). Vậy dừng sớm hơn
   không phải do bộ lấy mẫu loại nhiều mẫu làm cửa sổ trôi nhanh.
 - Tool chấm trên dev: K_acc **H** (1,55 lần theo trung bình), K_full **H** (1,79), K_base **H** (3,07); RP-Refine hạ J₃₀
   0,31%. Bảng J ở cùng mốc thời gian khớp với nhánh có potential ở cả ba.
@@ -1111,7 +1111,7 @@ nghiệm, các số này chỉ xuất hiện như bộ đếm hoặc chữ số 
 Dự đoán ghi trước (sau dev, trước held-out):
 - Tiêu chí 1 đạt; PSR 150/150 ở mọi nhánh RP-BIT* và nền.
 - K_acc H, tỉ số khoảng 1,4–1,7; K_full H, khoảng 1,6–2,0; K_base H, khoảng 2,6–3,3; RP-Refine hạ J. Rủi ro chính của
-  K_full là U, nếu vài slot held-out có nhánh có nghiệm mồi kết thúc ở tuyến kém hơn (như `ridge_pass_151007` ở S5).
+  K_full là U, nếu vài slot held-out có nhánh có nghiệm khởi tạo kết thúc ở tuyến kém hơn (như `ridge_pass_151007` ở S5).
 - Bảng J cùng mốc thời gian khớp, nên câu được phép là "dừng sớm hơn và đạt cùng chất lượng sớm hơn"; không dự kiến N.
 - Time trên Kaggle khoảng 1,9–2 lần dev: RP-BIT* khoảng 0,8–0,9 s, tắt potential khoảng 1,4–1,6 s, nền tắt potential
   khoảng 8–9 s (vài lượt, tối đa khoảng 5/150, có thể chạm trần 20 s).
@@ -1148,8 +1148,8 @@ RP-BIT* và nền, nên ΔPSR = 0 ở cả bốn.
 
 | So sánh | A / B | Time A / B (s) | B / A: TB; trung vị; TB nhân | A nhanh hơn | Mẫu thật A / B | d₃₀ | d₃₃ | Kết cục |
 |---|---|---|---|---:|---|---|---|---|
-| K_acc | không nghiệm mồi / không nghiệm mồi, tắt potential | 1,082 / 1,694 | 1,56; 1,65; 1,54 | 141/150 | 5 460 / 5 602 | −0,129% [−0,245%, −0,028%] | −0,121% [−0,231%, −0,026%] | **H** |
-| K_full | RP-BIT* / không nghiệm mồi, tắt potential | 0,871 / 1,694 | 1,94; 2,00; 1,92 | 144/150 | 4 850 / 5 602 | −0,127% [−0,241%, −0,028%] | −0,119% [−0,227%, −0,027%] | **H** |
+| K_acc | không nghiệm khởi tạo / không nghiệm khởi tạo, tắt potential | 1,082 / 1,694 | 1,56; 1,65; 1,54 | 141/150 | 5 460 / 5 602 | −0,129% [−0,245%, −0,028%] | −0,121% [−0,231%, −0,026%] | **H** |
+| K_full | RP-BIT* / không nghiệm khởi tạo, tắt potential | 0,871 / 1,694 | 1,94; 2,00; 1,92 | 144/150 | 4 850 / 5 602 | −0,127% [−0,241%, −0,028%] | −0,119% [−0,227%, −0,027%] | **H** |
 | K_base | nền / nền tắt potential | 3,329 / 10,191 | 3,06; 3,13; 2,96 | 150/150 | 4 744 / 5 110 | −0,088% [−0,190%, −0,007%] | −0,084% [−0,179%, −0,008%] | **H** |
 | R_base | nền / nền tắt RP-Refine | 3,329 / 6,844 | 2,06; 1,75; 1,90 | 144/150 | 4 744 / 9 660 | −0,286% [−0,392%, −0,217%] | −0,287% [−0,395%, −0,216%] | RP-Refine hạ J |
 
@@ -1157,7 +1157,7 @@ RP-BIT* và nền, nên ΔPSR = 0 ở cả bốn.
 - Một lượt của nhánh nền tắt potential chạm trần 20 s, nên tỉ số K_base là cận dưới. Không nhánh RP-BIT* hay nền nào
   khác chạm trần.
 - Mẫu thật gần nhau ở K_acc (5 460 so với 5 602) và K_base (4 744 so với 5 110): dừng sớm hơn không phải do bộ lấy mẫu
-  loại nhiều mẫu làm cửa sổ trôi nhanh. K_full gộp tác dụng của potential với tác dụng của nghiệm mồi.
+  loại nhiều mẫu làm cửa sổ trôi nhanh. K_full gộp tác dụng của potential với tác dụng của nghiệm khởi tạo.
 - Tương tác (chỉ mô tả): tỉ số TB nhân là 1,54 khi C1–C3 bật và 2,96 trên cấu hình nền.
 
 **J ở cùng mốc thời gian** (chỉ mô tả; theo 6.18, bảng này giới hạn câu chữ). d₃₀(T) tính trên các slot mà cả hai phía
@@ -1232,9 +1232,9 @@ lần ở đây; luật chỉ hỏi kết cục, không hỏi con số).
   chính là đạt thời gian đó mà vẫn giữ cửa sổ kiểm chứng 4 000 mẫu, đối xứng với luật dừng của SEM.
 - **C2 phụ thuộc địa hình.** Trên dev và trong ablation, kiểm tra nhanh kết luận đạt cho mọi cạnh cần kiểm độ dốc vì
   địa hình thoải so với trần 35°. Địa hình dốc hơn được lợi ít hơn; quyết định hợp lệ thì không đổi.
-- **Nghiệm mồi không phải là BIT\*.** Nó là A* trên lưới cộng `rpRefine`, được ghi nguồn riêng trong mọi bản ghi.
+- **Nghiệm khởi tạo không phải là BIT\*.** Nó là A* trên lưới cộng `rpRefine`, được ghi nguồn riêng trong mọi bản ghi.
   Nhánh `…_noseed` cho thấy BIT* tự đạt cùng J cuối khi không có nó. Trên held-out 20 s, đường cuối chính là nghiệm
-  mồi ở 47/250 lượt, và BIT* cải thiện nghiệm mồi trung bình 0,048%; trên held-out 10 s là 39/250 lượt và 0,066%;
+  khởi tạo ở 47/250 lượt, và BIT* cải thiện nghiệm khởi tạo trung bình 0,048%; trên held-out 10 s là 39/250 lượt và 0,066%;
   ở ô 1111 của ablation là 32/150 lượt.
 - **Góc gấp:** 5 trên 75 đường, so với 1 của A4 chính và 229 của SEM.
 - **Phần còn lại của Time:** `rpRefine` 31%, dựng potential 13%. Muốn nhanh hơn nữa với W = 4 000 cần cơ chế mới,

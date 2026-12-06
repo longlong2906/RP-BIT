@@ -10,10 +10,10 @@ A4 hay SEM-RRT*.
 
 ## 1. Lý do
 
-Nghiệm mồi C4 của RP-BIT* là A* trên tâm ô SEM rồi `rpRefine` (`docs/A5_RP_BITSTAR.md` mục 2.4). Trên các held-out
+Nghiệm khởi tạo C4 của RP-BIT* là A* trên tâm ô SEM rồi `rpRefine` (`docs/A5_RP_BITSTAR.md` mục 2.4). Trên các held-out
 trước, nó đã rất gần nghiệm cuối:
 
-| Held-out | Nghiệm mồi không an toàn | Đường cuối là nghiệm mồi | BIT* cải thiện nghiệm mồi (TB / max) |
+| Held-out | Nghiệm khởi tạo không an toàn | Đường cuối là nghiệm khởi tạo | BIT* cải thiện nghiệm khởi tạo (TB / max) |
 |---|---|---|---|
 | 20 s (6.11) | 5/250 (`ridge_pass`) | 47/250 | 0,048% / 0,59% |
 | 10 s (6.14) | 15/250 (`ridge_pass` 10, `mixed_obstacles` 5) | 39/250 | 0,066% / 0,70% |
@@ -50,7 +50,7 @@ không an toàn coi như không tồn tại trong đồ thị. Trần thời gia
 ## 3. Vì sao đúng
 
 - **`c4` trùng RP-BIT*.** A* là bản chép của `rpA5SeedPath`, chỉ thêm hai tham số mà `c4` không dùng. Potential dựng
-  với cùng đối số, các lần gọi `rpRefine` và phép kiểm cuối giống khối nghiệm mồi của `runRpBitA5`. Test kiểm điều này
+  với cùng đối số, các lần gọi `rpRefine` và phép kiểm cuối giống khối nghiệm khởi tạo của `runRpBitA5`. Test kiểm điều này
   từng bit (mục 4); gate của Kaggle kiểm lại trên bản đồ cổng.
 - **Đường công bố luôn an toàn.** Mọi đường công bố đều qua `SafetyPolicy` chính xác, kiểm toán canonical khi ghi, và
   validator Python độc lập trên mọi snapshot. Validator nhận kind mới qua nhánh riêng (`planner_class` =
@@ -77,14 +77,14 @@ không an toàn coi như không tồn tại trong đồ thị. Trần thời gia
   - `kaggle_a4_rpbit/{fairtime,package_notebook,test_bundle}.py`.
 - **Không đổi:** `src/RpBitA5.cpp`, `src/RpBit.cpp`, mọi file trong lock của A4.
 - **`rp_lattice_core` (C++):**
-  - `c4` trùng từng bit với `rpA5SeedPath` và với công bố nghiệm mồi của `runRpBitA5` (đường, J, số lần mở rộng,
+  - `c4` trùng từng bit với `rpA5SeedPath` và với công bố nghiệm khởi tạo của `runRpBitA5` (đường, J, số lần mở rộng,
     trạng thái) trên 6 truy vấn: 4 đã công bố và 2 `lattice_unsafe`;
   - với tường mà trường SEM không biết, `c4` cho `lattice_unsafe`, còn `safe` đi vòng;
   - trên con dốc khoảng 40° mà trường SEM để mở, `safe` không băng qua (`no_lattice_path`), và đi dọc chân dốc có dùng
     cả hai đường kiểm độ dốc;
   - trường bị chia cắt; trần mở rộng; trần thời gian dừng đúng ở 1 000 lần mở rộng.
 - **`rp_lattice_worker` (Python + worker thật):** 26 ca.
-  - 7 lượt thật qua validator nghiêm ngặt; `c4` trùng từng byte với nghiệm mồi của worker A5 trên cùng truy vấn.
+  - 7 lượt thật qua validator nghiêm ngặt; `c4` trùng từng byte với nghiệm khởi tạo của worker A5 trên cùng truy vấn.
   - `safe` cho cùng đường khi đổi planner seed và khi đổi giữa file văn bản và container nhị phân.
   - 7 bản ghi bị sửa tay đều bị bắt; 12 request sai đều bị từ chối.
 
@@ -147,8 +147,8 @@ trần 60 000 của `c4`.
 **Hồi quy:**
 - Đường cuối của `sem_native` và RP-BIT* trùng từng byte với dev lần 3 của A5 (`results/a4_rpbit_a5_dev_r3_20261121`)
   ở 75/75 slot mỗi nhánh.
-- `lattice_c4_l33` trùng nghiệm mồi của RP-BIT* (cùng trạng thái, cùng từng byte đường) ở 75/75 slot.
-- RP-BIT* cải thiện nghiệm mồi ở 69/75 lượt: trung bình 0,127%, trung vị 0,034%, nhiều nhất 0,571%, tính theo J₃₃ đã
+- `lattice_c4_l33` trùng nghiệm khởi tạo của RP-BIT* (cùng trạng thái, cùng từng byte đường) ở 75/75 slot.
+- RP-BIT* cải thiện nghiệm khởi tạo ở 69/75 lượt: trung bình 0,127%, trung vị 0,034%, nhiều nhất 0,571%, tính theo J₃₃ đã
   công bố. Trên held-out 20 s con số này là 0,048%, nên d trên held-out có thể gần 0 hơn dev.
 
 Không điều kiện dừng nào của kế hoạch xảy ra: không có lỗi correctness, hồi quy không lệch, `lattice_safe` không chạm
@@ -174,7 +174,7 @@ trần thời gian. Vì vậy thí nghiệm chuyển sang đăng ký (mục 7).
 | Chấm | `tools/analyze_rp_bit.py` và `tools/analyze_rp_bit_lattice.py` |
 
 **Cổng:** như các held-out trước, thêm một kiểm tra. Trên mọi slot của hai cổng, `lattice_c4_l33` phải kết thúc đúng
-như giai đoạn nghiệm mồi của RP-BIT*: cùng trạng thái, và khi có công bố thì cùng từng byte đường. Thất bại của SEM
+như giai đoạn nghiệm khởi tạo của RP-BIT*: cùng trạng thái, và khi có công bố thì cùng từng byte đường. Thất bại của SEM
 hay của một nhánh lưới là kết quả, không phải cổng hỏng; RP-BIT* thì phải thành công ở mọi lượt cổng.
 
 **Tiêu chí 1:** đủ verdict, 0 lỗi correctness, RP-BIT* và cả hai nhánh lưới được validate nghiêm ngặt trên mọi
@@ -192,7 +192,7 @@ cận một phía 95%:
 | **C** — chưa kết luận | còn lại (xét A trước B) |
 
 Hai biên 0,1% và 1 điểm % là phần Claude thêm khi viết kế hoạch. Nếu bỏ biên, kết cục A gần như chắc chắn xảy ra với
-`c4` chỉ do cách dựng, vì RP-BIT* không bao giờ công bố đường kém hơn nghiệm mồi của chính nó.
+`c4` chỉ do cách dựng, vì RP-BIT* không bao giờ công bố đường kém hơn nghiệm khởi tạo của chính nó.
 
 **Hướng viết paper do `lattice_safe_l33` quyết định:**
 
@@ -203,7 +203,7 @@ Hai biên 0,1% và 1 điểm % là phần Claude thêm khi viết kế hoạch. 
 | B, và lưới không nhanh hơn | Giữ câu chuyện, kèm claim "cùng chất lượng với planner lưới có kiểm an toàn, nhưng nhanh hơn" |
 | C | Giữ câu chuyện; báo cáo phép so là chưa kết luận |
 
-Kết cục của `lattice_c4_l33` chỉ để báo cáo: nó cho biết BIT* thêm được gì so với nghiệm mồi của chính nó.
+Kết cục của `lattice_c4_l33` chỉ để báo cáo: nó cho biết BIT* thêm được gì so với nghiệm khởi tạo của chính nó.
 
 **Các đăng ký đã dùng.** Bốn held-out A5 (6.10, 6.12, 6.13, 6.16) đã chạy từ payload riêng của chúng. Sau đó, các file
 nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của từng biên bản trùng blob tại commit của nó (`245f712`,
@@ -211,12 +211,12 @@ nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của t�
 `spent`: chỉ kiểm cấu hình và pha của chúng, và không bao giờ chạy lại.
 
 **Chạy thử trên Windows** (không phải bằng chứng; chi tiết trong `seen_before_registration.txt`):
-- Smoke 27/28 và cổng 20/20 thành công, 0 lỗi correctness. Cả hai cổng đạt, kể cả kiểm tra `c4` = nghiệm mồi (7/7 và
+- Smoke 27/28 và cổng 20/20 thành công, 0 lỗi correctness. Cả hai cổng đạt, kể cả kiểm tra `c4` = nghiệm khởi tạo (7/7 và
   5/5). SEM Python và C++ trùng 10/10.
 - Trên 5 bản đồ cổng: d = −0,024%, kết cục B; mới chỉ có 5 slot.
 
 **Dự đoán ghi trước:**
-- Tiêu chí 1 đạt. `c4` trùng nghiệm mồi ở mọi slot, nên thất bại đúng nơi nghiệm mồi từng thất bại trên các held-out
+- Tiêu chí 1 đạt. `c4` trùng nghiệm khởi tạo ở mọi slot, nên thất bại đúng nơi nghiệm khởi tạo từng thất bại trên các held-out
   trước: khoảng 2–6% số slot, ở `ridge_pass` và `mixed_obstacles`. ΔPSR của `c4` vì thế khoảng 2–6 điểm %, tập trung
   ở ít bản đồ, nên kết cục C hoặc A.
 - `lattice_safe_l33` có PSR khoảng 250/250. d nằm trong khoảng −0,05% đến −0,13%, nên kết cục B nếu held-out giống các
@@ -229,7 +229,7 @@ nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của t�
 - Kernel `notebookdeb7b210eb`, Xeon 2,2 GHz, một phiên khoảng 2,45 giờ (19:04–21:31 UTC ngày 27/11). Thu thập chia hai
   đoạn trong cùng phiên.
 - Cổng trên Linux: 36/36 nhóm CTest. `smoke_lattice` thành công 27/28 (lượt hỏng là SEM-RRT* trên
-  `nodata_thin_obstacle`, trần 2 s), `gate_lattice` 20/20, 0 lỗi correctness. `c4` trùng nghiệm mồi của RP-BIT* ở 7/7 và
+  `nodata_thin_obstacle`, trần 2 s), `gate_lattice` 20/20, 0 lỗi correctness. `c4` trùng nghiệm khởi tạo của RP-BIT* ở 7/7 và
   5/5 slot; SEM Python và C++ trùng từng bit 10/10.
 - Held-out: đủ 1 000/1 000 verdict, 0 lỗi correctness, 983 lượt thành công. Mỗi lượt bắt đầu đúng một lần trên CPU 0,
   không lúc nào hai lượt chạy cùng nhau. RP-BIT* và cả hai nhánh lưới được validate nghiêm ngặt, 250 lượt mỗi nhánh.
@@ -259,7 +259,7 @@ báo cáo phép so với lưới là **chưa kết luận**.
   1,79% ở seed 1516004. Đây là chênh lệch lớn nhất theo mỗi chiều. Bản đồ này được giữ nguyên trong mọi phép tính.
 - **`lattice_c4_l33` là A chỉ nhờ PSR.** Điều kiện d của A không đạt: cận trên −0,037% không dưới −0,1%. Nhánh này hỏng
   15/250 lượt vì đường lưới không an toàn, đúng ở mọi planner seed của `ridge_pass_151007`, `ridge_pass_151010` và
-  `mixed_obstacles_151005`. Nó trùng nghiệm mồi của RP-BIT* ở 250/250 slot; BIT* cải thiện nghiệm mồi trung bình 0,055%.
+  `mixed_obstacles_151005`. Nó trùng nghiệm khởi tạo của RP-BIT* ở 250/250 slot; BIT* cải thiện nghiệm khởi tạo trung bình 0,055%.
 
 **Thời gian** (chỉ mô tả, không quyết định kết cục). Lưới nhanh hơn RP-BIT* ở **mọi cặp**, và cận trên của
 T(lưới) − T(RP-BIT*) đều âm. Tỉ số là RP-BIT* / lưới:

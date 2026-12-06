@@ -284,7 +284,7 @@ held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_
 5 họ × seed bản đồ 111001–111010 × planner seed 1116001–1116005 × 4 phương pháp = **1 000 lượt**.
 
 - A5 chính: A4 thêm C1 (cửa sổ 4 000 mẫu, batch lớn dần), C2 (bỏ qua phép tính độ dốc khi đã có chứng chỉ),
-  C3 (tinh chỉnh lười) và C4 (nghiệm mồi). Nhánh phụ chỉ có C1 + C2.
+  C3 (tinh chỉnh lười) và C4 (nghiệm khởi tạo). Nhánh phụ chỉ có C1 + C2.
 - A4 là cấu hình chính đã khóa (λ = 33, M = 20); SEM-RRT* chạy bằng bản C++. Cả bốn tự dừng theo cùng luật
   (chi phí không giảm ít nhất 0,1% qua 4 000 vòng lặp / mẫu), trần **20 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
@@ -320,7 +320,7 @@ held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_
 5 họ × seed bản đồ 121001–121010 × planner seed 1216001–1216005 × 2 phương pháp = **500 lượt**.
 
 - Chỉ hai phương pháp: A5 đầy đủ (C1 cửa sổ 4 000 mẫu với batch lớn dần, C2 bỏ qua phép tính độ dốc khi đã có
-  chứng chỉ, C3 tinh chỉnh lười, C4 nghiệm mồi) và SEM-RRT* chạy bằng bản C++. Cả hai tự dừng theo cùng luật
+  chứng chỉ, C3 tinh chỉnh lười, C4 nghiệm khởi tạo) và SEM-RRT* chạy bằng bản C++. Cả hai tự dừng theo cùng luật
   (chi phí không giảm ít nhất 0,1% qua 4 000 vòng lặp / mẫu), trần **10 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Hai phương pháp không bao giờ chạy cùng
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
@@ -356,7 +356,7 @@ held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_
 5 họ × seed bản đồ 131001–131010 × planner seed 1316001–1316003 × 17 phương pháp = **2 550 lượt**.
 
 - 16 ô bật/tắt bốn cơ chế: C1 (cửa sổ 4 000 mẫu với batch lớn dần; tắt = batch 200 mẫu như A4), C2 (bỏ qua phép
-  tính độ dốc khi đã có chứng chỉ), C3 (tinh chỉnh lười), C4 (nghiệm mồi). Ô 0000 là A4, ô 1111 là A5 chính.
+  tính độ dốc khi đã có chứng chỉ), C3 (tinh chỉnh lười), C4 (nghiệm khởi tạo). Ô 0000 là A4, ô 1111 là A5 chính.
 - SEM-RRT* chạy bằng bản C++ làm mốc tham chiếu. Mọi phương pháp tự dừng theo cùng luật (chi phí không giảm ít nhất
   0,1% qua 4 000 vòng lặp / mẫu), trần **20 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
@@ -392,7 +392,7 @@ Notebook build lại A5, bản C++ của SEM-RRT* và bản port tĩnh của PUT
 5 họ × seed bản đồ 141001–141010 × planner seed 1416001–1416005 × 4 phương pháp = **1 000 lượt**.
 
 - A5 đầy đủ (C1 cửa sổ 4 000 mẫu với batch lớn dần, C2 bỏ qua phép tính độ dốc khi đã có chứng chỉ, C3 tinh chỉnh
-  lười, C4 nghiệm mồi) là nhánh chính.
+  lười, C4 nghiệm khởi tạo) là nhánh chính.
 - SEM-RRT* chạy bằng bản C++. PUTN có hai nhánh: `putn_slope35` (trần dốc của τ = 35°) và `putn_source` (tham số gốc).
 - Mọi phương pháp tự dừng theo cùng luật (chi phí không giảm ít nhất 0,1% qua 4 000 vòng lặp / mẫu), trần **20 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
@@ -438,7 +438,7 @@ Notebook build lại RP-BIT* (A5), baseline lưới và bản C++ của SEM-RRT*
 Thứ tự:
 1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 36 nhóm CTest (34 nhóm như held-out A5,
    thêm `rp_lattice_core` và `rp_lattice_worker`).
-2. Chạy hai cổng `smoke_lattice` và `gate_lattice` (seed 51001). Ở cổng, `lattice_c4_l33` phải trùng nghiệm mồi của
+2. Chạy hai cổng `smoke_lattice` và `gate_lattice` (seed 51001). Ở cổng, `lattice_c4_l33` phải trùng nghiệm khởi tạo của
    RP-BIT* trên mọi slot (cùng trạng thái, cùng từng byte của đường).
 3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
 4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint. Dự kiến khoảng 2,5–3,5 giờ cho cả phiên.
@@ -518,9 +518,9 @@ vào **không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng k
 5 họ × seed bản đồ 171001–171010 × planner seed 1716001–1716003 × 7 phương pháp = **1 050 lượt**.
 
 - `a5_rpbit_l33_w4000`: RP-BIT* đầy đủ, nhánh chính.
-- `a5_rpbit_l33_w4000_noseed`: ba cơ chế C1–C3, không nghiệm mồi.
+- `a5_rpbit_l33_w4000_noseed`: ba cơ chế C1–C3, không nghiệm khởi tạo.
 - `a5_rpbit_l33_w4000_nopot`: như nhánh trên nhưng **tắt risk potential** (cận là khoảng cách thẳng 3D, bộ lấy mẫu chỉ
-  bám miền an toàn). Nghiệm mồi cần potential nên nhánh này không có nghiệm mồi.
+  bám miền an toàn). Nghiệm khởi tạo cần potential nên nhánh này không có nghiệm khởi tạo.
 - `a4_rpbit_l33_m20`, `a4_rpbit_l33_m20_nopotential`, `a4_rpbit_l33_m20_norefine`: cấu hình nền (không có bốn cơ
   chế), bản tắt potential và bản tắt RP-Refine.
 - SEM-RRT* (bản C++, tự dừng) chỉ để mô tả.
