@@ -42,7 +42,7 @@ chỉ có `{planner, refine, window_samples}`.
 |---|---|
 | J = L_H + 33 · E/40 | `RpObjective`, cùng bộ tích phân cạnh một lượt |
 | Miền an toàn | `SafetyPolicy(map, field, 40, 35)`, kiểm trên mọi cạnh qua `checkMotion` |
-| C2 | `RpA5SlopeEnvelope` + `rpA5RejectionReason`: cùng kết luận, chỉ bỏ phép tính độ dốc chính xác khi đã có chứng chỉ |
+| C2 | kiểm tra nhanh độ dốc (`RpA5SlopeEnvelope` + `rpA5RejectionReason`): cùng kết luận, chỉ bỏ phép tính độ dốc chi tiết ở các cạnh chắc chắn đạt |
 | `rpRefine` và C3 (nhánh `_refine`) | tùy chọn mặc định; refine nghiệm đầu, rồi chỉ khi chi phí gốc giảm ≥ 0,1% so với lần refine trước, và luôn refine trước khi cửa sổ có thể đóng |
 | Trường rủi ro | container nhị phân, như A5 |
 | Đồng hồ | bắt đầu trước khi dựng `SafetyPolicy`; mọi phần dựng và refine đều nằm trong đồng hồ |

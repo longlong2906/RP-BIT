@@ -44,7 +44,7 @@ Hai biến thể (khóa `variant`):
 | `safe` | mỗi bước có cải thiện chi phí, cùng hai đoạn nối start/goal, phải qua toàn bộ `SafetyPolicy` | số ô (không có trần giả tạo) | baseline lưới mạnh nhất cùng miền an toàn |
 
 Ở `safe`, phép kiểm bước dùng `rpA5RejectionReason`. Hàm này cho đúng lý do từ chối của
-`SafetyPolicy::rejectionReason`; chỉ phép tính độ dốc chính xác được bỏ qua khi slope envelope đã chứng nhận (C2). Bước
+`SafetyPolicy::rejectionReason`; chỉ phép tính độ dốc chi tiết được bỏ qua ở các cạnh mà kiểm tra nhanh độ dốc (C2) kết luận chắc chắn đạt. Bước
 không an toàn coi như không tồn tại trong đồ thị. Trần thời gian được kiểm sau mỗi 1 000 lần mở rộng.
 
 ## 3. Vì sao đúng
