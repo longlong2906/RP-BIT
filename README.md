@@ -14,7 +14,7 @@ trùng từng bit), không phải mã của tác giả SEM-RRT*.
    mẫu, luật dừng, RP-Refine (mục 2); held-out đầu tiên S0 (mục 6.6).
 3. [docs/RP_LATTICE_BASELINE.md](docs/RP_LATTICE_BASELINE.md) mục 8 (S5) và
    [docs/RP_OMPL_BASELINES.md](docs/RP_OMPL_BASELINES.md) mục 9 (S6).
-4. Biên bản đăng ký của từng held-out: `logs/<thí nghiệm>/registration.json`.
+4. Bản kế hoạch của từng held-out: `logs/<thí nghiệm>/registration.json`.
 
 `docs/EXPERIMENT_SPEC.md` và `docs/IMPLEMENTATION_PLAN.md` là đặc tả ban đầu của dự án (09/2026), có trước RP-BIT*.
 
@@ -47,13 +47,13 @@ Tài liệu dùng tên nội bộ. Bảng đối chiếu:
 
 ## Kết quả held-out
 
-Mỗi held-out được đăng ký trước khi chạy: bản đồ mới sinh từ seed chưa dùng (5 họ địa hình × 10 bản đồ), luật chấm và
-dự đoán ghi sẵn trong biên bản, chạy một lần trên Kaggle, mỗi lúc một lượt. S1–S7 có 8 900 lượt trên 350 bản đồ, 0 lỗi
+Mỗi held-out được chốt kế hoạch trước khi chạy: bản đồ mới sinh từ seed chưa dùng (5 họ địa hình × 10 bản đồ), luật chấm và
+dự đoán ghi sẵn trong bản kế hoạch, chạy một lần trên Kaggle, mỗi lúc một lượt. S1–S7 có 8 900 lượt trên 350 bản đồ, 0 lỗi
 correctness, và RP-BIT* có đường an toàn ở mọi lượt (1 450/1 450).
 
 | Bộ | Câu hỏi | Lượt | Kết quả | Tài liệu |
 |---|---|---:|---|---|
-| S0 (16/11) | Cấu hình nền có đạt các tiêu chí đã đăng ký so với SEM-RRT* (7 425 vòng lặp) không | 1 500 | Đạt mọi tiêu chí. Tắt risk potential: chất lượng ngang nhưng chậm gấp 2,9 lần | A4, mục 6.6 |
+| S0 (16/11) | Cấu hình nền có đạt các tiêu chí đã chốt so với SEM-RRT* (7 425 vòng lặp) không | 1 500 | Đạt mọi tiêu chí. Tắt risk potential: chất lượng ngang nhưng chậm gấp 2,9 lần | A4, mục 6.6 |
 | S1 (22/11) | RP-BIT* so với SEM-RRT* tự dừng, trần 20 s | 1 000 | Đạt cả 4 tiêu chí. SEM-RRT* / RP-BIT* = 6,20 (tỉ số hai trung bình), 4,92 (tỉ số hai trung vị) | A5, mục 6.11 |
 | S2 (22/11) | Như S1, trần 10 s | 500 | Đạt cả 3 tiêu chí. 5,33 (trung bình), 5,50 (trung vị) | A5, mục 6.14 |
 | S3 (22/11) | Mỗi cơ chế tăng tốc góp bao nhiêu (giai thừa 2⁴ của C1–C4) | 2 550 | Cả bốn giảm thời gian mà không làm kém chất lượng. Phần Shapley: 46%, 34%, 13%, 7% | A5, mục 6.15 |
@@ -70,7 +70,7 @@ trung bình nhân của từng cặp (S1–S4, S7). Ở S6, nó dừng sớm hơ
   tâm chạm. STI: số góc gấp > 30° trên mỗi mét. Time: thời gian solve tới khi planner tự dừng hoặc chạm trần. Mọi số do
   một bộ chấm độc lập tính lại từ bản đồ và point cloud gốc.
 - Cận tin cậy: bootstrap phân cấp bản đồ → seed, 20 000 lần, một phía 95%.
-- H, W, A/B/C là kết cục theo luật đã đăng ký của từng bộ; định nghĩa nằm trong tài liệu ở cột cuối.
+- H, W, A/B/C là kết cục theo luật đã chốt của từng bộ; định nghĩa nằm trong tài liệu ở cột cuối.
 
 **Giới hạn phải nói kèm.**
 - Tỉ số thời gian là thời gian **dừng** theo luật dừng của từng planner, không phải thời gian đạt cùng chất lượng. Ở 1 s,
@@ -89,7 +89,7 @@ trung bình nhân của từng cặp (S1–S4, S7). Ở S6, nó dừng sớm hơ
 - Mã C++17 (`include/`, `src/`, `apps/`), CMake (`CMakeLists.txt`, `cmake/`) và hai bản vá OMPL (`patches/`).
 - Runner, validator độc lập và công cụ phân tích bằng Python (`tools/`), test (`tests/`), cấu hình (`configs/`).
 - Bộ điều khiển Kaggle của các held-out (`kaggle_a4_rpbit/`) và vài helper dùng chung.
-- Lock của cấu hình nền và biên bản đăng ký các thí nghiệm (`logs/`). Mã đọc các tệp này, đừng sửa chúng.
+- Lock của cấu hình nền và bản kế hoạch của các thí nghiệm (`logs/`). Mã đọc các tệp này, đừng sửa chúng.
 
 Không có trong repo: dependency (tải bằng script bên dưới), bản đồ dev, kết quả thô và báo cáo đầy đủ của các
 held-out. Vì vậy các pha `dev_*` không chạy được từ bản clone. Pha `smoke` và các pha held-out tự sinh bản đồ từ seed.
@@ -157,7 +157,7 @@ python -B tools/analyze_rp_bit.py --input results/a4_smoke/smoke --output report
 Trên Windows dùng `build/terrain_benchmark.exe` và `build/libterrain_compare_c.dll`.
 
 Runner chạy mỗi lượt trong một tiến trình riêng và không ghi đè thư mục output đã có. Lượt đã bắt đầu thì không
-bao giờ chạy lại. Pha có tên bắt đầu bằng `heldout` chỉ chạy khi có `--allow-heldout`. Các held-out đã đăng ký
+bao giờ chạy lại. Pha có tên bắt đầu bằng `heldout` chỉ chạy khi có `--allow-heldout`. Các held-out đã chốt kế hoạch
 trong `configs/` đều đã chạy xong, nên nếu chạy lại thì không còn là held-out.
 
 ## License

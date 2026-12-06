@@ -197,7 +197,7 @@ chạm ô SEM không có support), giống baseline trước khi sửa mã.
 
 Đọc bảng:
 
-- **Cấu hình chính đạt mọi tiêu chí đã đăng ký trên dev**: PSR bằng nhau (100%), STI thấp hơn khoảng
+- **Cấu hình chính đạt mọi tiêu chí đã chốt trên dev**: PSR bằng nhau (100%), STI thấp hơn khoảng
   86 lần, Time 1,47 s so với 20 s, J₃₀ thấp hơn ở 75/75 cặp, APL và PRI gộp đều thấp hơn. Riêng APL và
   PRI là **khác biệt nhỏ**: cận trên 95% của hai hiệu vẫn chạm hoặc vượt 0 một chút (+0,01% và +0,14%),
   nên trên dev chúng là "không kém, thiên về tốt hơn", chưa phải thắng có ý nghĩa thống kê.
@@ -220,10 +220,10 @@ chạm ô SEM không có support), giống baseline trước khi sửa mã.
 
 Chỉ dùng dev. (1) λ: quét 24/27/30/36/45 ở M=5 cho thấy λ dịch chuyển đánh đổi APL ↔ PRI, còn J₃₀
 gần như phẳng quanh 30. (2) M: 20 batch lấy gần hết phần chất lượng còn lại với Time 1,5 s. (3) Quy tắc
-đăng ký trước khi chạy pha `dev_a4_balance`: trong λ ∈ {30, 33, 36} ở M=20, lấy cấu hình đạt mọi tiêu
+chốt trước khi chạy pha `dev_a4_balance`: trong λ ∈ {30, 33, 36} ở M=20, lấy cấu hình đạt mọi tiêu
 chí và có max(cận trên ΔAPL%, cận trên ΔPRI%) nhỏ nhất → λ=33 (0,14% so với 0,53% và 0,19%).
 
-### 6.4 Held-out đã đăng ký (chạy trên Kaggle với các thay đổi ở mục 6.5; kết quả ở mục 6.6)
+### 6.4 Held-out đã chốt kế hoạch (chạy trên Kaggle với các thay đổi ở mục 6.5; kết quả ở mục 6.6)
 
 Pha `heldout` trong `configs/a4_rpbitstar_v1.json`: 5 họ × seed bản đồ 61001–61010 (chưa từng xuất
 hiện trong `configs/` hay `tools/`) × planner seed 616001–616005 = 250 slot; phương pháp:
@@ -267,7 +267,7 @@ kèm hash của binary Linux, trước lượt held-out đầu tiên.
 | A3-T SEM-exposure cũ, λ=33 (20 s) | 250/250 | 40,394 | 3,786 | 0,0351 | 1,42 | 20,0 | 159,00 | +1,81% [+2,87%] | +0,95% [+2,24%] | +4,45 [+5,80] |
 
 **Đọc bảng.**
-- Cấu hình chính **đạt mọi tiêu chí đã đăng ký** (mục 5.3):
+- Cấu hình chính **đạt mọi tiêu chí đã chốt** (mục 5.3):
   - PSR không thấp hơn SEM, cả gộp lẫn từng họ;
   - STI và Time thấp hơn;
   - J₃₀ thấp hơn ở 249/249 cặp, cận trên âm;
@@ -287,7 +287,7 @@ kèm hash của binary Linux, trước lượt held-out đầu tiên.
   - M = 5 cho chất lượng ngang M = 20 với 1,77 s.
   - Hai ablation tắt tinh chỉnh và tắt potential bị cắt ở trần 20 s ở 24 và 66 lượt.
 
-### 6.7 Thí nghiệm cùng thời gian với SEM-RRT* bản C++ (đã đăng ký 17/11/2026; đã chạy trên Kaggle 17/11/2026, kết quả chưa đưa vào repo)
+### 6.7 Thí nghiệm cùng thời gian với SEM-RRT* bản C++ (đã chốt kế hoạch 17/11/2026; đã chạy trên Kaggle 17/11/2026, kết quả chưa đưa vào repo)
 
 **Mục đích.** Trả lời câu hỏi: khi cả hai planner đều viết bằng C++, chạy trên cùng phần cứng và cùng ngân sách
 20 s đồng hồ thật, cấu hình chính đã khóa của A4 có còn đạt mọi tiêu chí của mục 5.3 khi so với SEM-RRT* không?
@@ -299,10 +299,10 @@ Held-out ở mục 6.6 đã dùng xong và không được chạy lại hay gộ
   khoảng 48 lần (xem `docs/STATUS.md`).
 - Raster native vẫn dựng bằng Python và tính vào tiền xử lý; chỉ phần tìm kiếm chạy bằng C++.
 
-**Đăng ký.**
-- Biên bản: `logs/a4_rpbit_fairtime_20261117/registration.json`.
+**Chốt kế hoạch.**
+- Bản kế hoạch: `logs/a4_rpbit_fairtime_20261117/registration.json`.
 - Cấu hình: `configs/a4_rpbitstar_v1_fairtime_kaggle.json`. Controller trên Kaggle từ chối chạy nếu hash
-  của file cấu hình hoặc của bất kỳ pha nào khác với biên bản.
+  của file cấu hình hoặc của bất kỳ pha nào khác với bản kế hoạch.
 
 | Mục | Giá trị |
 |---|---|
@@ -314,7 +314,7 @@ Held-out ở mục 6.6 đã dùng xong và không được chạy lại hay gộ
 
 - Seed 71001–71010 và 716001–716005 chưa từng xuất hiện trong cấu hình, công cụ, test hay tài liệu nào.
 - Hai phương pháp của cùng một cặp (map, seed) chạy liền nhau, thứ tự đảo giữa các block.
-- Bản đăng ký r1 ghi `cores [0, 1]`. Bộ chạy dùng chung chỉ nhận 1 hoặc 4 làn, nên r1 không chạy được.
+- Bản kế hoạch r1 ghi `cores [0, 1]`. Bộ chạy dùng chung chỉ nhận 1 hoặc 4 làn, nên r1 không chạy được.
   Lỗi này lộ ra khi diễn tập các cổng trên Windows, trước khi bất kỳ lượt nào của thí nghiệm bắt đầu. Bản r2
   thay r1 và chỉ đổi số lõi; r1 được giữ ở `registration_r1_superseded.json`.
 
@@ -329,7 +329,7 @@ Held-out ở mục 6.6 đã dùng xong và không được chạy lại hay gộ
    runtime Linux của campaign (`tools/sem_cpp_equivalence.py`).
 
 **Diễn tập trên Windows (chỉ dùng đầu vào của cổng, không phải held-out).** Có ba lượt diễn tập:
-- **r1** để lộ giới hạn 1 hoặc 4 làn của bộ chạy dùng chung. Đây là lý do bản đăng ký r2 chuyển sang 1 làn.
+- **r1** để lộ giới hạn 1 hoặc 4 làn của bộ chạy dùng chung. Đây là lý do bản kế hoạch r2 chuyển sang 1 làn.
 - **r2** để lộ một lỗi ở wrapper C++. Wrapper báo thời gian incumbent theo đồng hồ C++, mà đồng hồ này chậm hơn
   đồng hồ của worker một khoảng bằng chi phí gọi ctypes. Khi hai incumbent đến cách nhau dưới khoảng đó, worker
   coi lượt SEM là lỗi thứ tự thời gian và tính là planner thất bại. Lỗi như vậy sẽ làm SEM thua oan về PSR.
@@ -358,7 +358,7 @@ Held-out ở mục 6.6 đã dùng xong và không được chạy lại hay gộ
 - STI và Time dự kiến vẫn nghiêng về A4.
 - Kết quả nào cũng được báo cáo.
 
-### 6.8 Thí nghiệm cả hai cùng tự dừng khi hội tụ (đã đăng ký 17/11/2026, chưa chạy)
+### 6.8 Thí nghiệm cả hai cùng tự dừng khi hội tụ (đã chốt kế hoạch 17/11/2026, chưa chạy)
 
 **Mục đích.**
 - Ở mục 6.7, SEM-RRT* không có luật dừng nên luôn dùng hết 20 s. Tiêu chí Time vì vậy đem thời gian tự dừng của A4
@@ -406,8 +406,8 @@ Held-out ở mục 6.6 đã dùng xong và không được chạy lại hay gộ
 - **Time là biên hẹp nhất:** A4 nhanh hơn ở 51/75 cặp, trung bình nhanh hơn 1,31 s.
 - Không tham số nào bị đổi sau khi xem.
 
-**Đăng ký.**
-- Biên bản: `logs/a4_rpbit_selfstop_20261117/registration.json`.
+**Chốt kế hoạch.**
+- Bản kế hoạch: `logs/a4_rpbit_selfstop_20261117/registration.json`.
 - Cấu hình: `configs/a4_rpbitstar_v1_selfstop_kaggle.json`.
 - Controller dùng chung với 6.7: `kaggle_a4_rpbit/fairtime.py`, mục `EXPERIMENTS['selfstop']`. Điểm vào là
   `kaggle_a4_rpbit/selfstop.py`.
@@ -463,7 +463,7 @@ Kế hoạch: `C:\Users\Long\.claude\plans\parallel-questing-lemon.md`. Người
   - **Tọa độ:** đi qua request dưới dạng mẫu bit IEEE-754, vì Boost.JSON 1.82 không parse số thập phân chính xác.
   - **Kiểm chứng:** `tools/rp_bit_validation.py::_replay_checks` buộc trial với nguồn (sha của `worker.json`), dựng lại
     lịch, dấu thời gian và luật công bố, và so đường thô với nguồn.
-- **Luật quyết định** (đăng ký trước; tương phản gộp `a4_rpbit_l33_m20 − sem_refine`, bootstrap map → seed một phía 95%):
+- **Luật quyết định** (chốt trước; tương phản gộp `a4_rpbit_l33_m20 − sem_refine`, bootstrap map → seed một phía 95%):
   - **A:** ΔJ₃₀ < 0 và cận trên < 0. Viết bài về A4 trọn vẹn.
   - **B:** không đạt A, ΔTime < 0 với cận trên < 0, và J₃₀ không kém quá 1%. Viết bài về tốc độ.
   - **C:** còn lại. Viết bài về rpRefine như bộ hậu xử lý.
@@ -497,7 +497,7 @@ Kế hoạch: `C:\Users\Long\.claude\plans\parallel-questing-lemon.md`. Người
 - **Cấu hình dev:** `configs/a4_rpbitstar_v1_refine_factorial_dev.json`.
   - Phase `smoke_factorial`, `gate_factorial`, `dev_factorial`; map dev đã thấy 41001–41003 × 416001–416005,
     75 slot × 6 = 450 lượt.
-  - Held-out Kaggle (seed 91001–91010 × 916001–916005) chỉ đăng ký sau khi người dùng xem kết quả dev.
+  - Held-out Kaggle (seed 91001–91010 × 916001–916005) chỉ chốt kế hoạch sau khi người dùng xem kết quả dev.
 - **Kết quả dev** (`results/a4_rpbit_factorial_dev_20261117/dev_factorial`; báo cáo
   `reports/a4_rpbit_factorial_dev_20261117/`, `report.json` sha `dcd1b095…`, `REPORT.md` sha `82e2dcc9…`; map đã thấy):
   - **Thu thập:** 450/450 verdict đạt, 0 lỗi correctness.
@@ -526,8 +526,8 @@ Kế hoạch: `C:\Users\Long\.claude\plans\parallel-questing-lemon.md`. Người
       - Time: A4 1.43 s, SEM + refine 2.91 s, BIT* không potential + refine 4.41 s;
       - anytime tại 0.5 s, A4 − `sem_refine`: ΔJ₃₀ −0.56 (cận trên −0.35). Từ 1 s trở đi hiệu < 0.03.
     - `nopotential − sem_refine`: J₃₀ ngang nhau (cận trên +0.010), chậm hơn 1.5 s.
-  - **Luật thiếu ngưỡng hiệu tối thiểu.** Luật A đã đăng ký không có ngưỡng hiệu tối thiểu, nên một hiệu 0.01% vẫn ra A.
-    Có thêm ngưỡng hay không là việc người dùng quyết trước khi đăng ký held-out. Nếu thêm thì phải ghi là
+  - **Luật thiếu ngưỡng hiệu tối thiểu.** Luật A đã chốt không có ngưỡng hiệu tối thiểu, nên một hiệu 0.01% vẫn ra A.
+    Có thêm ngưỡng hay không là việc người dùng quyết trước khi chốt kế hoạch held-out. Nếu thêm thì phải ghi là
     "đổi sau khi đã thấy dev".
   - **Replay:**
     - 248 lần refine, 7 lần bỏ qua vì đã refine. Lần refine nào cũng tốt hơn đường thô của chính nó (248/248).
@@ -619,9 +619,9 @@ A4 và SEM-RRT*, có so Time. Người dùng chọn hai nhánh PUTN (tham số g
     - PUTN không biết trường rủi ro SEM nên đường ngắn hơn nhưng rủi ro cao hơn nhiều; J₃₀ thua xa.
     - PUTN gần như không tự dừng trong 5 s (74/75 và 64/75 lượt chạm trần): trong 4 000 vòng lặp cuối nó vẫn còn cải
       thiện ít nhất 0,1%. Vì vậy Time của PUTN ≈ trần, và chất lượng của nó ở 5 s chưa phải hội tụ.
-  - **Held-out:** đã đăng ký ngày 19/11/2026 cho Kaggle, trần 10 s; xem 6.11. Kết quả ở 6.12.
+  - **Held-out:** đã chốt kế hoạch ngày 19/11/2026 cho Kaggle, trần 10 s; xem 6.11. Kết quả ở 6.12.
 
-### 6.11 Held-out PUTN trên Kaggle, trần 10 s (đã đăng ký 19/11/2026; đã chạy cùng ngày, kết quả ở 6.12)
+### 6.11 Held-out PUTN trên Kaggle, trần 10 s (đã chốt kế hoạch 19/11/2026; đã chạy cùng ngày, kết quả ở 6.12)
 
 **Quyết định của người dùng (19/11/2026).** Chạy held-out trên Kaggle để so A4, SEM-RRT* và PUTN, mỗi lượt 10 s. Trong
 hộp thoại, người dùng chọn:
@@ -629,7 +629,7 @@ hộp thoại, người dùng chọn:
 - A4 so với SEM-RRT* chấm bằng 10 tiêu chí mục 5.3; A4 so với **từng** nhánh PUTN cũng chấm bằng đúng 10 tiêu chí đó.
   Mọi kết quả đều báo cáo, không có một kết luận đạt/trượt chung.
 
-**Thiết kế** (`configs/a4_rpbitstar_v1_putn_kaggle.json`; biên bản `logs/a4_rpbit_putn_20261119/registration.json`):
+**Thiết kế** (`configs/a4_rpbitstar_v1_putn_kaggle.json`; bản kế hoạch `logs/a4_rpbit_putn_20261119/registration.json`):
 
 | Mục | Giá trị |
 |---|---|
@@ -639,7 +639,7 @@ hộp thoại, người dùng chọn:
 | Cổng | `smoke_putn` (7 fixture, 2 s), `gate_putn` (seed 51001 × 516001, 10 s), trùng bit SEM Python/C++ |
 | Lõi | thu thập 1 làn trên CPU 0, mỗi lúc một lượt; validate trên 4 lõi sau khi thu thập xong |
 | Checkpoint anytime | 0,5 / 1 / 2 / 5 / 10 s |
-| Tương phản đăng ký | A4 − `putn_slope35`, A4 − `putn_source` (10 tiêu chí), `putn_slope35` − `putn_source` (mô tả) |
+| Tương phản đã chốt | A4 − `putn_slope35`, A4 − `putn_source` (10 tiêu chí), `putn_slope35` − `putn_source` (mô tả) |
 
 - Seed 101001–101010 và 1016001–1016005 chưa từng xuất hiện trong config, công cụ, test, tài liệu, log, báo cáo hay
   đường dẫn kết quả nào (tìm ngày 19/11/2026). Seed 91001/916001 vẫn để dành cho held-out factorial (6.9).
@@ -686,7 +686,7 @@ hộp thoại, người dùng chọn:
   lượt hỏng giống diễn tập Windows. SEM Python và C++ trùng từng bit 10/10.
 - Held-out: 1 000/1 000 lượt, mỗi lượt bắt đầu đúng một lần, tất cả trên CPU 0 và không lúc nào hai lượt chạy cùng nhau;
   0 lỗi correctness. Validate nghiêm ngặt mọi snapshot của cấu hình chính: 250/250 đạt.
-- Biên bản thay đổi ghi lúc 05:59:52, trước lượt held-out đầu tiên (06:03:14). Hash của config, của biên bản đăng ký
+- Biên bản thay đổi ghi lúc 05:59:52, trước lượt held-out đầu tiên (06:03:14). Hash của config, của bản kế hoạch
   (`c96a1a9e…`) và của binary Linux trùng nhau ở mọi chỗ ghi.
 - Báo cáo dựng lại trên máy cục bộ bằng `tools/analyze_rp_bit.py` trùng báo cáo Kaggle ở mọi khóa, chỉ khác đường dẫn
   thư mục (`logs/a4_rpbit_putn_20261119/heldout_receipt.json`).
@@ -714,7 +714,7 @@ tiếp được, vì PUTN hỏng đúng ở các họ khó):
 | narrow_passage | 50 | 50 | 50 | 50 |
 | mixed_obstacles | 49 (1 `missing_sem_support`) | 50 | 12 (38 `missing_sem_support`) | 50 |
 
-**Ba so sánh đã đăng ký** (10 tiêu chí mục 5.3; chỉ các cặp mà cả hai đều có đường cuối an toàn; trong ngoặc là cận trên
+**Ba so sánh đã chốt** (10 tiêu chí mục 5.3; chỉ các cặp mà cả hai đều có đường cuối an toàn; trong ngoặc là cận trên
 một phía 95%):
 
 | So sánh | Cặp | ΔAPL gộp | ΔPRI gộp | ΔJ₃₀ | ΔTime (s) | Đạt | Trượt |
@@ -750,7 +750,7 @@ Tương phản mô tả `putn_slope35` − `putn_source` (157 cặp): APL −6,4
     tới 10 s thành `missing_sem_support` (số lượt an toàn tại T: 212 ở 1–2 s, 190 ở 10 s). Điều này khớp với dev, nơi
     đường của nhánh này đi sát vật cản nhất.
   - PUTN bị chấm bằng metric rủi ro SEM (PRI, J₃₀) mà nó không tối ưu. Đây là bản port tĩnh do dự án tự dựng, không
-    phải mã của tác giả (hạn chế đã đăng ký).
+    phải mã của tác giả (hạn chế đã ghi trong bản kế hoạch).
 - Held-out này đã dùng: không chạy lại, không thêm seed, không gộp với các held-out trước.
 
 ## 7. Hạn chế đã biết
@@ -761,7 +761,7 @@ Tương phản mô tả `putn_slope35` − `putn_source` (157 cặp): APL −6,4
   lặp thay vì 20 s; trên CPU Kaggle, SEM cần trung bình 90 s để chạy đủ số vòng lặp đó.
 - Time ở mục 6.2 và 6.6 so A4 viết bằng C++ với SEM-RRT* tái dựng bằng Python. Bản SEM-RRT* C++ đã có. Thí nghiệm
   so sánh cùng ngôn ngữ ở mục 6.7 đã chạy, nhưng ở đó SEM luôn dùng đủ 20 s. Thí nghiệm cả hai cùng tự dừng ở mục 6.8
-  đã đăng ký nhưng chưa chạy.
+  đã chốt kế hoạch nhưng chưa chạy.
 - Cột "tiền xử lý" (phần trước đồng hồ solve) của mọi lượt trước 21/11/2026 còn gồm thời gian import thư viện Python
   và, với SEM-RRT*, lần gọi `platform.platform()`. Từ ngày đó các khoản này nằm ngoài đồng hồ và `Terrain::load` nhanh
   hơn, nên số tiền xử lý cũ và mới không so trực tiếp được (`docs/A5_RP_BITSTAR.md` mục 6.9). Time không bị ảnh hưởng.

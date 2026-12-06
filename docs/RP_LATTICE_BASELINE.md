@@ -2,7 +2,7 @@
 
 Baseline này trả lời câu hỏi reviewer nhiều khả năng sẽ đặt ra: tìm kiếm trên lưới rồi làm mượt có đủ không, cần BIT*
 để làm gì? Kế hoạch được người dùng duyệt ngày 28/11/2026. Tài liệu mô tả planner, lập luận đúng đắn, cách chạy,
-kết quả dev trên bản đồ **đã thấy**, bản đăng ký held-out trên Kaggle và kết quả của lượt đó: `lattice_safe_l33` ra
+kết quả dev trên bản đồ **đã thấy**, bản kế hoạch held-out trên Kaggle và kết quả của lượt đó: `lattice_safe_l33` ra
 kết cục **C (chưa kết luận)**, `lattice_c4_l33` ra **A** (mục 8).
 
 Trong tài liệu này, RP-BIT* là nhánh `a5_rpbit_l33_w4000` (`docs/A5_RP_BITSTAR.md`). Planner mới không sửa RP-BIT*,
@@ -19,7 +19,7 @@ trước, nó đã rất gần nghiệm cuối:
 | 10 s (6.14) | 15/250 (`ridge_pass` 10, `mixed_obstacles` 5) | 39/250 | 0,066% / 0,70% |
 
 Nếu chỉ chạy lưới cộng `rpRefine` mà nhanh hơn và gần như tốt bằng, câu chuyện của paper phải đổi. Thí nghiệm này đo
-điều đó trên seed mới, với luật đọc kết quả được đăng ký trước.
+điều đó trên seed mới, với luật đọc kết quả được chốt trước.
 
 ## 2. Planner `rp_lattice`
 
@@ -152,17 +152,17 @@ trần 60 000 của `c4`.
   công bố. Trên held-out 20 s con số này là 0,048%, nên d trên held-out có thể gần 0 hơn dev.
 
 Không điều kiện dừng nào của kế hoạch xảy ra: không có lỗi correctness, hồi quy không lệch, `lattice_safe` không chạm
-trần thời gian. Vì vậy thí nghiệm chuyển sang đăng ký (mục 7).
+trần thời gian. Vì vậy thí nghiệm chuyển sang chốt kế hoạch (mục 7).
 
-## 7. Đăng ký held-out trên Kaggle (28/11/2026; đã chạy, kết quả ở mục 8)
+## 7. Chốt kế hoạch held-out trên Kaggle (28/11/2026; đã chạy, kết quả ở mục 8)
 
-- **Biên bản:** `logs/a4_rpbit_lattice_20261128/registration.json` (sha256 `c7679539…`), viết bằng
-  `write_registration.py` trong cùng thư mục. Biên bản ghi hash của cấu hình, từng pha và 32 file nguồn: 26 file mà
+- **Bản kế hoạch:** `logs/a4_rpbit_lattice_20261128/registration.json` (sha256 `c7679539…`), viết bằng
+  `write_registration.py` trong cùng thư mục. Bản kế hoạch ghi hash của cấu hình, từng pha và 32 file nguồn: 26 file mà
   held-out A5 20 s đã khóa (5 file đã sửa cho baseline này) và 6 file của baseline.
 - **Cấu hình:** `configs/a4_rpbitstar_v1_lattice_kaggle.json` (sha256 `a3b2cf78…`).
 - **Bộ điều khiển:** `kaggle_a4_rpbit/lattice.py`; từ chối chạy nếu một hash lệch.
 - **Quyết định của người dùng** (hộp thoại ngày 28/11/2026, đều chọn phương án khuyến nghị): hai nhánh lưới; có SEM-RRT*
-  trong cùng lượt; luật đọc kết quả đăng ký trước; commit riêng phần đăng ký A5 so với SEM + PUTN trước (`f268177`).
+  trong cùng lượt; luật đọc kết quả chốt trước; commit riêng bản kế hoạch A5 so với SEM + PUTN trước (`f268177`).
   Người dùng duyệt kế hoạch viết sẵn, trong đó có hai biên do Claude thêm (mục "Luật đọc kết quả").
 
 | Mục | Nội dung |
@@ -205,9 +205,9 @@ Hai biên 0,1% và 1 điểm % là phần Claude thêm khi viết kế hoạch. 
 
 Kết cục của `lattice_c4_l33` chỉ để báo cáo: nó cho biết BIT* thêm được gì so với nghiệm khởi tạo của chính nó.
 
-**Các đăng ký đã dùng.** Bốn held-out A5 (6.10, 6.12, 6.13, 6.16) đã chạy từ payload riêng của chúng. Sau đó, các file
-nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của từng biên bản trùng blob tại commit của nó (`245f712`,
-`8a02b01`, `b432f0c`, `f268177`); biên bản mới ghi kết quả kiểm tra này. Bộ điều khiển đánh dấu bốn đăng ký đó là
+**Các bản kế hoạch đã dùng.** Bốn held-out A5 (6.10, 6.12, 6.13, 6.16) đã chạy từ payload riêng của chúng. Sau đó, các file
+nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của từng bản kế hoạch trùng blob tại commit của nó (`245f712`,
+`8a02b01`, `b432f0c`, `f268177`); bản kế hoạch mới ghi kết quả kiểm tra này. Bộ điều khiển đánh dấu bốn bản kế hoạch đó là
 `spent`: chỉ kiểm cấu hình và pha của chúng, và không bao giờ chạy lại.
 
 **Chạy thử trên Windows** (không phải bằng chứng; chi tiết trong `seen_before_registration.txt`):
@@ -233,7 +233,7 @@ nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của t�
   5/5 slot; SEM Python và C++ trùng từng bit 10/10.
 - Held-out: đủ 1 000/1 000 verdict, 0 lỗi correctness, 983 lượt thành công. Mỗi lượt bắt đầu đúng một lần trên CPU 0,
   không lúc nào hai lượt chạy cùng nhau. RP-BIT* và cả hai nhánh lưới được validate nghiêm ngặt, 250 lượt mỗi nhánh.
-- Biên bản chạy ghi lúc 19:32:51 UTC, trước lượt held-out đầu tiên (19:36:12). Biên bản đăng ký, cấu hình và cả 32 file
+- Biên bản chạy ghi lúc 19:32:51 UTC, trước lượt held-out đầu tiên (19:36:12). Bản kế hoạch, cấu hình và cả 32 file
   nguồn trùng blob của commit `f9e84aa`. Hash của các pha và binary Linux trùng ở mọi chỗ ghi.
 - Báo cáo dựng lại trên máy cục bộ bằng công cụ của chính commit `f9e84aa` trùng báo cáo Kaggle ở mọi giá trị, chỉ khác
   đường dẫn thư mục. Phải dùng đúng commit này vì `rp_bit_protocol.py` đã được sửa sau đó cho S6.
@@ -242,14 +242,14 @@ nguồn mà chúng khóa được sửa cho baseline này. Hash nguồn của t�
   `TABLE2_STYLE.md`). Chúng chỉ có trên máy. Kho trial thô 2,53 GB nằm trong
   `C:\Users\Long\Downloads\notebookdeb7b210eb_output`.
 
-**Kết quả theo luật đã đăng ký** (RP-BIT* trừ lưới; trong ngoặc là cận một phía 95%). Tiêu chí 1 **đạt**.
+**Kết quả theo luật đã chốt** (RP-BIT* trừ lưới; trong ngoặc là cận một phía 95%). Tiêu chí 1 **đạt**.
 
 | Nhánh lưới | PSR RP-BIT* / lưới | ΔPSR (điểm %) | Cặp | d (J₃₀ gộp) | Kết cục |
 |---|---|---|---:|---|---|
 | `lattice_c4_l33` | 250/250 / 235/250 | +6,0 [+2,0; +12,0] | 235 | −0,050% [−0,064%; −0,037%] | **A** |
 | `lattice_safe_l33` | 250/250 / 250/250 | 0 [0; 0] | 250 | −0,068% [−0,129%; −0,031%] | **C** |
 
-**Hướng paper: `keep_inconclusive`**, do `lattice_safe_l33` quyết định. Theo luật đã đăng ký, giữ câu chuyện hiện tại và
+**Hướng paper: `keep_inconclusive`**, do `lattice_safe_l33` quyết định. Theo luật đã chốt, giữ câu chuyện hiện tại và
 báo cáo phép so với lưới là **chưa kết luận**.
 
 - **`lattice_safe_l33` là C.** J₃₀ gộp của RP-BIT* thấp hơn 0,068%, nhưng cận trên (−0,031%) không đủ cho A, còn cận
@@ -269,8 +269,8 @@ T(lưới) − T(RP-BIT*) đều âm. Tỉ số là RP-BIT* / lưới:
 | `lattice_c4_l33` | 235 | 0,782 / 0,152 | 5,14 | 4,77 | 4,99 |
 | `lattice_safe_l33` | 250 | 0,798 / 0,169 | **4,71** | **4,39** | 4,55 |
 
-Khi nói "khoảng 4,4 lần" là nói tỉ số trung vị. Biên bản S6 ghi 4,39 cạnh hai thời gian trung bình 0,169 s và 0,798 s;
-tỉ số của hai trung bình đó là 4,71. Biên bản đó đã khóa nên không sửa.
+Khi nói "khoảng 4,4 lần" là nói tỉ số trung vị. Bản kế hoạch S6 ghi 4,39 cạnh hai thời gian trung bình 0,169 s và 0,798 s;
+tỉ số của hai trung bình đó là 4,71. Bản kế hoạch đó đã khóa nên không sửa.
 
 So với `lattice_safe_l33`, từng họ (RP-BIT* trừ lưới; tỉ số Time là RP-BIT* / lưới):
 

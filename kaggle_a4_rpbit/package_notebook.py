@@ -154,7 +154,7 @@ if code != 0:
 INTRO = '''# A4 / RP-BIT* — held-out trên Kaggle (4 vCPU)
 
 Notebook build lại A4 trên Linux, chạy các cổng kiểm tra trên đầu vào **không** thuộc held-out, rồi mới chạy
-held-out đã đăng ký: 5 họ × seed bản đồ 61001–61010 × planner seed 616001–616005 × 6 phương pháp
+held-out đã chốt kế hoạch: 5 họ × seed bản đồ 61001–61010 × planner seed 616001–616005 × 6 phương pháp
 = **1 500 lượt**, 4 làn × 1 thread, không dùng GPU.
 
 Khác bản khóa ngày 16/11/2026, ghi vào `heldout_deviation_record.json` trước lượt held-out đầu tiên: build
@@ -180,7 +180,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 FAIRTIME_INTRO = '''# A4 / RP-BIT* so với SEM-RRT* bản C++ — cùng 20 s trên Kaggle
 
 Notebook build lại A4 và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu vào **không** thuộc
-held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_fairtime_20261117/registration.json`:
+held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_fairtime_20261117/registration.json`:
 5 họ × seed bản đồ 71001–71010 × planner seed 716001–716005 × 2 phương pháp = **500 lượt**.
 
 - SEM-RRT* chạy bằng bản C++ (trùng từng bit với bản tái dựng Python), ngân sách 20 s đồng hồ thật.
@@ -212,7 +212,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 SELFSTOP_INTRO = '''# A4 / RP-BIT* so với SEM-RRT* bản C++ — cả hai tự dừng khi hội tụ, trên Kaggle
 
 Notebook build lại A4 và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu vào **không** thuộc
-held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_selfstop_20261117/registration.json`:
+held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_selfstop_20261117/registration.json`:
 5 họ × seed bản đồ 81001–81010 × planner seed 816001–816005 × 2 phương pháp = **500 lượt**.
 
 - SEM-RRT* chạy bằng bản C++ (trùng từng bit với bản tái dựng Python) và **tự dừng theo đúng luật của A4**: dừng khi
@@ -245,7 +245,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 PUTN_INTRO = '''# A4 / RP-BIT* so với SEM-RRT* bản C++ và PUTN — trần 10 s, trên Kaggle
 
 Notebook build lại A4, bản C++ của SEM-RRT* và bản port tĩnh của PUTN trên Linux, chạy các cổng kiểm tra trên đầu vào
-**không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_putn_20261119/registration.json`:
+**không** thuộc held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_putn_20261119/registration.json`:
 5 họ × seed bản đồ 101001–101010 × planner seed 1016001–1016005 × 4 phương pháp = **1 000 lượt**.
 
 - A4 là cấu hình chính đã khóa (λ = 33, M = 20), tự dừng khi hội tụ.
@@ -280,7 +280,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 A5_INTRO = '''# A5 / RP-BIT* nhanh so với SEM-RRT* bản C++ và A4 — trần 20 s, trên Kaggle
 
 Notebook build lại A4, A5 và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu vào **không** thuộc
-held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_a5_heldout_20261122/registration.json`:
+held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_a5_heldout_20261122/registration.json`:
 5 họ × seed bản đồ 111001–111010 × planner seed 1116001–1116005 × 4 phương pháp = **1 000 lượt**.
 
 - A5 chính: A4 thêm C1 (cửa sổ 4 000 mẫu, batch lớn dần), C2 (kiểm tra nhanh độ dốc),
@@ -291,12 +291,12 @@ held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
 
 Thứ tự:
-1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 34 nhóm CTest (31 nhóm như trước,
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản kế hoạch; build, rồi chạy 34 nhóm CTest (31 nhóm như trước,
    thêm `rp_bit_a5_core`, `rp_bit_a5_worker`, `terrain_unit`).
 2. Chạy hai cổng `smoke_a5_kaggle` và `gate_a5_kaggle` (seed 51001).
 3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
 4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint.
-5. Validate nghiêm ngặt A5, viết báo cáo và phán quyết A5 theo bốn tiêu chí đã đăng ký.
+5. Validate nghiêm ngặt A5, viết báo cáo và phán quyết A5 theo bốn tiêu chí đã chốt.
 
 Nếu một cổng không đạt, notebook dừng trước held-out.
 
@@ -316,7 +316,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 A5_10S_INTRO = '''# A5 / RP-BIT* nhanh so với SEM-RRT* bản C++ — trần 10 s, trên Kaggle
 
 Notebook build lại A5 và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu vào **không** thuộc
-held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_a5_10s_20261122/registration.json`:
+held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_a5_10s_20261122/registration.json`:
 5 họ × seed bản đồ 121001–121010 × planner seed 1216001–1216005 × 2 phương pháp = **500 lượt**.
 
 - Chỉ hai phương pháp: A5 đầy đủ (C1 cửa sổ 4 000 mẫu với batch lớn dần, C2 kiểm tra nhanh độ dốc,
@@ -326,12 +326,12 @@ held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
 
 Thứ tự:
-1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 34 nhóm CTest (31 nhóm như trước,
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản kế hoạch; build, rồi chạy 34 nhóm CTest (31 nhóm như trước,
    thêm `rp_bit_a5_core`, `rp_bit_a5_worker`, `terrain_unit`).
 2. Chạy hai cổng `smoke_a5_10s` và `gate_a5_10s` (seed 51001).
 3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
 4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint.
-5. Validate nghiêm ngặt A5, viết báo cáo và phán quyết A5 theo ba tiêu chí đã đăng ký (1, 2a, 3; không có A4 nên
+5. Validate nghiêm ngặt A5, viết báo cáo và phán quyết A5 theo ba tiêu chí đã chốt (1, 2a, 3; không có A4 nên
    không chấm 2b).
 
 Nếu một cổng không đạt, notebook dừng trước held-out.
@@ -352,7 +352,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 A5_ABLATION_INTRO = '''# Ablation A5 / RP-BIT*: giai thừa 2⁴ của bốn cơ chế, cạnh SEM-RRT* bản C++ — trần 20 s, trên Kaggle
 
 Notebook build lại A4, A5 và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu vào **không** thuộc
-held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_a5_ablation_20261122/registration.json`:
+held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_a5_ablation_20261122/registration.json`:
 5 họ × seed bản đồ 131001–131010 × planner seed 1316001–1316003 × 17 phương pháp = **2 550 lượt**.
 
 - 16 ô bật/tắt bốn cơ chế: C1 (cửa sổ 4 000 mẫu với batch lớn dần; tắt = batch 200 mẫu như A4), C2 (kiểm tra
@@ -363,7 +363,7 @@ held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
 
 Thứ tự:
-1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 34 nhóm CTest.
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản kế hoạch; build, rồi chạy 34 nhóm CTest.
 2. Chạy hai cổng `smoke_a5_abl` và `gate_a5_abl` (seed 51001; cổng này chạy thêm A4). Ngoài các điều kiện cũ, mọi cặp
    ô chỉ khác C2 và cặp ô 0000 / A4 phải cho cùng đường cuối.
 3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
@@ -388,7 +388,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 A5_PUTN_INTRO = '''# A5 / RP-BIT* nhanh so với SEM-RRT* bản C++ và PUTN — trần 20 s, trên Kaggle
 
 Notebook build lại A5, bản C++ của SEM-RRT* và bản port tĩnh của PUTN trên Linux, chạy các cổng kiểm tra trên đầu vào
-**không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_a5_putn_20261123/registration.json`:
+**không** thuộc held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_a5_putn_20261123/registration.json`:
 5 họ × seed bản đồ 141001–141010 × planner seed 1416001–1416005 × 4 phương pháp = **1 000 lượt**.
 
 - A5 đầy đủ (C1 cửa sổ 4 000 mẫu với batch lớn dần, C2 kiểm tra nhanh độ dốc, C3 tinh chỉnh
@@ -399,7 +399,7 @@ Notebook build lại A5, bản C++ của SEM-RRT* và bản port tĩnh của PUT
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
 
 Thứ tự:
-1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 37 nhóm CTest (31 nhóm như trước, thêm
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản kế hoạch; build, rồi chạy 37 nhóm CTest (31 nhóm như trước, thêm
    `rp_bit_a5_core`, `rp_bit_a5_worker`, `terrain_unit`, `putn_paper`, `putn_static`, `terrain_capi`).
 2. Chạy hai cổng `smoke_a5_putn` và `gate_a5_putn` (seed 51001).
 3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
@@ -425,7 +425,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 LATTICE_INTRO = '''# Baseline lưới + rpRefine so với RP-BIT* và SEM-RRT* bản C++ — trần 20 s, trên Kaggle
 
 Notebook build lại RP-BIT* (A5), baseline lưới và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu vào
-**không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong `logs/a4_rpbit_lattice_20261128/registration.json`:
+**không** thuộc held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a4_rpbit_lattice_20261128/registration.json`:
 5 họ × seed bản đồ 151001–151010 × planner seed 1516001–1516005 × 4 phương pháp = **1 000 lượt**.
 
 - RP-BIT* (A5 đầy đủ, nhánh `a5_rpbit_l33_w4000`) là nhánh chính.
@@ -436,13 +436,13 @@ Notebook build lại RP-BIT* (A5), baseline lưới và bản C++ của SEM-RRT*
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
 
 Thứ tự:
-1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 36 nhóm CTest (34 nhóm như held-out A5,
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản kế hoạch; build, rồi chạy 36 nhóm CTest (34 nhóm như held-out A5,
    thêm `rp_lattice_core` và `rp_lattice_worker`).
 2. Chạy hai cổng `smoke_lattice` và `gate_lattice` (seed 51001). Ở cổng, `lattice_c4_l33` phải trùng nghiệm khởi tạo của
    RP-BIT* trên mọi slot (cùng trạng thái, cùng từng byte của đường).
 3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
 4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint. Dự kiến khoảng 2,5–3,5 giờ cho cả phiên.
-5. Validate nghiêm ngặt RP-BIT* và hai nhánh lưới, viết báo cáo và phán quyết theo luật A / B / C đã đăng ký
+5. Validate nghiêm ngặt RP-BIT* và hai nhánh lưới, viết báo cáo và phán quyết theo luật A / B / C đã chốt
    (`LATTICE_VERDICT.md`).
 
 Nếu một cổng không đạt, notebook dừng trước held-out.
@@ -463,7 +463,7 @@ Nếu trạng thái là `PAUSED_TIME`: mở phiên mới, thêm toàn bộ Outpu
 OMPL_INTRO = '''# RP-BIT* so với planner OMPL cùng J₃₃ và SEM-RRT* + rpRefine — trần 20 s, trên Kaggle
 
 Notebook build lại RP-BIT* (A5), các planner OMPL, baseline lưới và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm
-tra trên đầu vào **không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong
+tra trên đầu vào **không** thuộc held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong
 `logs/a4_rpbit_ompl_20261129/registration.json`:
 5 họ × seed bản đồ 161001–161010 × planner seed 1616001–1616003 × 12 phương pháp = **1 800 lượt**.
 
@@ -478,7 +478,7 @@ tra trên đầu vào **không** thuộc held-out, rồi mới chạy thí nghi�
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
 
 Thứ tự:
-1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build (gồm hai bản vá OMPL đã có từ trước), rồi chạy
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản kế hoạch; build (gồm hai bản vá OMPL đã có từ trước), rồi chạy
    41 nhóm CTest (36 nhóm của baseline lưới, thêm `rp_refine_replay_worker`, `ompl_policies`, `aitstar_paper_formulas`,
    `rp_ompl_core` và `rp_ompl_worker`).
 2. Chạy hai cổng `smoke_ompl` và `gate_ompl` (seed 51001). Cổng hỏng nếu có lượt nào bị crash, hết giờ giám sát, thiếu
@@ -487,7 +487,7 @@ Thứ tự:
 4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint. Cả thí nghiệm ước tính mất 10–11 giờ, dài hơn
    trần 9 giờ của controller, nên **cần hai phiên** (xem "Phiên 2").
 5. Validate nghiêm ngặt RP-BIT*, SEM-RRT* + rpRefine và nhánh lưới, viết báo cáo và phán quyết theo luật W / L / U đã
-   đăng ký (`OMPL_VERDICT.md`).
+   chốt (`OMPL_VERDICT.md`).
 
 Nếu một cổng không đạt, notebook dừng trước held-out.
 
@@ -513,7 +513,7 @@ block bị tách qua hai phiên. SEM-RRT* là bản tái dựng của dự án, 
 A5_POTENTIAL_INTRO = '''# Tắt risk potential trên RP-BIT* và trên cấu hình nền — trần 20 s, trên Kaggle
 
 Notebook build lại RP-BIT* (A5), cấu hình nền (A4) và bản C++ của SEM-RRT* trên Linux, chạy các cổng kiểm tra trên đầu
-vào **không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng ký trong
+vào **không** thuộc held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong
 `logs/a4_rpbit_a5_potential_20261202/registration.json`:
 5 họ × seed bản đồ 171001–171010 × planner seed 1716001–1716003 × 7 phương pháp = **1 050 lượt**.
 
@@ -529,12 +529,12 @@ vào **không** thuộc held-out, rồi mới chạy thí nghiệm đã đăng k
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
 
 Thứ tự:
-1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản đăng ký; build, rồi chạy 34 nhóm CTest.
+1. Kiểm tra cấu hình và mã nguồn khớp hash trong bản kế hoạch; build, rồi chạy 34 nhóm CTest.
 2. Chạy hai cổng `smoke_a5_pot` và `gate_a5_pot` (seed 51001). Cổng hỏng nếu một lượt RP-BIT* hay cấu hình nền không
    thành công, hoặc có lượt nào bị crash, hết giờ giám sát hay thiếu kết quả.
 3. Kiểm tra SEM Python và C++ trùng từng bit trên 5 map của cổng (7 425 vòng, 2 seed).
 4. Chạy held-out theo từng đoạn khoảng 1 giờ, mỗi đoạn có checkpoint. Dự kiến khoảng 4–5,5 giờ cho cả phiên.
-5. Validate nghiêm ngặt ba nhánh A5, viết báo cáo và phán quyết theo luật H / N / U đã đăng ký (`A5_POTENTIAL.md`).
+5. Validate nghiêm ngặt ba nhánh A5, viết báo cáo và phán quyết theo luật H / N / U đã chốt (`A5_POTENTIAL.md`).
 
 Nếu một cổng không đạt, notebook dừng trước held-out.
 

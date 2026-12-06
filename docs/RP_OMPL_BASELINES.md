@@ -6,7 +6,7 @@ Thí nghiệm này trả lời hai câu hỏi mà reviewer nhiều khả năng s
 2. Phần hơn SEM-RRT* đến từ bộ tìm kiếm, hay chỉ từ `rpRefine`?
 
 Kế hoạch được người dùng duyệt ngày 29/11/2026. Tài liệu mô tả planner, phần dùng chung, lập luận đúng đắn, cách chạy,
-luật chấm, kết quả dev trên bản đồ **đã thấy**, bản đăng ký held-out trên Kaggle và kết quả của lượt đó: cả chín so
+luật chấm, kết quả dev trên bản đồ **đã thấy**, bản kế hoạch held-out trên Kaggle và kết quả của lượt đó: cả chín so
 sánh đạt W, tức `joint_claim` (mục 9).
 
 RP-BIT* là nhánh `a5_rpbit_l33_w4000` (`docs/A5_RP_BITSTAR.md`). Thí nghiệm không sửa RP-BIT*, A4, SEM-RRT*, baseline
@@ -210,7 +210,7 @@ slot, bootstrap bản đồ → seed (20 000 lần, seed 61016), cận một ph�
 | **U** — đánh đổi hoặc chưa rõ | còn lại, kể cả khi không có cặp nào cùng an toàn |
 
 Lượt chạm trần giữ nguyên thời gian đo được. "Dừng sớm hơn" chỉ nghĩa là kết thúc sớm hơn **theo luật dừng và trần đã
-đăng ký**; bài báo không gọi thời gian của một lượt chạm trần là thời gian hội tụ.
+chốt**; bài báo không gọi thời gian của một lượt chạm trần là thời gian hội tụ.
 
 | Kết quả | Claim được phép |
 |---|---|
@@ -286,14 +286,14 @@ còn lại là chênh lệch giữa bản đồ dev và held-out. Với 150 slot
 | Cả phiên | khoảng 10–11 giờ | khoảng 7–8 giờ |
 | Cả phiên, nếu mọi lượt OMPL chạm trần | 12,6 giờ | 8,8 giờ |
 
-Mức này vượt mốc 8 giờ của kế hoạch và trần 9 giờ của controller. Trước khi đăng ký, người dùng được hỏi và chọn **giữ 150
+Mức này vượt mốc 8 giờ của kế hoạch và trần 9 giờ của controller. Trước khi chốt kế hoạch, người dùng được hỏi và chọn **giữ 150
 slot, chia hai phiên** (29/11/2026), thay vì giảm còn 2 planner seed. Thu thập dự kiến kết thúc sau 7,7–8,2 giờ, sát mốc
 ngừng nhận lượt mới (8h15), nên vài slot cuối có thể chạy ở phiên 2.
 
-## 8. Đăng ký held-out trên Kaggle (29/11/2026; đã chạy, kết quả ở mục 9)
+## 8. Chốt kế hoạch held-out trên Kaggle (29/11/2026; đã chạy, kết quả ở mục 9)
 
-- **Biên bản:** `logs/a4_rpbit_ompl_20261129/registration.json` (sha256 `f43ed512…`), viết bằng `write_registration.py`
-  trong cùng thư mục, khi chưa có lượt held-out nào. Biên bản khóa 46 file nguồn: 32 file của S5 (6 file đã sửa cho thí
+- **Bản kế hoạch:** `logs/a4_rpbit_ompl_20261129/registration.json` (sha256 `f43ed512…`), viết bằng `write_registration.py`
+  trong cùng thư mục, khi chưa có lượt held-out nào. Bản kế hoạch khóa 46 file nguồn: 32 file của S5 (6 file đã sửa cho thí
   nghiệm này) và 14 file của planner OMPL, worker replay, hai bản vá OMPL cùng script áp vá.
 - **Cấu hình:** `configs/a4_rpbitstar_v1_ompl_kaggle.json` (sha256 `13a8e7d1…`).
 - **Bộ điều khiển:** `kaggle_a4_rpbit/ompl.py`; từ chối chạy nếu một hash lệch.
@@ -310,7 +310,7 @@ ngừng nhận lượt mới (8h15), nên vài slot cuối có thể chạy ở 
 trước, không chạy lại lượt đã bắt đầu và giữ các verdict đã ghi. Vì controller kiểm thư viện hệ thống và môi trường Python,
 phiên 2 cần cùng Environment Kaggle. Báo cáo ghi CPU của từng phiên và các block bị tách; mọi cặp của chúng đều được giữ.
 
-**Các đăng ký đã dùng.** Năm held-out A5 và lưới (S1–S5) được đánh dấu `spent`. Mọi hash nguồn mà chúng khóa đều trùng blob
+**Các bản kế hoạch đã dùng.** Năm held-out A5 và lưới (S1–S5) được đánh dấu `spent`. Mọi hash nguồn mà chúng khóa đều trùng blob
 tại commit tương ứng (`245f712`, `8a02b01`, `b432f0c`, `f268177`, `f9e84aa`). So với S5, chỉ 6 file nêu ở mục 4 thay đổi.
 
 **Chạy thử trên Windows** (không phải bằng chứng; chi tiết trong `seen_before_registration.txt`):
@@ -356,7 +356,7 @@ mục báo cáo A3 (28–30/9/2026) không đọc được; chúng có trước 
   nhanh, 450 verdict nghiêm ngặt, log và báo cáo. Trong bốn file bị thay, ba file ghi trạng thái, phần cứng và tài nguyên;
   `manifest.json` chỉ thêm một mục vào `sessions`. Biên bản chạy, các cổng và `linux_runtime.tar` trùng ở hai phiên. Không
   block nào bị tách (0/150).
-- Biên bản chạy ghi lúc 17:09:26 UTC ngày 29/11, trước lượt held-out đầu tiên (17:12:46). Biên bản đăng ký, cấu hình và
+- Biên bản chạy ghi lúc 17:09:26 UTC ngày 29/11, trước lượt held-out đầu tiên (17:12:46). Bản kế hoạch, cấu hình và
   cả 46 file nguồn trùng blob của commit `0a6eadd`. Hash của các pha và binary Linux trùng ở mọi chỗ ghi.
 - Báo cáo dựng lại trên máy cục bộ bằng công cụ của commit `0a6eadd` trùng báo cáo Kaggle ở mọi giá trị, chỉ khác đường
   dẫn thư mục. Một chương trình riêng, không dùng mã dự án, ra cùng chín kết cục: giá trị điểm trùng, các cận chỉ lệch do
@@ -367,9 +367,9 @@ mục báo cáo A3 (28–30/9/2026) không đọc được; chúng có trước 
   `C:\Users\Long\Downloads\notebooka041f3f556_session2_output`; dữ liệu phiên 1 nằm cạnh đó, trong
   `notebooka041f3f556_output`.
 
-**Kết quả theo luật đã đăng ký** (RP-BIT* trừ baseline; trong ngoặc là cận một phía 95%). Tiêu chí 1 **đạt** và cả chín
+**Kết quả theo luật đã chốt** (RP-BIT* trừ baseline; trong ngoặc là cận một phía 95%). Tiêu chí 1 **đạt** và cả chín
 so sánh là **W**, nên kết quả là **`joint_claim`**: RP-BIT* dừng sớm hơn mọi baseline lấy mẫu trong S6, chất lượng không
-kém, theo luật dừng và trần 20 s đã đăng ký.
+kém, theo luật dừng và trần 20 s đã chốt.
 
 RP-BIT* mất trung bình **0,831 s** (trung vị 0,781, tối đa 2,135). RP-BIT* và cả chín baseline đều đạt PSR 150/150, nên
 ΔPSR = 0. RP-BIT* dừng sớm hơn ở 150/150 cặp của mọi so sánh. Cột "Chạm trần" đếm các lượt dừng vì `TIME_BUDGET`.
@@ -405,7 +405,7 @@ trong ngoặc khi ít hơn 150. Mọi ô khớp `report.json`; luật không ch�
   RP-BIT* mới có đường an toàn ở 136/150 slot, còn bốn nhánh đầu trong bảng đã có ở cả 150.
 - **Khoảng cách chất lượng thu hẹp nhanh.** Ở 1 s, RP-BIT* chỉ tốt hơn `sem_refine_l33` 0,013% và `ompl_bit_l33_refine`
   0,036%. Từ 5 s, chênh lệch với hai nhánh này không quá 0,004%. Khi nêu tỉ số 4,41 hoặc 6,77 lần, paper phải nói rõ đó
-  là thời gian **dừng** theo luật đã đăng ký.
+  là thời gian **dừng** theo luật đã chốt.
 
 **Đọc kết quả:**
 - **Có refine thì chất lượng ngang nhau.** Với năm nhánh có refine, |d| ≤ 0,004% và cận trên lớn nhất là +0,010%, nên ưu
@@ -462,7 +462,7 @@ ghép cặp; chữ đậm là giá trị tốt nhất trước khi làm tròn; b
 Dòng SEM-RRT* chỉ tính trên 149 đường hợp lệ, nên APL, PRI, STI và Time của nó **không so trực tiếp được** với các dòng
 khác.
 
-**So với dự đoán ghi trước** (mục 8 và biên bản đăng ký):
+**So với dự đoán ghi trước** (mục 8 và bản kế hoạch):
 - **Đúng:** tiêu chí 1 đạt và cả chín kết cục là W. RP-BIT* có PSR 150/150 và mất 0,831 s (dự đoán 0,75–0,9 s). Các nhánh
   có refine ngang RP-BIT* trong khoảng 0,05%. d của BIT*, Informed RRT* và AIT* gốc nằm trong khoảng đã nêu. Tỉ số thời
   gian của ABIT* gốc, AIT* (cả hai bản), Informed RRT* gốc, `sem_refine_l33` và lưới cũng vậy.
@@ -473,7 +473,7 @@ khác.
 - **Thời gian:** hai phiên mất 11,15 giờ (dự đoán 10–11), trong đó thu thập 6,84 giờ (6,3–6,8). Mọi block đều chạy xong ở
   phiên 1.
 
-**Giới hạn.** Kết quả nói về thời gian dừng theo luật và trần đã đăng ký, trên địa hình tổng hợp và một loại CPU Kaggle.
+**Giới hạn.** Kết quả nói về thời gian dừng theo luật và trần đã chốt, trên địa hình tổng hợp và một loại CPU Kaggle.
 Baseline dùng tham số mặc định hoặc cấu hình có sẵn và không được tinh chỉnh. Các nhánh OMPL dùng bộ lấy mẫu mạnh hơn mặc
 định của OMPL, chung C2 với RP-BIT* và chung C3 ở bản refine (mục 2); trên held-out chúng chỉ được validate nhanh. PUTN
 không thuộc S6; S4 được báo cáo riêng, kể cả tiêu chí APL không đạt.

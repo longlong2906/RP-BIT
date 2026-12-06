@@ -3,13 +3,13 @@
 A5 là A4 (`docs/A4_RP_BITSTAR.md`) được làm nhanh hơn mà không đổi hàm mục tiêu, các cận dưới, sampler, miền an
 toàn hay bước tinh chỉnh. Tài liệu này mô tả bốn cơ chế thêm vào, lập luận đúng đắn, cách chạy và kết quả trên các
 bản đồ dev **đã thấy**. Kế hoạch được duyệt ngày 21/11/2026. Thiết kế của C3 và C4 đã đổi sau probe 1 (mục 6.2);
-người dùng chấp nhận thay đổi đó cùng ngày. Held-out trên Kaggle được đăng ký ngày 22/11/2026 (mục 6.10) và đã chạy:
+người dùng chấp nhận thay đổi đó cùng ngày. Held-out trên Kaggle được chốt kế hoạch ngày 22/11/2026 (mục 6.10) và đã chạy:
 nhánh chính đạt cả bốn tiêu chí, SEM / A5 = 6,20 (mục 6.11). Held-out thứ hai, trần 10 s, chỉ A5 và SEM-RRT*,
-cũng đạt cả ba tiêu chí đã đăng ký: SEM / A5 = 5,33 (mục 6.14). Ablation giai thừa 2⁴ (đăng ký ở mục 6.13) đã chạy:
+cũng đạt cả ba tiêu chí đã chốt: SEM / A5 = 5,33 (mục 6.14). Ablation giai thừa 2⁴ (kế hoạch ở mục 6.13) đã chạy:
 cả bốn cơ chế đều giảm Time mà không làm kém chất lượng; phần Shapley của C1, C2, C3, C4 là 46%, 34%, 13% và 7%
-(mục 6.15). Held-out so A5 với SEM-RRT* và PUTN ở trần 20 s (đăng ký ở mục 6.16) **không đạt**: 2a chỉ đạt 8/10 vì A5
+(mục 6.15). Held-out so A5 với SEM-RRT* và PUTN ở trần 20 s (kế hoạch ở mục 6.16) **không đạt**: 2a chỉ đạt 8/10 vì A5
 đi đường dài hơn SEM-RRT* (APL gộp +1,72%, cận trên +4,13%), dù tiêu chí 1 và 3 đạt (mục 6.17). Held-out tắt risk
-potential (đăng ký ở mục 6.18) cho kết cục H ở cả ba so sánh: tắt potential thì RP-BIT* dừng muộn hơn 1,56–1,94 lần và
+potential (kế hoạch ở mục 6.18) cho kết cục H ở cả ba so sánh: tắt potential thì RP-BIT* dừng muộn hơn 1,56–1,94 lần và
 cấu hình nền muộn hơn 3,06 lần, chất lượng không kém. Bảng J ở cùng mốc thời gian không khớp, nên chỉ được viết "dừng
 sớm hơn" (mục 6.19).
 
@@ -270,13 +270,13 @@ dev đầy đủ.
 | A5 đầy đủ, W = 1 000 | 75/75 | 36,425 | 3,9092 | 5 | 0,211 | 12,45 | 75/75 | 151,447 | +0,059% [+0,106%] | 9 |
 
 "SEM / nhánh" là Time trung bình của SEM chia Time trung bình của nhánh trên 75 cặp. Cận trên là bootstrap phân cấp
-map → seed (20 000 lần, một phía 95%) và chỉ có cho các tương phản đã đăng ký.
+map → seed (20 000 lần, một phía 95%) và chỉ có cho các tương phản đã chốt.
 
 Nhánh chính theo từng họ (Time của SEM / Time của A5): `traversable_hill` 3,91; `narrow_passage` 4,58;
 `ridge_pass` 5,47; `mixed_obstacles` 7,29; `rolling_terrain` 9,70. A5 nhanh hơn SEM ở 74/75 cặp; cặp còn lại là
 `rolling_terrain_41001` seed 416003 (0,434 s so với 0,425 s).
 
-### 6.5 Ba tiêu chí đã đăng ký trong kế hoạch, chấm trên nhánh chính
+### 6.5 Ba tiêu chí đã chốt trong kế hoạch, chấm trên nhánh chính
 
 | Tiêu chí | Kết quả | Kết luận |
 |---|---|---|
@@ -290,7 +290,7 @@ Không tiêu chí hay tham số nào bị đổi sau khi xem số liệu dev.
 
 ### 6.6 Đóng góp của từng cơ chế
 
-Tương phản đã đăng ký, mỗi bậc so với bậc trước (cận trên 95% trong ngoặc):
+Tương phản đã chốt, mỗi bậc so với bậc trước (cận trên 95% trong ngoặc):
 
 | Cơ chế | ΔTime (s) | ΔJ₃₀ gộp | Ghi chú |
 |---|---:|---:|---|
@@ -458,9 +458,9 @@ Người dùng duyệt hai thay đổi vào mã dùng chung ngày 21/11/2026. C�
 - Số "tiền xử lý" của SEM-RRT* và A4 trong mọi báo cáo trước ngày này còn gồm các khoản khởi động nói trên, nên không
   so trực tiếp được với các lượt sau.
 
-### 6.10 Đăng ký held-out trên Kaggle (22/11/2026; đã chạy, kết quả ở 6.11)
+### 6.10 Chốt kế hoạch held-out trên Kaggle (22/11/2026; đã chạy, kết quả ở 6.11)
 
-Biên bản: `logs/a4_rpbit_a5_heldout_20261122/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_kaggle.json`.
+Bản kế hoạch: `logs/a4_rpbit_a5_heldout_20261122/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_kaggle.json`.
 Quyết định của người dùng: giữ A5 đầy đủ làm nhánh chính, trần 20 s, chạy trên Kaggle, Time là thời gian solve còn
 phần trước solve chỉ báo kèm; giữ nhánh C1 + C2; tiêu chí 1 không đòi PSR 250/250; giữ ngưỡng tốc độ 5.
 
@@ -478,7 +478,7 @@ Bốn tiêu chí, chấm trên nhánh chính bằng `tools/analyze_rp_bit.py` v�
 3. Tốc độ: Time trung bình SEM / A5 ≥ 5 và A5 nhanh hơn ở ≥ 90% số cặp (chỉ thời gian solve).
 
 `tools/analyze_rp_bit_a5.py` chạy lại trên dev lần 3 cho đúng mọi số của script chẩn đoán dev (0 sai khác) và kết luận
-"đạt cả bốn". Biên bản ghi hash của cấu hình, từng pha và 26 file nguồn; bộ điều khiển Kaggle (`kaggle_a4_rpbit/a5.py`)
+"đạt cả bốn". Bản kế hoạch ghi hash của cấu hình, từng pha và 26 file nguồn; bộ điều khiển Kaggle (`kaggle_a4_rpbit/a5.py`)
 từ chối chạy nếu một hash lệch. Dự đoán ghi trước: tiêu chí 3 có thể sát ngưỡng, vì trên các held-out Kaggle trước tỉ
 số SEM / A4 thấp hơn dev (1,57 và 1,49 so với 1,90); nếu A5 hụt cùng tỉ lệ, tỉ số khoảng 5,1–5,2.
 
@@ -492,8 +492,8 @@ số SEM / A4 thấp hơn dev (1,57 và 1,49 so với 1,90); nếu A5 hụt cùn
   correctness. SEM Python và C++ trùng từng bit 10/10.
 - Held-out: 1 000/1 000 lượt, mỗi lượt bắt đầu đúng một lần, tất cả trên CPU 0 và không lúc nào hai lượt chạy cùng
   nhau; 0 lỗi correctness. Validate nghiêm ngặt mọi snapshot của nhánh chính: 250/250 đạt.
-- Biên bản thay đổi ghi lúc 19:17:08, trước lượt held-out đầu tiên (19:20:30). Hash của biên bản đăng ký
-  (`649343fd…`), của config, từng pha và binary Linux trùng nhau ở mọi chỗ ghi; 26 file nguồn đã đăng ký trùng với cây
+- Biên bản thay đổi ghi lúc 19:17:08, trước lượt held-out đầu tiên (19:20:30). Hash của bản kế hoạch
+  (`649343fd…`), của config, từng pha và binary Linux trùng nhau ở mọi chỗ ghi; 26 file nguồn trong bản kế hoạch trùng với cây
   làm việc.
 - Báo cáo dựng lại trên máy cục bộ bằng `tools/analyze_rp_bit.py` và `tools/analyze_rp_bit_a5.py` trùng báo cáo Kaggle
   ở mọi khóa, chỉ khác đường dẫn thư mục (`logs/a4_rpbit_a5_heldout_20261122/heldout_receipt.json`).
@@ -501,7 +501,7 @@ số SEM / A4 thấp hơn dev (1,57 và 1,49 so với 1,90); nếu A5 hụt cùn
   `TABLE2_STYLE.md`); verdict ở `results/a4_rpbit_a5_kaggle_20261122/`. Kho trial thô 2,65 GB chỉ nằm trong
   `C:\Users\Long\Downloads\notebook48a9ab731c_output`.
 
-**Bốn tiêu chí đã đăng ký** (nhánh chính `a5_rpbit_l33_w4000`; trong ngoặc là cận trên một phía 95%):
+**Bốn tiêu chí đã chốt** (nhánh chính `a5_rpbit_l33_w4000`; trong ngoặc là cận trên một phía 95%):
 
 | Tiêu chí | Số liệu | Kết luận |
 |---|---|---|
@@ -564,7 +564,7 @@ gốc (100 lượt cho một bài toán).
 - Nhánh eager chậm hơn nhánh chính (1,025 so với 0,790 s) với J₃₀ gần bằng A4 (+0,035%), như dự đoán.
 
 **Đọc kết quả.**
-- **Tỉ số 6,20 là tỉ số của hai trung bình** (đúng tiêu chí đã đăng ký) và chịu ảnh hưởng của các lượt SEM dài. Tỉ số
+- **Tỉ số 6,20 là tỉ số của hai trung bình** (đúng tiêu chí đã chốt) và chịu ảnh hưởng của các lượt SEM dài. Tỉ số
   hai trung vị là 4,92, trung bình nhân của tỉ số từng cặp là 5,00, bỏ 25 lượt SEM dài nhất còn 4,94. Hai lượt SEM chạm
   trần 20 s (`mixed_obstacles`) làm SEM có lợi; bỏ hai cặp đó tỉ số là 6,07.
 - **Chất lượng so với SEM:** APL −0,52% [−0,38%], PRI −0,03% [+0,21%], ΔJ₃₀ −0,92 [−0,78], STI gộp 0,0047 so với 0,078.
@@ -583,9 +583,9 @@ gốc (100 lượt cho một bài toán).
 - Held-out này đã dùng: không chạy lại, không thêm seed, không gộp với các held-out trước; Time trên Kaggle không so
   với số đo trên Windows.
 
-### 6.12 Đăng ký held-out thứ hai trên Kaggle: chỉ A5 và SEM-RRT*, trần 10 s (22/11/2026; đã chạy, kết quả ở 6.14)
+### 6.12 Chốt kế hoạch held-out thứ hai trên Kaggle: chỉ A5 và SEM-RRT*, trần 10 s (22/11/2026; đã chạy, kết quả ở 6.14)
 
-Biên bản: `logs/a4_rpbit_a5_10s_20261122/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_10s_kaggle.json`.
+Bản kế hoạch: `logs/a4_rpbit_a5_10s_20261122/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_10s_kaggle.json`.
 Người dùng yêu cầu sau khi xem kết quả 6.11. Họ chọn trần 10 s, chỉ chạy hai phương pháp, dùng seed mới, và giữ
 tiêu chí 1, 2a, 3 với ngưỡng cũ. Không chạy A4 nên không chấm 2b.
 
@@ -598,7 +598,7 @@ tiêu chí 1, 2a, 3 với ngưỡng cũ. Không chạy A4 nên không chấm 2b.
 | Chấm | `tools/analyze_rp_bit.py` và `tools/analyze_rp_bit_a5_sem.py`: tiêu chí 1, 2a, 3 với hàm và ngưỡng của `tools/analyze_rp_bit_a5.py` |
 
 Trên dữ liệu 20 s của mục 6.11, công cụ chấm mới cho đúng các tiêu chí 1, 2a, 3 và mục thời gian của SEM và A5 như
-công cụ cũ. Biên bản ghi hash của cấu hình, từng pha và 27 file nguồn: 26 file của 6.10, không đổi, cộng công cụ
+công cụ cũ. Bản kế hoạch ghi hash của cấu hình, từng pha và 27 file nguồn: 26 file của 6.10, không đổi, cộng công cụ
 chấm mới. Bộ điều khiển là `kaggle_a4_rpbit/a5_10s.py`.
 
 Dự đoán ghi trước, tính từ 6.11:
@@ -608,9 +608,9 @@ Dự đoán ghi trước, tính từ 6.11:
 - Kiểm tra dễ trượt nhất trong 2a là `pri_target_lower`. Ở 20 s, chênh lệch PRI gộp là −0,03%, khoảng tin cậy 95% là
   [−0,31%; +0,26%].
 
-### 6.13 Đăng ký ablation trên Kaggle: giai thừa 2⁴ của C1–C4, cạnh SEM-RRT* (22/11/2026; đã chạy, kết quả ở 6.15)
+### 6.13 Chốt kế hoạch ablation trên Kaggle: giai thừa 2⁴ của C1–C4, cạnh SEM-RRT* (22/11/2026; đã chạy, kết quả ở 6.15)
 
-Biên bản: `logs/a4_rpbit_a5_ablation_20261122/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_ablation_kaggle.json`.
+Bản kế hoạch: `logs/a4_rpbit_a5_ablation_20261122/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_ablation_kaggle.json`.
 Người dùng chọn giai thừa đầy đủ, chạy trên Kaggle với seed mới và 150 slot, không thêm phần độ nhạy tham số, rồi
 thêm SEM-RRT* làm mốc tham chiếu. Bậc thang ở 6.6 chỉ đo mỗi cơ chế theo một thứ tự trên bản đồ đã thấy; giai thừa
 đo mọi tổ hợp.
@@ -651,16 +651,16 @@ Chạy thử trên Windows (không phải bằng chứng):
   Python và C++ trùng từng bit 10/10.
 - Held-out: 500/500 lượt, mỗi lượt bắt đầu đúng một lần, tất cả trên CPU 0 và không lúc nào hai lượt chạy cùng nhau;
   0 lỗi correctness. Validate nghiêm ngặt mọi snapshot của nhánh chính: 250/250 đạt.
-- Biên bản thay đổi ghi lúc 14:48:23, trước lượt held-out đầu tiên (14:51:56). Hash của biên bản đăng ký
+- Biên bản thay đổi ghi lúc 14:48:23, trước lượt held-out đầu tiên (14:51:56). Hash của bản kế hoạch
   (`c4590467…`), của config, từng pha và binary Linux trùng nhau ở mọi chỗ ghi; binary Linux trùng với lần 20 s; 27 file
-  nguồn đã đăng ký trùng với cây làm việc.
+  nguồn trong bản kế hoạch trùng với cây làm việc.
 - Báo cáo dựng lại trên máy cục bộ bằng `tools/analyze_rp_bit.py` và `tools/analyze_rp_bit_a5_sem.py` trùng báo cáo
   Kaggle ở mọi khóa, chỉ khác đường dẫn thư mục (`logs/a4_rpbit_a5_10s_20261122/heldout_receipt.json`).
 - Báo cáo đầy đủ ở `reports/a4_rpbit_a5_10s_kaggle_20261122/heldout_a5_10s/` (`REPORT.md`, `A5_VERDICT.md`,
   `TABLE2_STYLE.md`); verdict ở `results/a4_rpbit_a5_10s_kaggle_20261122/`. Kho trial thô 2,10 GB chỉ nằm trong
   `C:\Users\Long\Downloads\notebook4b027d69a4_output`.
 
-**Ba tiêu chí đã đăng ký** (nhánh chính `a5_rpbit_l33_w4000`; trong ngoặc là cận trên một phía 95%):
+**Ba tiêu chí đã chốt** (nhánh chính `a5_rpbit_l33_w4000`; trong ngoặc là cận trên một phía 95%):
 
 | Tiêu chí | Số liệu | Kết luận |
 |---|---|---|
@@ -711,7 +711,7 @@ kém hơn (3,32 so với 3,22). Trên 48 cặp chung, A5 tốt hơn: 3,18 so v�
 - Tính cả phần trước solve, tỉ số là 4,39 (chỉ báo kèm, không chấm).
 
 **Đọc kết quả.**
-- **Tỉ số 5,33 là tỉ số của hai trung bình** (đúng tiêu chí đã đăng ký):
+- **Tỉ số 5,33 là tỉ số của hai trung bình** (đúng tiêu chí đã chốt):
   - tỉ số hai trung vị là 5,50;
   - trung vị của tỉ số từng cặp là 5,17;
   - trung bình nhân của tỉ số từng cặp là 4,91.
@@ -750,9 +750,9 @@ kém hơn (3,32 so với 3,22). Trên 48 cặp chung, A5 tốt hơn: 3,18 so v�
   từng bit 10/10.
 - Held-out: 2 550/2 550 lượt, mỗi lượt bắt đầu đúng một lần, tất cả trên CPU 0 và không lúc nào hai lượt chạy cùng
   nhau; 0 lỗi correctness. Validate nghiêm ngặt mọi snapshot của ô 1111: 150/150 đạt.
-- Biên bản thay đổi ghi lúc 17:30:18, trước lượt held-out đầu tiên (17:32:50). Hash của biên bản đăng ký
+- Biên bản thay đổi ghi lúc 17:30:18, trước lượt held-out đầu tiên (17:32:50). Hash của bản kế hoạch
   (`75b0df42…`), của config, từng pha và binary Linux trùng nhau ở mọi chỗ ghi; binary Linux trùng với hai lần trước;
-  27 file nguồn đã đăng ký trùng với cây làm việc.
+  27 file nguồn trong bản kế hoạch trùng với cây làm việc.
 - Báo cáo dựng lại trên máy cục bộ bằng `tools/analyze_rp_bit.py` và `tools/analyze_rp_bit_a5_ablation.py` trùng báo
   cáo Kaggle ở mọi khóa, trừ đường dẫn thư mục và chữ số cuối của vài ước lượng trên log Time (lệch lớn nhất 6·10⁻¹⁷,
   do hàm log của Windows và Linux). Ba file của mỗi trial mà công cụ ablation cần (`path_xy.csv`, `worker.json`,
@@ -775,7 +775,7 @@ khác C2 có đường cuối trùng từng byte (`path_xy.csv`), không cặp n
 | C4 | −0,109 [−0,043] | −0,107 | 6,7% | −0,108 | −0,097 | −0,003% [+0,001%] | có | có |
 
 "Bỏ khỏi A5" là T(1111) − T(1111 bỏ Ci); "Thêm vào A4" là T(0000 thêm Ci) − T(0000). Âm nghĩa là có Ci thì nhanh hơn.
-Theo luật đọc đã đăng ký, cả bốn cơ chế đều giảm Time và không làm kém chất lượng.
+Theo luật đọc đã chốt, cả bốn cơ chế đều giảm Time và không làm kém chất lượng.
 
 **Tương tác** (hiệu ứng của Ci khi Cj bật trừ khi Cj tắt, giây; khoảng 95%). Dương nghĩa là Ci tiết kiệm ít hơn khi Cj
 đã bật:
@@ -842,7 +842,7 @@ APL của SEM trên `mixed_obstacles` tính trên 28 đường còn các ô trê
 (−0,28%), không phải gần 1 m như bảng gợi ý. Trên `ridge_pass`, ô 1111 dài hơn SEM thật (+0,04 m, +0,10%) nhưng PRI
 thấp hơn 1,06%.
 
-**So với kỳ vọng ghi trước** (biên bản đăng ký, `stated_expectation`):
+**So với kỳ vọng ghi trước** (bản kế hoạch, `stated_expectation`):
 - C1 có phần Shapley lớn nhất (45,8%) và ΔJ₃₀ +0,004%: đúng.
 - C2 không đổi đường cuối nào (1 200/1 200 cặp): đúng.
 - C3 giảm Time chủ yếu khi C1 tắt: thêm vào A4 −0,345 s, bỏ khỏi A5 chỉ −0,059 s; C1 × C3 dương. Đúng. Bậc thang ở 6.6
@@ -877,9 +877,9 @@ thấp hơn 1,06%.
 - Held-out này đã dùng: không chạy lại, không thêm seed, không gộp với các held-out trước; Time trên Kaggle không so
   với số đo trên Windows.
 
-### 6.16 Đăng ký held-out trên Kaggle: A5 so với SEM-RRT* và PUTN, trần 20 s (23/11/2026; đã chạy, kết quả ở 6.17)
+### 6.16 Chốt kế hoạch held-out trên Kaggle: A5 so với SEM-RRT* và PUTN, trần 20 s (23/11/2026; đã chạy, kết quả ở 6.17)
 
-Biên bản: `logs/a4_rpbit_a5_putn_20261123/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_putn_kaggle.json`.
+Bản kế hoạch: `logs/a4_rpbit_a5_putn_20261123/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_putn_kaggle.json`.
 Người dùng yêu cầu sau ablation (6.15): so A5 với SEM-RRT* và PUTN, trần 20 s mỗi lượt. Trong hộp thoại, người dùng
 chọn: giữ cả hai nhánh PUTN của held-out PUTN (`docs/A4_RP_BITSTAR.md` mục 6.11); không chạy A4; A5 so với từng nhánh
 PUTN chấm bằng 10 tiêu chí mục 5.3, như A4 so với PUTN.
@@ -895,11 +895,11 @@ PUTN chấm bằng 10 tiêu chí mục 5.3, như A4 so với PUTN.
 Cách chấm:
 - So với SEM-RRT*: tiêu chí 1, 2a, 3 với ngưỡng cũ, như 6.12. Không chạy A4 nên không chấm 2b. Kết luận A5 so với
   SEM chỉ đúng khi cả ba đạt.
-- So với từng nhánh PUTN: 10 tiêu chí mục 5.3 trên tương phản đã đăng ký. Báo số tiêu chí đạt và tên tiêu chí trượt
+- So với từng nhánh PUTN: 10 tiêu chí mục 5.3 trên tương phản đã chốt. Báo số tiêu chí đạt và tên tiêu chí trượt
   cho từng nhánh, không có kết luận đạt/trượt chung. `putn_slope35` − `putn_source` chỉ mô tả.
 
-Biên bản ghi hash của cấu hình, từng pha và 34 file nguồn: 26 file của 6.10 (không đổi), 7 file của bản port PUTN
-(không đổi từ held-out PUTN, commit 53c18bb) và công cụ chấm mới. `tools/analyze_rp_bit_a5_sem.py` đã bị hai biên bản
+Bản kế hoạch ghi hash của cấu hình, từng pha và 34 file nguồn: 26 file của 6.10 (không đổi), 7 file của bản port PUTN
+(không đổi từ held-out PUTN, commit 53c18bb) và công cụ chấm mới. `tools/analyze_rp_bit_a5_sem.py` đã bị hai bản kế hoạch
 trước khóa và chỉ nhận SEM cạnh A5, nên công cụ mới dùng lại hàm, ngưỡng và phần Markdown của nó. Bộ điều khiển là
 `kaggle_a4_rpbit/a5_putn.py`.
 
@@ -932,7 +932,7 @@ cáo cùng các held-out đạt, không được bỏ đi.
   hoặc PUTN, giống lần chạy thử ở 6.16; mọi lượt A5 đều thành công, 0 lỗi correctness. SEM Python và C++ trùng 10/10.
 - Held-out: đủ 1 000/1 000 verdict, 0 lỗi correctness, 850 lượt thành công. Mỗi lượt bắt đầu đúng một lần trên CPU 0,
   không lúc nào hai lượt chạy cùng nhau. A5 được validate nghiêm ngặt 250/250.
-- Biên bản chạy ghi lúc 11:02:13 UTC, trước lượt held-out đầu tiên (11:04:44). Biên bản đăng ký (`cb4218e5…`), cấu hình và
+- Biên bản chạy ghi lúc 11:02:13 UTC, trước lượt held-out đầu tiên (11:04:44). Bản kế hoạch (`cb4218e5…`), cấu hình và
   cả 34 file nguồn trùng blob của commit `f268177`. Binary Linux trùng ở mọi chỗ ghi, và trùng binary của các lần 6.11,
   6.14 và 6.15.
 - Output gốc không còn trong Downloads nên được tải lại từ Kaggle ngày 30/11/2026; checksum khớp. Báo cáo dựng lại trên
@@ -942,7 +942,7 @@ cáo cùng các held-out đạt, không được bỏ đi.
   `TABLE2_STYLE.md`). Chúng chỉ có trên máy. Kho trial thô 2,83 GB nằm trong
   `C:\Users\Long\Downloads\notebook3793b3511b_output`.
 
-**Ba tiêu chí đã đăng ký** (A5 so với SEM-RRT*; trong ngoặc là cận trên một phía 95%):
+**Ba tiêu chí đã chốt** (A5 so với SEM-RRT*; trong ngoặc là cận trên một phía 95%):
 
 | Tiêu chí | Số liệu | Kết luận |
 |---|---|---|
@@ -991,7 +991,7 @@ không đổi kết luận và không được dùng để lập luận rằng A
 - Cả 250 lượt SEM-RRT* và cả 250 lượt A5 đều dừng do hội tụ.
 
 **A5 so với từng nhánh PUTN** (A5 − PUTN; trong ngoặc là cận trên một phía 95%). Chỉ tính trên các cặp cùng an toàn, và
-theo luật đã đăng ký thì **không có kết luận đạt/trượt chung**:
+theo luật đã chốt thì **không có kết luận đạt/trượt chung**:
 
 | Nhánh | PSR PUTN | Cặp | ΔAPL gộp | ΔPRI gộp | ΔJ₃₀ | PUTN / A5 (solve) | Đạt |
 |---|---:|---:|---|---|---|---:|---:|
@@ -1039,9 +1039,9 @@ số này với hai hàng đầu**; hãy dùng bảng ghép cặp ở trên.
 - **Sai:** dự đoán `pri_target_lower` dễ trượt nhất, nhưng tiêu chí này đạt. **Hai kiểm tra APL bị trượt thì không được dự
   đoán.** Tỉ số thời gian 5,13 thấp hơn khoảng 5,3–6,3 đã nêu, dù vẫn trên ngưỡng 5.
 
-### 6.18 Đăng ký held-out trên Kaggle: tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s (02/12/2026; đã chạy, kết quả ở 6.19)
+### 6.18 Chốt kế hoạch held-out trên Kaggle: tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s (02/12/2026; đã chạy, kết quả ở 6.19)
 
-Biên bản: `logs/a4_rpbit_a5_potential_20261202/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_potential_kaggle.json`.
+Bản kế hoạch: `logs/a4_rpbit_a5_potential_20261202/registration.json`, cấu hình `configs/a4_rpbitstar_v1_a5_potential_kaggle.json`.
 Mục đích: tiểu mục H của paper (thành phần lõi) mới có một held-out tách riêng tác dụng của risk potential, là bộ ngày
 16/11 trên cấu hình nền, chạy 4 làn song song. Bộ này đo lại tác dụng đó **khi các cơ chế tăng tốc đang bật**, chạy 1 làn
 như S1–S6. Kế hoạch được người dùng duyệt ngày 02/12. Sau phản biện độc lập, người dùng chọn thêm hai ràng buộc: d phải
@@ -1133,7 +1133,7 @@ lượng", **không** phải "đạt cùng chất lượng sớm hơn". Dự đo
 - Held-out: đủ 1 050/1 050 verdict, 0 lỗi correctness, 1 045 lượt thành công. Năm lượt hỏng đều của SEM-RRT*
   (`missing_sem_support` trên `mixed_obstacles`). Mỗi lượt bắt đầu đúng một lần trên CPU 0 và thoát mã 0; không lúc nào
   hai lượt chạy cùng nhau. Ba nhánh A5 được validate nghiêm ngặt 150/150 mỗi nhánh.
-- Biên bản chạy ghi lúc 19:28:38 UTC, trước lượt held-out đầu tiên (19:32:15). Biên bản đăng ký (`2be6f2ea…`), cấu hình
+- Biên bản chạy ghi lúc 19:28:38 UTC, trước lượt held-out đầu tiên (19:32:15). Bản kế hoạch (`2be6f2ea…`), cấu hình
   và cả 47 file nguồn trùng blob của commit `e4cc58e`. Commit này được tạo sau lượt chạy (04/12), từ các file trùng từng
   byte với gói đã giao. Binary Linux trùng ở mọi chỗ ghi.
 - Báo cáo dựng lại trên máy bằng công cụ của chính commit `e4cc58e`, với đúng lệnh Kaggle đã ghi, trùng báo cáo Kaggle ở
@@ -1143,7 +1143,7 @@ lượng", **không** phải "đạt cùng chất lượng sớm hơn". Dự đo
   (gồm `TABLE2_STYLE.md`). Chúng chỉ có trên máy. Kho trial thô 2,36 GB nằm trong
   `C:\Users\Long\Downloads\notebook9eefa54a4d_output`.
 
-**Bốn so sánh đã đăng ký** (A trừ B; cận một phía 95%, bootstrap bản đồ → seed 20 000 lần). PSR là 150/150 ở mọi nhánh
+**Bốn so sánh đã chốt** (A trừ B; cận một phía 95%, bootstrap bản đồ → seed 20 000 lần). PSR là 150/150 ở mọi nhánh
 RP-BIT* và nền, nên ΔPSR = 0 ở cả bốn.
 
 | So sánh | A / B | Time A / B (s) | B / A: TB; trung vị; TB nhân | A nhanh hơn | Mẫu thật A / B | d₃₀ | d₃₃ | Kết cục |
