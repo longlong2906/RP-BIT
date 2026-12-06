@@ -71,7 +71,7 @@ chứa điểm đó ≤ tan(35°)·(1 − 10⁻⁹). Khi đó mọi tam giác tr
 - Thứ tự kiểm tra và lý do từ chối giữ nguyên. **Quyết định hợp lệ trùng từng cạnh với `SafetyPolicy`.**
 - Chỉ validator của BIT* được thay. `rpRefine` và bước kiểm tra trước khi công bố vẫn dùng `SafetyPolicy` chính xác.
 
-### 2.3 C3 — tinh chỉnh lười (`lazy_refine`) — thiết kế đổi sau probe 1
+### 2.3 C3 — tinh chỉnh có chọn lọc (`lazy_refine`) — thiết kế đổi sau probe 1
 
 A4 gọi `rpRefine` tại mọi ranh giới batch có incumbent mới. Ở A5, incumbent mới của BIT* chỉ được tinh chỉnh và
 công bố khi một trong ba điều sau đúng:
@@ -81,7 +81,7 @@ công bố khi một trong ba điều sau đúng:
 - cửa sổ sẽ đầy ngay tại ranh giới này.
 
 Trường hợp khác incumbent chờ (bộ đếm `refine_deferred`). Nhờ điều thứ ba, lượt chạy không bao giờ dừng trên một
-incumbent chưa tinh chỉnh; nếu lần tinh chỉnh đó hạ J ít nhất ε thì cửa sổ chạy lại. Với ε = 0, tinh chỉnh lười
+incumbent chưa tinh chỉnh; nếu lần tinh chỉnh đó hạ J ít nhất ε thì cửa sổ chạy lại. Với ε = 0, tinh chỉnh có chọn lọc
 trùng từng bit với tinh chỉnh ở mọi ranh giới (có test).
 
 ### 2.4 C4 — nghiệm khởi tạo từ lưới và cận lấy mẫu theo J đã công bố (`seed`) — thiết kế đổi sau probe 1

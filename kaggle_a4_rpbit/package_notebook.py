@@ -284,7 +284,7 @@ held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a
 5 họ × seed bản đồ 111001–111010 × planner seed 1116001–1116005 × 4 phương pháp = **1 000 lượt**.
 
 - A5 chính: A4 thêm C1 (cửa sổ 4 000 mẫu, batch lớn dần), C2 (kiểm tra nhanh độ dốc),
-  C3 (tinh chỉnh lười) và C4 (nghiệm khởi tạo). Nhánh phụ chỉ có C1 + C2.
+  C3 (tinh chỉnh có chọn lọc) và C4 (nghiệm khởi tạo). Nhánh phụ chỉ có C1 + C2.
 - A4 là cấu hình chính đã khóa (λ = 33, M = 20); SEM-RRT* chạy bằng bản C++. Cả bốn tự dừng theo cùng luật
   (chi phí không giảm ít nhất 0,1% qua 4 000 vòng lặp / mẫu), trần **20 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
@@ -320,7 +320,7 @@ held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a
 5 họ × seed bản đồ 121001–121010 × planner seed 1216001–1216005 × 2 phương pháp = **500 lượt**.
 
 - Chỉ hai phương pháp: A5 đầy đủ (C1 cửa sổ 4 000 mẫu với batch lớn dần, C2 kiểm tra nhanh độ dốc,
-  C3 tinh chỉnh lười, C4 nghiệm khởi tạo) và SEM-RRT* chạy bằng bản C++. Cả hai tự dừng theo cùng luật
+  C3 tinh chỉnh có chọn lọc, C4 nghiệm khởi tạo) và SEM-RRT* chạy bằng bản C++. Cả hai tự dừng theo cùng luật
   (chi phí không giảm ít nhất 0,1% qua 4 000 vòng lặp / mẫu), trần **10 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Hai phương pháp không bao giờ chạy cùng
   lúc. Validate (không đo giờ) chạy sau khi thu thập xong, trên 4 lõi.
@@ -356,7 +356,7 @@ held-out, rồi mới chạy thí nghiệm theo bản kế hoạch trong `logs/a
 5 họ × seed bản đồ 131001–131010 × planner seed 1316001–1316003 × 17 phương pháp = **2 550 lượt**.
 
 - 16 ô bật/tắt bốn cơ chế: C1 (cửa sổ 4 000 mẫu với batch lớn dần; tắt = batch 200 mẫu như A4), C2 (kiểm tra
-  nhanh độ dốc), C3 (tinh chỉnh lười), C4 (nghiệm khởi tạo). Ô 0000 là A4, ô 1111 là A5 chính.
+  nhanh độ dốc), C3 (tinh chỉnh có chọn lọc), C4 (nghiệm khởi tạo). Ô 0000 là A4, ô 1111 là A5 chính.
 - SEM-RRT* chạy bằng bản C++ làm mốc tham chiếu. Mọi phương pháp tự dừng theo cùng luật (chi phí không giảm ít nhất
   0,1% qua 4 000 vòng lặp / mẫu), trần **20 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
@@ -392,7 +392,7 @@ Notebook build lại A5, bản C++ của SEM-RRT* và bản port tĩnh của PUT
 5 họ × seed bản đồ 141001–141010 × planner seed 1416001–1416005 × 4 phương pháp = **1 000 lượt**.
 
 - A5 đầy đủ (C1 cửa sổ 4 000 mẫu với batch lớn dần, C2 kiểm tra nhanh độ dốc, C3 tinh chỉnh
-  lười, C4 nghiệm khởi tạo) là nhánh chính.
+  có chọn lọc, C4 nghiệm khởi tạo) là nhánh chính.
 - SEM-RRT* chạy bằng bản C++. PUTN có hai nhánh: `putn_slope35` (trần dốc của τ = 35°) và `putn_source` (tham số gốc).
 - Mọi phương pháp tự dừng theo cùng luật (chi phí không giảm ít nhất 0,1% qua 4 000 vòng lặp / mẫu), trần **20 s**.
 - Thu thập chạy 1 làn trên CPU 0, mỗi lúc một lượt: một tiến trình, 1 thread. Các phương pháp không bao giờ chạy cùng
