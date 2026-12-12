@@ -11,10 +11,10 @@ trùng từng bit), không phải mã của tác giả SEM-RRT*.
 1. [docs/A5_RP_BITSTAR.md](docs/A5_RP_BITSTAR.md): RP-BIT* bản cuối. Bốn cơ chế tăng tốc (mục 2), cách chạy (mục 5),
    kết quả S1–S4 và S7 (mục 6), hạn chế (mục 7).
 2. [docs/A4_RP_BITSTAR.md](docs/A4_RP_BITSTAR.md): phần lõi mà bản cuối giữ nguyên. Hàm mục tiêu, risk potential, lấy
-   mẫu, luật dừng, RP-Refine (mục 2); held-out đầu tiên S0 (mục 6.6).
+   mẫu, luật dừng, RP-Refine (mục 2); bộ đánh giá (held-out) đầu tiên S0 (mục 6.6).
 3. [docs/RP_LATTICE_BASELINE.md](docs/RP_LATTICE_BASELINE.md) mục 8 (S5) và
    [docs/RP_OMPL_BASELINES.md](docs/RP_OMPL_BASELINES.md) mục 9 (S6).
-4. Bản kế hoạch của từng held-out: `logs/<thí nghiệm>/registration.json`.
+4. Bản kế hoạch của từng bộ đánh giá: `logs/<thí nghiệm>/registration.json`.
 
 `docs/EXPERIMENT_SPEC.md` và `docs/IMPLEMENTATION_PLAN.md` là đặc tả ban đầu của dự án (09/2026), có trước RP-BIT*.
 
@@ -28,7 +28,8 @@ Tài liệu dùng tên nội bộ. Bảng đối chiếu:
 | RP-Refine | `rpRefine` |
 | SEM-RRT* | `sem_native` |
 | Grid + RP-Refine; Seed only | `lattice_safe_l33`; `lattice_c4_l33` |
-| S0–S7 | các held-out trong bảng ở mục "Kết quả held-out" |
+| bộ đánh giá | held-out, pha `heldout_*` |
+| S0–S7 | các bộ đánh giá trong bảng ở mục "Kết quả trên các bộ đánh giá" |
 
 ## RP-BIT* gồm những gì
 
@@ -45,9 +46,9 @@ Tài liệu dùng tên nội bộ. Bảng đối chiếu:
 - **Bốn cơ chế tăng tốc:** đếm cửa sổ hội tụ theo mẫu với lô tăng dần; kiểm tra nhanh độ dốc để bỏ phép tính độ dốc quét
   ở các cạnh chắc chắn đạt (kết luận không đổi); tinh chỉnh có chọn lọc; nghiệm khởi tạo từ lưới cùng cận lấy mẫu theo J đã công bố.
 
-## Kết quả held-out
+## Kết quả trên các bộ đánh giá
 
-Mỗi held-out được chốt kế hoạch trước khi chạy: bản đồ mới sinh từ seed chưa dùng (5 họ địa hình × 10 bản đồ), luật chấm và
+Mỗi bộ đánh giá được chốt kế hoạch trước khi chạy: bản đồ mới sinh từ seed chưa dùng (5 họ địa hình × 10 bản đồ), luật chấm và
 dự đoán ghi sẵn trong bản kế hoạch, chạy một lần trên Kaggle, mỗi lúc một lượt. S1–S7 có 8 900 lượt trên 350 bản đồ, 0 lỗi
 correctness, và RP-BIT* có đường an toàn ở mọi lượt (1 450/1 450).
 
@@ -88,11 +89,11 @@ trung bình nhân của từng cặp (S1–S4, S7). Ở S6, nó dừng sớm hơ
 
 - Mã C++17 (`include/`, `src/`, `apps/`), CMake (`CMakeLists.txt`, `cmake/`) và hai bản vá OMPL (`patches/`).
 - Runner, validator độc lập và công cụ phân tích bằng Python (`tools/`), test (`tests/`), cấu hình (`configs/`).
-- Bộ điều khiển Kaggle của các held-out (`kaggle_a4_rpbit/`) và vài helper dùng chung.
+- Bộ điều khiển Kaggle của các bộ đánh giá (`kaggle_a4_rpbit/`) và vài helper dùng chung.
 - Lock của cấu hình nền và bản kế hoạch của các thí nghiệm (`logs/`). Mã đọc các tệp này, đừng sửa chúng.
 
 Không có trong repo: dependency (tải bằng script bên dưới), bản đồ dev, kết quả thô và báo cáo đầy đủ của các
-held-out. Vì vậy các pha `dev_*` không chạy được từ bản clone. Pha `smoke` và các pha held-out tự sinh bản đồ từ seed.
+bộ đánh giá. Vì vậy các pha `dev_*` không chạy được từ bản clone. Pha `smoke` và các pha đánh giá tự sinh bản đồ từ seed.
 
 ## Build trên Linux x86_64
 
@@ -157,8 +158,8 @@ python -B tools/analyze_rp_bit.py --input results/a4_smoke/smoke --output report
 Trên Windows dùng `build/terrain_benchmark.exe` và `build/libterrain_compare_c.dll`.
 
 Runner chạy mỗi lượt trong một tiến trình riêng và không ghi đè thư mục output đã có. Lượt đã bắt đầu thì không
-bao giờ chạy lại. Pha có tên bắt đầu bằng `heldout` chỉ chạy khi có `--allow-heldout`. Các held-out đã chốt kế hoạch
-trong `configs/` đều đã chạy xong, nên nếu chạy lại thì không còn là held-out.
+bao giờ chạy lại. Pha có tên bắt đầu bằng `heldout` chỉ chạy khi có `--allow-heldout`. Các bộ đánh giá đã chốt kế hoạch
+trong `configs/` đều đã chạy xong, nên nếu chạy lại thì không còn là đánh giá trên bản đồ chưa thấy.
 
 ## License
 
