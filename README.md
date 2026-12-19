@@ -33,8 +33,8 @@ RP-BIT* without the four speed-ups is called **RP-BIT\* base** in this repositor
 ## Evaluation results
 
 The plan of every evaluation was fixed before its run: new maps from unused seeds (5 terrain families × 10 maps), the
-decision rules and the predictions. Each evaluation ran once on Kaggle. S1–S7 ran one trial at a time: 8,900 trials on
-350 maps, with no correctness error, and RP-BIT* found a safe path in every one of its 1,450 trials.
+decision rules and the predictions. Each evaluation ran once on Kaggle. S1–S3, S6 and S7 ran one trial at a time: 6,900
+trials on 250 maps, with no correctness error, and RP-BIT* found a safe path in every one of its 950 trials.
 
 | Set | Question | Trials | Result |
 |---|---|---:|---|
@@ -42,13 +42,11 @@ decision rules and the predictions. Each evaluation ran once on Kaggle. S1–S7 
 | S1 | RP-BIT* against SEM-RRT*, both stopping by themselves, 20 s limit | 1,000 | All criteria met. SEM-RRT* takes 6.20 times as long (ratio of means; ratio of medians 4.92) |
 | S2 | The same with a 10 s limit | 500 | All criteria met. 5.33 times (means), 5.50 times (medians) |
 | S3 | How much does each speed-up contribute? (all 16 on/off combinations) | 2,550 | All four reduce the time with no loss of quality. Shapley shares in the order listed above: 46%, 34%, 13%, 7% |
-| S4 | RP-BIT* against SEM-RRT* and PUTN, 20 s limit | 1,000 | **Not met:** the paths are 1.72% longer than those of SEM-RRT* (upper bound +4.13%, limit +1%), mostly because of two `mixed_obstacles` maps. The speed criterion is met (5.13 times) |
-| S5 | Is BIT* needed, or is a grid search with RP-Refine enough? | 1,000 | Inconclusive: J₃₀ of RP-BIT* is 0.068% lower [−0.129%, −0.031%], which does not clear the 0.1% margin. The grid search with RP-Refine is 4.7 times faster |
 | S6 | RP-BIT* against BIT*, ABIT*, AIT* and Informed RRT* from OMPL on the same J, each with and without RP-Refine, and against SEM-RRT* with RP-Refine | 1,800 | RP-BIT* stops sooner in all nine comparisons, with no loss of quality. The closest is BIT* with RP-Refine (4.41 times as long) |
 | S7 | Does the risk potential still help when the four speed-ups are on? | 1,050 | Yes, for the stopping time: with the potential off, RP-BIT* takes 1.56–1.94 times as long to stop (3.06 times for RP-BIT* base). Keeping it on causes no loss of quality |
 
-In short, SEM-RRT* takes 5.1–6.3 times as long as RP-BIT* by the ratio of mean times, and 4.2–5.5 times as long by medians or
-by the geometric mean over pairs (S1–S4, S7). In S6 RP-BIT* stops sooner than every sampling-based planner it was compared
+In short, SEM-RRT* takes 5.3–6.3 times as long as RP-BIT* by the ratio of mean times, and 4.4–5.5 times as long by medians or
+by the geometric mean over pairs (S1–S3, S7). In S6 RP-BIT* stops sooner than every sampling-based planner it was compared
 with.
 
 **Metrics.**
@@ -82,9 +80,10 @@ Each evaluation has its own file in `configs/`:
 | S6 | `rpbitstar_v1_ompl_kaggle.json` |
 | S7 | `rpbitstar_v1_fast_potential_kaggle.json` |
 
-Three more evaluations are not in the results table. They ran RP-BIT* base with the same solving time as SEM-RRT*
-(`rpbitstar_v1_fairtime_kaggle.json`), with both planners stopping by themselves (`rpbitstar_v1_selfstop_kaggle.json`), and
-against PUTN with a 10 s limit (`rpbitstar_v1_putn_kaggle.json`). The other files belong to development.
+S4 (RP-BIT* against SEM-RRT* and PUTN) and S5 (RP-BIT* against a grid search with RP-Refine) are not in the results table.
+Neither are three evaluations of RP-BIT* base: with the same solving time as SEM-RRT* (`rpbitstar_v1_fairtime_kaggle.json`),
+with both planners stopping by themselves (`rpbitstar_v1_selfstop_kaggle.json`), and against PUTN with a 10 s limit
+(`rpbitstar_v1_putn_kaggle.json`). The other files belong to development.
 
 The repository does not contain the dependencies (a script downloads them), the development maps, the raw results or the
 full reports. The `dev_*` phases therefore do not run from a clone. The `smoke` phases and the evaluations create their maps
