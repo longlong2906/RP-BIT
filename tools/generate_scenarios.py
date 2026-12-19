@@ -8,10 +8,7 @@ from terrain_io import write_map
 from independent_verifier import Oracle
 
 GENERATOR_VERSION="2.0.0"
-ADVANCED_GENERATOR_VERSION="3.0.0"
 SEM_COMPARISON_GENERATOR_VERSION="4.0.0"
-COMBINED_GENERATOR_VERSION="5.0.0"
-CLOUD_GENERATOR_VERSION="6.0.0"
 
 def pilot_geometry(family,seed,width,height):
     """Geometry fixed before observing planner results; witnesses never seed a planner."""
@@ -102,73 +99,6 @@ def generate_pilot(config,output):
     return manifest
 
 
-def generate_advanced(config,output):
-    """Generate the frozen held-out A3-vs-advanced dataset.
-
-    Every declared seed is attempted exactly once. A failed geometric
-    qualification aborts generation and remains visible in the fresh output
-    directory; it is never replaced by a more convenient seed.
-    """
-    p=config["profiles"]["advanced"];model=config["model"]
-    width,height=p["map_extent_m"];spacing=p["grid_spacing_m"]
-    nx=round(width/spacing)+1;ny=round(height/spacing)+1
-    if abs((nx-1)*spacing-width)>1e-9 or abs((ny-1)*spacing-height)>1e-9:
-        raise ValueError("extent must be divisible by spacing")
-    declared_seeds=list(p["map_seeds"])
-    maps=[]
-    for family in p["families"]:
-        for seed in declared_seeds:
-            map_id=f"{family}_{seed}";path=output/(map_id+".t25d")
-            fn,rectangles,definitions,params=pilot_geometry(family,seed,width,height)
-            definitions=[definition for definition in definitions
-                         if definition[0] in config["advanced_benchmark"]["required_query_ids"]]
-            if [definition[0] for definition in definitions] != config["advanced_benchmark"]["required_query_ids"]:
-                raise ValueError(f"advanced query set mismatch: {map_id}")
-            heights=[[fn(i*spacing,j*spacing) for i in range(nx)] for j in range(ny)]
-            meta=write_map(path,heights,spacing=(spacing,spacing),radius=model["robot_radius_m"],margin=model["safety_margin_m"],
-                slope=model["max_slope_deg"],rectangles=rectangles,metadata={"map_id":map_id,"family":family,
-                "generator_version":ADVANCED_GENERATOR_VERSION,"generator_seed":seed,"parameters":params,
-                "dataset_role":"held_out_evaluation","seed_selection":"predeclared_no_replacement_no_planner_results_used"})
-            oracle=Oracle(path);queries=[]
-            for query_id,start,goal,paths,label in definitions:
-                witnesses=[]
-                for index,xy in enumerate(paths):
-                    checked=oracle.validate_path(xy,start,goal)
-                    if not checked["valid"]:
-                        raise ValueError(f"advanced held-out qualification failed without replacement: {map_id}/{query_id}/{index}: {checked}")
-                    witnesses.append({"witness_id":f"w{index}","path_xy":xy,"sha256":digest(xy),"validation":checked})
-                direct=oracle.validate_path([start,goal],start,goal)
-                best=min(witnesses,key=lambda witness:witness["validation"]["cost_terrain_m"])
-                if label.startswith("blocked_direct") and direct["valid"]:
-                    raise ValueError(f"advanced blocked-direct qualification failed without replacement: {map_id}/{query_id}")
-                if label=="valid_direct_terrain_tradeoff" and not (direct["valid"] and
-                        best["validation"]["cost_terrain_m"]+1e-6<direct["cost_terrain_m"]):
-                    raise ValueError(f"advanced terrain-tradeoff qualification failed without replacement: {map_id}/{query_id}")
-                reference={"reference_type":"validated_witness","cost_terrain_m":best["validation"]["cost_terrain_m"],
-                    "path_xy":best["path_xy"],"path_sha256":best["sha256"],"validation":best["validation"],
-                    "witness_id":best["witness_id"],"map_sha256":meta["data_sha256"],
-                    "provenance":"held-out generator geometric witness; independent Oracle; fixed before planner runs; not certified optimum"}
-                query={"query_id":query_id,"start":start,"goal":goal,"geometry_label":label,
-                    "feasibility":"feasible_witness_validated","witnesses":witnesses,
-                    "direct_edge_validation":direct,"reference":reference}
-                query["query_hash"]=digest({"start":start,"goal":goal,"map_hash":meta["data_sha256"],"model":model})
-                queries.append(query)
-            meta["queries"]=queries;dump(path.with_suffix(".json"),meta)
-            maps.append({"map_id":map_id,"family":family,"map_seed":seed,"path":str(path.resolve()),
-                         "sha256":meta["data_sha256"],"queries":queries})
-            print(f"Qualified held-out map without seed replacement: {map_id}",flush=True)
-    expected={(family,seed) for family in p["families"] for seed in declared_seeds}
-    realized={(item["family"],item["map_seed"]) for item in maps}
-    if realized!=expected or len(maps)!=len(expected):
-        raise ValueError("held-out generator did not realize every declared seed exactly once")
-    manifest={"schema_version":3,"profile":"advanced","generator_version":ADVANCED_GENERATOR_VERSION,
-        "config_hash":digest(config),"maps":maps,"held_out":True,"declared_map_seeds":declared_seeds,
-        "seed_replacement_policy":"forbidden","seed_replacements":[],
-        "qualification_policy":"all declared family/seed maps and q0 witnesses must pass before planner execution; abort, never replace"}
-    dump(output/"manifest.json",manifest)
-    return manifest
-
-
 def generate_sem_comparison(config,output):
     """Generate the locked, fresh 50-map common-objective comparison set.
 
@@ -246,85 +176,6 @@ def generate_sem_comparison(config,output):
     return manifest
 
 
-def generate_combined(config,output):
-    """Generate the versioned held-out five-planner comparison set.
-
-    The geometry and q0 qualification match the earlier held-out campaigns,
-    but this is a fresh, separately versioned dataset.  Every configured seed
-    is attempted once; failed qualification aborts instead of substituting a
-    different map seed.
-    """
-    settings=config["profiles"]["combined"];model=config["model"]
-    cloud=config.get("schema_version")==5
-    generator_version=CLOUD_GENERATOR_VERSION if cloud else COMBINED_GENERATOR_VERSION
-    width,height=settings["map_extent_m"];spacing=settings["grid_spacing_m"]
-    nx=round(width/spacing)+1;ny=round(height/spacing)+1
-    if abs((nx-1)*spacing-width)>1e-9 or abs((ny-1)*spacing-height)>1e-9:
-        raise ValueError("extent must be divisible by spacing")
-    declared_seeds=list(settings["map_seeds"]);maps=[]
-    required_queries=config["combined_benchmark"]["required_query_ids"]
-    for family in settings["families"]:
-        for seed in declared_seeds:
-            map_id=f"{family}_{seed}";path=output/(map_id+".t25d")
-            fn,rectangles,definitions,params=pilot_geometry(family,seed,width,height)
-            definitions=[definition for definition in definitions if definition[0] in required_queries]
-            if [definition[0] for definition in definitions]!=required_queries:
-                raise ValueError(f"combined query set mismatch: {map_id}")
-            heights=[[fn(i*spacing,j*spacing) for i in range(nx)] for j in range(ny)]
-            meta=write_map(path,heights,spacing=(spacing,spacing),radius=model["robot_radius_m"],
-                margin=model["safety_margin_m"],slope=model["max_slope_deg"],rectangles=rectangles,
-                metadata={"map_id":map_id,"family":family,
-                    "generator_version":generator_version,"generator_seed":seed,
-                    "parameters":params,"dataset_role":"held_out_evaluation",
-                    "seed_selection":"predeclared_no_replacement_no_planner_results_used"})
-            oracle=Oracle(path);queries=[]
-            for query_id,start,goal,paths,label in definitions:
-                witnesses=[]
-                for index,xy in enumerate(paths):
-                    checked=oracle.validate_path(xy,start,goal)
-                    if not checked["valid"]:
-                        raise ValueError(f"combined held-out qualification failed without replacement: "
-                                         f"{map_id}/{query_id}/{index}: {checked}")
-                    witnesses.append({"witness_id":f"w{index}","path_xy":xy,"sha256":digest(xy),
-                                      "validation":checked})
-                direct=oracle.validate_path([start,goal],start,goal)
-                best=min(witnesses,key=lambda witness:witness["validation"]["cost_terrain_m"])
-                if label.startswith("blocked_direct") and direct["valid"]:
-                    raise ValueError(f"combined blocked-direct qualification failed without replacement: "
-                                     f"{map_id}/{query_id}")
-                if label=="valid_direct_terrain_tradeoff" and not (direct["valid"] and
-                        best["validation"]["cost_terrain_m"]+1e-6<direct["cost_terrain_m"]):
-                    raise ValueError(f"combined terrain-tradeoff qualification failed without replacement: "
-                                     f"{map_id}/{query_id}")
-                reference={"reference_type":"validated_witness",
-                    "cost_terrain_m":best["validation"]["cost_terrain_m"],"path_xy":best["path_xy"],
-                    "path_sha256":best["sha256"],"validation":best["validation"],
-                    "witness_id":best["witness_id"],"map_sha256":meta["data_sha256"],
-                    "provenance":"held-out generator geometric witness; independent Oracle; fixed before "
-                                 "planner runs; not certified optimum"}
-                query={"query_id":query_id,"start":start,"goal":goal,"geometry_label":label,
-                    "feasibility":"feasible_witness_validated","witnesses":witnesses,
-                    "direct_edge_validation":direct,"reference":reference}
-                query["query_hash"]=digest({"start":start,"goal":goal,"map_hash":meta["data_sha256"],
-                                             "model":model})
-                queries.append(query)
-            meta["queries"]=queries;dump(path.with_suffix(".json"),meta)
-            maps.append({"map_id":map_id,"family":family,"map_seed":seed,"path":path.name if cloud else str(path.resolve()),
-                         "sha256":meta["data_sha256"],"queries":queries})
-            print(f"Qualified combined held-out map without seed replacement: {map_id}",flush=True)
-    expected={(family,seed) for family in settings["families"] for seed in declared_seeds}
-    realized={(item["family"],item["map_seed"]) for item in maps}
-    if realized!=expected or len(maps)!=len(expected):
-        raise ValueError("combined generator did not realize every declared seed exactly once")
-    manifest={"schema_version":5,"profile":"combined",
-        "generator_version":generator_version,"config_hash":digest(config),"maps":maps,
-        "held_out":True,"declared_map_seeds":declared_seeds,"seed_replacement_policy":"forbidden",
-        "seed_replacements":[],
-        "qualification_policy":"all declared family/seed maps and q0 witnesses must pass before planner "
-                               "execution; abort, never replace"}
-    dump(output/"manifest.json",manifest)
-    return manifest
-
 def generate(config,profile="smoke",output=None):
     output=Path(output or ROOT/"data"/profile)
     if output.exists() and any(output.iterdir()):raise ValueError("generation output is not empty; use a new directory to preserve provenance")
@@ -335,13 +186,8 @@ def generate(config,profile="smoke",output=None):
     if config.get("schema_version")==8:
         from a3_traversability_protocol import generate_maps
         return generate_maps(config,profile,output)
-    if config.get("schema_version")==7:
-        from a3_pilot_protocol import generate_maps
-        return generate_maps(config,profile,output)
     if profile=="pilot":return generate_pilot(config,output)
-    if profile=="advanced":return generate_advanced(config,output)
     if profile=="sem_comparison":return generate_sem_comparison(config,output)
-    if profile=="combined":return generate_combined(config,output)
     p=config["profiles"][profile];model=config["model"]
     width,height=p["map_extent_m"];spacing=p["grid_spacing_m"]
     nx=round(width/spacing)+1;ny=round(height/spacing)+1

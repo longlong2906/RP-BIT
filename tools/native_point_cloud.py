@@ -105,22 +105,3 @@ def generate_cloud(map_path):
     if not len(points):
         raise ValueError("master cloud contains no observations")
     return np.unique(points, axis=0)
-
-
-def voxel_centroids(points, resolution=.2):
-    """3D voxel reduction on a fixed world origin; never merge different layers."""
-    points = np.asarray(points, dtype=np.float64)
-    if points.ndim != 2 or points.shape[1] != 3 or not len(points) or not np.isfinite(points).all():
-        raise ValueError("points must be nonempty finite N by 3")
-    if not math.isfinite(resolution) or resolution <= 0:
-        raise ValueError("positive finite voxel resolution required")
-    if np.max(np.abs(points/resolution)) >= np.iinfo(np.int64).max:
-        raise ValueError("voxel index overflow")
-    order = np.lexsort((points[:, 2], points[:, 1], points[:, 0]))
-    points = points[order]
-    keys = np.floor(points/resolution).astype(np.int64)
-    _, inverse, counts = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
-    sums = np.zeros((len(counts), 3), dtype=np.float64)
-    np.add.at(sums, inverse, points)
-    means = sums/counts[:, None]
-    return means[np.lexsort((means[:, 2], means[:, 1], means[:, 0]))]

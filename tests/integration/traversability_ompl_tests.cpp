@@ -88,7 +88,7 @@ int main() {
         ompl::RNG::setSeed(811);
         for(bool lifted:{false,true})for(bool optimized:{false,true})test(lifted,optimized);
         auto map=fixture();map.enableTraversability(TraversabilityConfig{});PolicyCounters counters;
-        for(const std::string id:{"rrtstar","informed_rrtstar","abitstar","aitstar","lazyprmstar_hauser2015","sem_rrtstar_common_v1"}) {
+        for(const std::string id:{"rrtstar","informed_rrtstar","abitstar","aitstar","sem_rrtstar_common_v1"}) {
             bool rejected=false;
             try {makePlannerProblem(map,id,{2,10},{18,10},counters);}
             catch(const std::runtime_error &){rejected=true;}

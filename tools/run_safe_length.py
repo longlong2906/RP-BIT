@@ -85,7 +85,7 @@ def source_hashes():
     names = ("run_safe_length.py", "safe_length_field.py", "terrain_io.py", "native_point_cloud.py",
              "a3_traversability_protocol.py", "independent_verifier.py", "native_paper_oracle.py",
              "native_paper_v3_sem_evaluator.py", "native_paper_worker.py", "sem_native_planner.py",
-             "terrain_compare_bridge.py", "native_paper_v3_protocol.py", "native_paper_protocol.py")
+             "terrain_compare_bridge.py", "native_paper_v3_protocol.py")
     result = {"tools/"+name: file_hash(ROOT/"tools"/name) for name in names}
     for folder in ("src", "include", "apps", "cmake"):
         for path in sorted((ROOT/folder).rglob("*")):

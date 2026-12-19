@@ -1,5 +1,4 @@
 #pragma once
-#include "terrain25d/HauserLazyPRMstar.hpp"
 #include "terrain25d/SemRRTstarCommon.hpp"
 #include "terrain25d/Terrain.hpp"
 #include "terrain25d/Safety.hpp"
@@ -237,7 +236,6 @@ struct PlannerProblem {
     std::shared_ptr<ompl::geometric::BITstar> bit;
     std::shared_ptr<ompl::geometric::ABITstar> abit;
     std::shared_ptr<ompl::geometric::AITstar> ait;
-    std::shared_ptr<HauserLazyPRMstar> lazy;
     std::shared_ptr<SemRRTstarCommon> sem;
     std::shared_ptr<ompl::geometric::RRTstar> rrt;
     unsigned int batch_after_first_solution=0, batch_transition_count=0;

@@ -13,6 +13,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
 import native_paper_worker as worker
+import sem_native_cpp  # noqa: F401  (loaded before the fake planner modules below; the worker imports it at start-up)
 
 
 class PutnA4OptionsTests(unittest.TestCase):
@@ -110,7 +111,7 @@ class NativeWorkerTests(unittest.TestCase):
             map_sha256=worker.file_hash(self.map),start=[1.,1.],goal=[3.,1.],planner_seed=11,
             planning_budget_s=15.,bridge_library=str(self.library),representation_config={
                 'master_cloud_spacing_m':.05,'obstacle_height_m':2.,'sem_resolution_m':.1,
-                'putn_voxel_m':.1,'sgp_voxel_m':.2,'observation_noise':'none'},
+                'putn_voxel_m':.1,'observation_noise':'none'},
             work_iterations=0,synthetic_test_fixture=True)
         trial=self.root/'trial';trial.mkdir()
         request_path=trial/'request.json';request_path.write_text(json.dumps(request),encoding='utf8')

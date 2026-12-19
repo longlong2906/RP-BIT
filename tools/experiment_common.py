@@ -1,6 +1,5 @@
 """Shared configuration/provenance helpers, independent of geometry algorithms."""
 import hashlib
-import copy
 import importlib.metadata
 import json
 import math
@@ -38,16 +37,10 @@ SEM_COMPARISON_KEYS=ADVANCED_BENCHMARK_KEYS|set("""sem_range_m sem_neighbor_radi
     search_direction lower_bound_policy informed_domain_policy rolling_optimization
     terrain_risk_cost turning_angle_cost paper_sample_checkpoint""".split())
 
-COMBINED_BENCHMARK_KEYS=ADVANCED_BENCHMARK_KEYS|set("""sem_range_m
-    sem_neighbor_radius_m search_direction lower_bound_policy
-    informed_domain_policy rolling_optimization terrain_risk_cost
-    turning_angle_cost official_sem_rrtstar_implementation
-    sem_comparator_label""".split())
-
 # Version 6 is an opt-in smoke protocol. Existing versioned campaigns keep their
 # exact schema and default worker request, including the original A3 control.
 VARIANT_BACKENDS={"bitstar_a0","bitstar_a3","rrtstar","informed_rrtstar",
-                  "abitstar","aitstar","lazyprmstar_hauser2015"}
+                  "abitstar","aitstar"}
 VARIANT_FIELDS={"planner_id","state_cache","scalar_cost","collision_index",
                 "samples_per_batch","batch_after_first_solution"}
 
@@ -114,125 +107,6 @@ def _exact_keys(value, expected, section):
     if not isinstance(value,dict) or set(value)!=expected:
         actual=set(value) if isinstance(value,dict) else set()
         raise ValueError(f"{section}: missing/unknown fields: {actual^expected}")
-
-
-def _validate_advanced_config(cfg,profile):
-    """Validate the separately versioned, locked A3-vs-advanced campaign.
-
-    Schema v1 intentionally continues through the original validation path below;
-    G5 config loading and its exact field allowlists therefore do not change.
-    """
-    _exact_keys(cfg,set(KEYS["root"].split())|{"advanced_benchmark"},"root")
-    for section in ("model","algorithm","execution","logging","analysis","optional_ablations","optional_extensions"):
-        _exact_keys(cfg[section],KEYS[section].split(),section)
-    _exact_keys(cfg["advanced_benchmark"],ADVANCED_BENCHMARK_KEYS,"advanced_benchmark")
-    if set(cfg["profiles"])!={"advanced"}:
-        raise ValueError("schema v2 requires exactly the advanced profile")
-    _exact_keys(cfg["profiles"]["advanced"],KEYS["profile"].split(),"profile")
-    if cfg["project"]!="bitstar_25d" or profile!="advanced":
-        raise ValueError("schema v2 only supports project bitstar_25d/profile advanced")
-
-    fixed={
-        "model":{"state":"xy","objective":"surface_length","local_connector":"straight_xy_lifted_to_piecewise_affine_heightfield",
-            "surface_interpolation":"fixed_diagonal_triangles","cell_diagonal":"southwest_to_northeast","height_units":"m","coordinate_units":"m",
-            "nodata_policy":"forbidden","obstacle_contact_policy":"forbidden","include_outside_map_as_forbidden":True,"roughness_limit_m":None,
-            "goal":"singleton","goal_roundoff_tolerance_m":1e-9},
-        "algorithm":{"nearest_neighbor_metric":"euclidean_xy","bitstar_connection":"k_nearest","bitstar_just_in_time_sampling":False,
-            "informed_measure_policy":"audit_and_use_documented_conservative_fallback","edge_cache":False,"graph_pruning_requested":True,
-            "fail_if_requested_variant_not_effective":True,"simplification":False,"approximate_solution_counts_as_success":False},
-        "execution":{"jobs":1,"one_process_per_trial":True,"seed_before_creating_planner":True,"save_trial_manifest":True,
-            "resume_by_config_hash":True,"full_requires_explicit_flag":True,"timing_origin":"immediately_before_solve",
-            "record_preprocessing_separately":True,"record_setup_separately":True,"offline_validation_separately":True},
-        "logging":{"save_improvement_events":True,"save_improvement_paths":True,"save_ompl_benchmark_log":True,
-            "save_path_xy":True,"save_path_surface_breakpoints":True,"save_full_tree":False,"keep_failures":True,"strict_json_no_nan_or_infinity":True},
-        "analysis":{"require_reference_provenance":True,"ignore_unexecuted_trials_in_success_denominator":True,
-            "separately_report_unexecuted_trials":True,"include_executed_timeouts_in_success_denominator":True},
-    }
-    for section,values in fixed.items():
-        for key,value in values.items():
-            if cfg[section][key]!=value:
-                raise ValueError(f"unsupported {section}.{key}={cfg[section][key]!r}")
-    # A versioned protocol ID denotes one exact experimental design.  Keep all
-    # values that affect maps, planner work, watchdogs, logging or statistics
-    # fixed rather than merely range-checking them under the same label.
-    locked_remaining={
-        "root":{"language":"vi"},
-        "model":{"robot_radius_m":0.30,"safety_margin_m":0.10,"max_slope_deg":35.0,
-            "roughness_window_m":1.0,"numerical_abs_tolerance_m":1.0e-8,
-            "numerical_rel_tolerance":1.0e-8},
-        "algorithm":{"bitstar_samples_per_batch":200,"bitstar_rewire_factor":1.1,
-            "informed_sample_attempts_per_call":100},
-        "execution":{"shuffle_trial_order_seed":73131,"watchdog_grace_s":5.0,
-            "memory_limit_mb":4096,"default_profile":"advanced"},
-        "logging":{"progress_interval_s":0.05},
-        "analysis":{"target_relative_tolerances":[0.10,0.05,0.02],
-            "confidence_level":0.95,"bootstrap_unit_order":["map","query","seed"]},
-        "optional_ablations":{"enabled":False,"require_independent_policy_tests":True,
-            "planners":["bitstar_a1","bitstar_a2"]},
-        "optional_extensions":{"real_maps":False,"cgal_reference":False,"aitstar":False,
-            "abitstar":False,"physics_simulation":False,"constrained_3d_comparison":False},
-    }
-    for section,values in locked_remaining.items():
-        container=cfg if section=="root" else cfg[section]
-        for key,value in values.items():
-            if container[key]!=value:
-                raise ValueError(f"locked protocol value differs: {section}.{key}")
-    if cfg["optional_ablations"]["enabled"] or any(cfg["optional_extensions"].values()):
-        raise ValueError("extensions/ablations UNSUPPORTED")
-
-    planners=["bitstar_a3","abitstar","aitstar","lazyprmstar_hauser2015"]
-    advanced=cfg["advanced_benchmark"]
-    expected_advanced={
-        "protocol_id":"a3_vs_advanced_v1",
-        "planner_ids":planners,
-        "primary_planner_id":"bitstar_a3",
-        "comparator_planner_ids":planners[1:],
-        "informed_planner_ids":planners[:3],
-        "required_query_ids":["q0"],
-        "order_policy":"latin_square_problem_slots_v1",
-        "expected_trials":400,
-        "planner_block_size":4,
-        "required_allow_flag":"--allow-advanced-benchmark",
-        "seed_replacement_policy":"forbidden_predeclared_held_out_seeds",
-        "timer_scope":"planner_collection_offline_validation_analysis_report",
-        "collection_soft_stop_s":5400.0,
-        "validation_checkpoint_s":6600.0,
-        "hard_finalize_s":7200.0,
-        "bootstrap_replicates":2000,
-        "bootstrap_seed":73132,
-        "report_metrics":["validated_success","first_solution_time_s","cost_terrain_m_at_budget",
-            "length_xy_m_final","actual_solve_wall_s","worker_wall_s","validation_wall_s",
-            "peak_rss_mb","motion_validity_calls","state_validity_calls","coverage"],
-    }
-    for key,value in expected_advanced.items():
-        if advanced[key]!=value:
-            raise ValueError(f"advanced_benchmark.{key} differs from locked protocol")
-    p=cfg["profiles"]["advanced"]
-    expected_profile={
-        "map_extent_m":[40.,40.],"grid_spacing_m":.1,
-        "families":["traversable_hill","ridge_pass","rolling_terrain","narrow_passage","mixed_obstacles"],
-        "maps_per_family":10,"queries_per_map":1,"map_seeds":list(range(3001,3011)),
-        "planner_seeds":[91001,91002],"planners":planners,"planning_budget_s":5.,
-        "purpose":"held_out_a3_vs_advanced_algorithms",
-    }
-    if any(p[k]!=value for k,value in expected_profile.items()):
-        raise ValueError("advanced profile differs from locked 400-trial protocol")
-    if p["maps_per_family"]!=len(p["map_seeds"]):
-        raise ValueError("inconsistent advanced map seeds")
-    if (len(p["families"])*p["maps_per_family"]*p["queries_per_map"]*
-            len(p["planner_seeds"])*len(p["planners"])!=advanced["expected_trials"]):
-        raise ValueError("advanced trial cardinality mismatch")
-    if cfg["execution"]["shuffle_trial_order_seed"]!=73131:
-        raise ValueError("advanced shuffle seed differs from locked protocol")
-    for section,key in [("model","robot_radius_m"),("model","safety_margin_m"),("model","max_slope_deg"),
-        ("algorithm","bitstar_samples_per_batch"),("algorithm","informed_sample_attempts_per_call"),
-        ("logging","progress_interval_s"),("execution","watchdog_grace_s"),("execution","memory_limit_mb")]:
-        value=cfg[section][key]
-        if not isinstance(value,(int,float)) or not math.isfinite(value) or value<0:
-            raise ValueError(f"invalid {section}.{key}")
-    if not 0<cfg["model"]["max_slope_deg"]<90 or cfg["algorithm"]["bitstar_rewire_factor"]<=1:
-        raise ValueError("invalid limits")
-    return cfg
 
 
 def _validate_sem_comparison_config(cfg,profile):
@@ -341,160 +215,6 @@ def _validate_sem_comparison_config(cfg,profile):
     return cfg
 
 
-def _validate_combined_config(cfg,profile):
-    """Validate the immutable 250-trial, five-planner comparison campaign."""
-    _exact_keys(cfg,set(KEYS["root"].split())|{"combined_benchmark"},"root")
-    for section in ("model","algorithm","execution","logging","analysis","optional_ablations","optional_extensions"):
-        _exact_keys(cfg[section],KEYS[section].split(),section)
-    _exact_keys(cfg["combined_benchmark"],COMBINED_BENCHMARK_KEYS,"combined_benchmark")
-    if set(cfg["profiles"])!={"combined"}:
-        raise ValueError("schema v4 requires exactly the combined profile")
-    _exact_keys(cfg["profiles"]["combined"],KEYS["profile"].split(),"profile")
-    if cfg["project"]!="bitstar_25d" or profile!="combined":
-        raise ValueError("schema v4 only supports project bitstar_25d/profile combined")
-
-    fixed={
-        "model":{"state":"xy","objective":"surface_length","local_connector":"straight_xy_lifted_to_piecewise_affine_heightfield",
-            "surface_interpolation":"fixed_diagonal_triangles","cell_diagonal":"southwest_to_northeast","height_units":"m","coordinate_units":"m",
-            "nodata_policy":"forbidden","obstacle_contact_policy":"forbidden","include_outside_map_as_forbidden":True,"roughness_limit_m":None,
-            "goal":"singleton","goal_roundoff_tolerance_m":1e-9},
-        "algorithm":{"nearest_neighbor_metric":"euclidean_xy","bitstar_connection":"k_nearest","bitstar_just_in_time_sampling":False,
-            "informed_measure_policy":"audit_and_use_documented_conservative_fallback","edge_cache":False,"graph_pruning_requested":True,
-            "fail_if_requested_variant_not_effective":True,"simplification":False,"approximate_solution_counts_as_success":False},
-        "execution":{"jobs":1,"one_process_per_trial":True,"seed_before_creating_planner":True,"save_trial_manifest":True,
-            "resume_by_config_hash":True,"full_requires_explicit_flag":True,"timing_origin":"immediately_before_solve",
-            "record_preprocessing_separately":True,"record_setup_separately":True,"offline_validation_separately":True},
-        "logging":{"save_improvement_events":True,"save_improvement_paths":True,"save_ompl_benchmark_log":True,
-            "save_path_xy":True,"save_path_surface_breakpoints":True,"save_full_tree":False,"keep_failures":True,"strict_json_no_nan_or_infinity":True},
-        "analysis":{"require_reference_provenance":True,"ignore_unexecuted_trials_in_success_denominator":True,
-            "separately_report_unexecuted_trials":True,"include_executed_timeouts_in_success_denominator":True},
-    }
-    for section,values in fixed.items():
-        for key,value in values.items():
-            if cfg[section][key]!=value:
-                raise ValueError(f"unsupported {section}.{key}={cfg[section][key]!r}")
-    locked_remaining={
-        "root":{"language":"vi"},
-        "model":{"robot_radius_m":0.30,"safety_margin_m":0.10,"max_slope_deg":35.0,
-            "roughness_window_m":1.0,"numerical_abs_tolerance_m":1.0e-8,"numerical_rel_tolerance":1.0e-8},
-        "algorithm":{"bitstar_samples_per_batch":200,"bitstar_rewire_factor":1.1,
-            "informed_sample_attempts_per_call":100},
-        "execution":{"shuffle_trial_order_seed":73136,"watchdog_grace_s":5.0,
-            "memory_limit_mb":4096,"default_profile":"combined"},
-        "logging":{"progress_interval_s":0.05},
-        "analysis":{"target_relative_tolerances":[0.10,0.05,0.02],"confidence_level":0.95,
-            "bootstrap_unit_order":["map","query","seed"]},
-        "optional_ablations":{"enabled":False,"require_independent_policy_tests":True,
-            "planners":["bitstar_a1","bitstar_a2"]},
-        "optional_extensions":{"real_maps":False,"cgal_reference":False,"aitstar":False,
-            "abitstar":False,"physics_simulation":False,"constrained_3d_comparison":False},
-    }
-    for section,values in locked_remaining.items():
-        container=cfg if section=="root" else cfg[section]
-        for key,value in values.items():
-            if container[key]!=value:
-                raise ValueError(f"locked protocol value differs: {section}.{key}")
-    if cfg["optional_ablations"]["enabled"] or any(cfg["optional_extensions"].values()):
-        raise ValueError("extensions/ablations UNSUPPORTED")
-
-    planners=["bitstar_a3","abitstar","aitstar","lazyprmstar_hauser2015",
-              "sem_rrtstar_common_v1"]
-    protocol=cfg["combined_benchmark"]
-    expected_protocol={
-        "protocol_id":"a3_vs_all_v1","planner_ids":planners,
-        "primary_planner_id":"bitstar_a3","comparator_planner_ids":planners[1:],
-        "informed_planner_ids":["bitstar_a3","abitstar","aitstar","sem_rrtstar_common_v1"],
-        "required_query_ids":["q0"],"order_policy":"latin_square_five_planners_v1",
-        "expected_trials":250,"planner_block_size":5,
-        "required_allow_flag":"--allow-combined-benchmark",
-        "seed_replacement_policy":"forbidden_predeclared_held_out_seeds",
-        "timer_scope":"planner_collection_offline_validation_analysis_report",
-        "collection_soft_stop_s":6300.0,"validation_checkpoint_s":9600.0,
-        "hard_finalize_s":10800.0,"bootstrap_replicates":2000,"bootstrap_seed":73137,
-        "sem_range_m":1.0,"sem_neighbor_radius_m":3.0,
-        "search_direction":"backward_goal_to_start","lower_bound_policy":"d_xy",
-        "informed_domain_policy":"E_xy","rolling_optimization":False,
-        "terrain_risk_cost":False,"turning_angle_cost":False,
-        "official_sem_rrtstar_implementation":False,
-        "sem_comparator_label":"SEM-RRT*-adapted common-objective",
-        "report_metrics":["validated_success","first_solution_time_s","cost_terrain_m_at_budget",
-            "length_xy_m_final","actual_solve_wall_s","worker_wall_s","validation_wall_s",
-            "peak_rss_mb","motion_validity_calls","state_validity_calls","full_surface_cost_calls",
-            "triangle_visits","height_queries","sample_proposals","coverage"],
-    }
-    for key,value in expected_protocol.items():
-        if protocol[key]!=value:
-            raise ValueError(f"combined_benchmark.{key} differs from locked protocol")
-    settings=cfg["profiles"]["combined"]
-    expected_profile={
-        "map_extent_m":[40.,40.],"grid_spacing_m":.1,
-        "families":["traversable_hill","ridge_pass","rolling_terrain","narrow_passage","mixed_obstacles"],
-        "maps_per_family":10,"queries_per_map":1,"map_seeds":list(range(5001,5011)),
-        "planner_seeds":[93001],"planners":planners,"planning_budget_s":20.,
-        "purpose":"held_out_a3_vs_all_common_objective",
-    }
-    if any(settings[key]!=value for key,value in expected_profile.items()):
-        raise ValueError("combined profile differs from locked 250-trial protocol")
-    if settings["maps_per_family"]!=len(settings["map_seeds"]):
-        raise ValueError("inconsistent combined map seeds")
-    cardinality=(len(settings["families"])*settings["maps_per_family"]*settings["queries_per_map"]*
-                 len(settings["planner_seeds"])*len(settings["planners"]))
-    if cardinality!=protocol["expected_trials"]:
-        raise ValueError("combined trial cardinality mismatch")
-    for section,key in [("model","robot_radius_m"),("model","safety_margin_m"),("model","max_slope_deg"),
-        ("algorithm","bitstar_samples_per_batch"),("algorithm","informed_sample_attempts_per_call"),
-        ("logging","progress_interval_s"),("execution","watchdog_grace_s"),("execution","memory_limit_mb")]:
-        value=cfg[section][key]
-        if not isinstance(value,(int,float)) or isinstance(value,bool) or not math.isfinite(value) or value<0:
-            raise ValueError(f"invalid {section}.{key}")
-    if not 0<cfg["model"]["max_slope_deg"]<90 or cfg["algorithm"]["bitstar_rewire_factor"]<=1:
-        raise ValueError("invalid limits")
-    return cfg
-
-def _validate_cloud_config(cfg, profile):
-    """Versioned 1500-trial design; the v1 contract remains immutable."""
-    extra = {"shard_count", "max_cloud_tasks", "setup_watchdog_s", "serialization_watchdog_s"}
-    _exact_keys(cfg, set(KEYS["root"].split()) | {"combined_benchmark"}, "root")
-    _exact_keys(cfg["combined_benchmark"], COMBINED_BENCHMARK_KEYS | extra, "combined_benchmark")
-    if profile != "combined" or set(cfg["profiles"]) != {"combined"}:
-        raise ValueError("schema v5 requires the combined profile")
-    p = cfg["profiles"]["combined"]
-    expected_profile = {"maps_per_family": 20, "map_seeds": list(range(6001, 6021)),
-                        "planner_seeds": [94001, 94002, 94003], "planning_budget_s": 30.0}
-    protocol = cfg["combined_benchmark"]
-    expected_protocol = {"protocol_id": "a3_vs_all_v2", "expected_trials": 1500,
-        "order_policy": "latin_square_shards_five_planners_v2", "bootstrap_seed": 73139,
-        "timer_scope": "resumable_phase_worklist_no_campaign_deadline",
-        "collection_soft_stop_s": None, "validation_checkpoint_s": None, "hard_finalize_s": None,
-        "shard_count": 20, "max_cloud_tasks": 4, "setup_watchdog_s": 60.0,
-        "serialization_watchdog_s": 60.0}
-    for key, value in expected_profile.items():
-        if p.get(key) != value:
-            raise ValueError("cloud profile differs from locked protocol: " + key)
-    for key, value in expected_protocol.items():
-        if protocol.get(key) != value:
-            raise ValueError("cloud protocol differs from locked protocol: " + key)
-    if cfg["execution"].get("shuffle_trial_order_seed") != 73138:
-        raise ValueError("cloud shuffle seed differs from locked protocol")
-    if cfg["analysis"].get("bootstrap_unit_order") != ["family", "map", "seed"]:
-        raise ValueError("cloud bootstrap hierarchy differs from locked protocol")
-    # Validate every unchanged setting through the existing strict contract.
-    projected = copy.deepcopy(cfg)
-    projected["schema_version"] = 4
-    projected["execution"]["shuffle_trial_order_seed"] = 73136
-    projected["analysis"]["bootstrap_unit_order"] = ["map", "query", "seed"]
-    projected["profiles"]["combined"].update(maps_per_family=10, map_seeds=list(range(5001, 5011)),
-        planner_seeds=[93001], planning_budget_s=20.0)
-    for key in extra:
-        del projected["combined_benchmark"][key]
-    projected["combined_benchmark"].update(protocol_id="a3_vs_all_v1", expected_trials=250,
-        order_policy="latin_square_five_planners_v1", bootstrap_seed=73137,
-        timer_scope="planner_collection_offline_validation_analysis_report",
-        collection_soft_stop_s=6300.0, validation_checkpoint_s=9600.0, hard_finalize_s=10800.0)
-    _validate_combined_config(projected, profile)
-    return cfg
-
-
 def dump(path,data):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     serialized=json.dumps(data,indent=2,allow_nan=False,ensure_ascii=False)+"\n"
@@ -532,17 +252,8 @@ def load_config(path,profile="smoke"):
     if isinstance(cfg,dict) and cfg.get("schema_version")==8:
         from a3_traversability_protocol import validate_config
         return validate_config(cfg,profile)
-    if isinstance(cfg,dict) and cfg.get("schema_version")==7:
-        from a3_pilot_protocol import validate_config
-        return validate_config(cfg,profile)
-    if isinstance(cfg,dict) and cfg.get("schema_version")==5:
-        return _validate_cloud_config(cfg,profile)
-    if isinstance(cfg,dict) and cfg.get("schema_version")==2:
-        return _validate_advanced_config(cfg,profile)
     if isinstance(cfg,dict) and cfg.get("schema_version")==3:
         return _validate_sem_comparison_config(cfg,profile)
-    if isinstance(cfg,dict) and cfg.get("schema_version")==4:
-        return _validate_combined_config(cfg,profile)
     return _validate_base_config(cfg,profile)
 
 

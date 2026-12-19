@@ -224,8 +224,7 @@ def migrate(source, output):
 
 
 def _runtime_identity(worker, bridge, python):
-    from terrain_compare_campaign import environment_identity
-    from terrain_compare_runtime import capture_native_dependencies
+    from terrain_compare_runtime import capture_native_dependencies, environment_identity
     return dict(native=capture_native_dependencies([worker, bridge, python]),
                 python_environment=environment_identity(python))
 

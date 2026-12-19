@@ -1,7 +1,7 @@
 """Frozen schema 12: A3-T/SEM/PUTN, 100 held-out maps, 3,000 trials.
 
 The user's native-objective experiment explicitly supersedes the baseline
-surface-only objective for this protocol; schema 10 is never modified.
+surface-only objective for this protocol.
 """
 from __future__ import annotations
 import argparse
@@ -39,24 +39,33 @@ def source_identity(root=ROOT):
 
 
 def default_config():
-    # Reuse locked algorithm settings, not the previous experimental design.
-    from native_paper_protocol import default_config as previous_config
-    config = previous_config()
-    config.update(schema_version=SCHEMA_VERSION, protocol_id=PROTOCOL_ID,
-                  native_objectives={b: OBJECTIVES[b] for b in BACKENDS})
-    config["native_parameters"] = {b: config["native_parameters"][b] for b in BACKENDS}
-    config["profiles"]["main"].update(map_seeds=list(range(18001,18021)),
-        planner_seeds=list(range(196001,196011)), planning_budget_s=20.)
-    config["representation"].pop("sgp_voxel_m")
-    config["analysis"].update(checkpoints_s=[.1,.25,.5,1.,2.,5.,10.,15.,20.],
-        shared_sem_evaluator=True, plot=True, clearance_metrics=False,
-        final_selection="last_published_native_incumbent_in_budget_before_validation",
-        secondary_selection="first_published_incumbent_passing_geometry_and_shared_sem",
-        shared_sem=dict(resolution_m=.1, variance="population", slope_weights=[.5,.5],
-            gaussian_radius_cells=5,gaussian_sigma_cells=5/3,maximum_radius_cells=5,
-            padding="nearest",risk_weights=[200.,.75],slope_units="degree",risk_threshold=40.,
-            cell_policy="all_closed_cells_touched_by_centerline; unique_cells_per_path"))
-    return config
+    return copy.deepcopy(dict(schema_version=SCHEMA_VERSION, protocol_id=PROTOCOL_ID,
+        model=MODEL, native_objectives=OBJECTIVES, source_precedence="paper_then_pinned_author_source",
+        native_parameters={
+            "a3":dict(planner="OMPL_BITstar",objective="L_H+R",risk_lambda=1.,slope_weight=.5,clearance_weight=.5,comfort_clearance_m=.4),
+            "sem":dict(weights=[.48,.16,.36],turn_threshold_deg=30.,risk_threshold=40.,step_m=1.,neighbor_radius_m=3.,raster_m=.1,
+                gaussian_radius_cells=5,gaussian_sigma_cells=5/3,gaussian_padding="nearest",length_units="grid_cells",turn_units="radian",risk_slope_units="degree",
+                directional_sobel="plane_exact_normalization",informed_bound="resolution_times_Cbest_divided_by_0.48",rolling_optimization=False),
+            "putn":dict(cost="d_COM*(1+0.1*(1/(1-tau_u)+1/(1-tau_v)-2))",tau_limit=1.,flatness_denominator="N",horizontal_normal_slope_deg=0.,
+                voxel_m=.1,fit_radius_m=.5,com_height_m=.7,step_m=.4,informed_proposal="XY_with_COM_lower_bound_filter")},
+        profiles={"smoke": dict(families=list(SMOKE_FAMILIES), map_seeds=[101], planner_seeds=[11],
+                  extent_m=20., spacing_m=.2, planning_budget_s=2.),
+                  "main": dict(families=list(FAMILIES), map_seeds=list(range(18001,18021)),
+                  planner_seeds=list(range(196001,196011)), extent_m=40., spacing_m=.2, planning_budget_s=20.)},
+        representation=dict(master_cloud_spacing_m=.05, obstacle_height_m=2., sem_resolution_m=.1,
+                            putn_voxel_m=.1, observation_noise="none"),
+        execution=dict(max_workers=4, threads_per_trial=1, shuffle_seed=73137,
+                       setup_timeout_s=600., solve_grace_s=5., serialize_timeout_s=60.,
+                       session_soft_stop_s=28800., session_finalize_s=32400., main_requires_explicit_flag=True),
+        analysis=dict(checkpoints_s=[.1,.25,.5,1.,2.,5.,10.,15.,20.], bootstrap_replicates=2000,
+                      bootstrap_seed=73138, confidence=.95, sharp_turn_threshold_deg=30.,
+                      shared_sem_evaluator=True, plot=True, clearance_metrics=False,
+                      final_selection="last_published_native_incumbent_in_budget_before_validation",
+                      secondary_selection="first_published_incumbent_passing_geometry_and_shared_sem",
+                      shared_sem=dict(resolution_m=.1, variance="population", slope_weights=[.5,.5],
+                          gaussian_radius_cells=5,gaussian_sigma_cells=5/3,maximum_radius_cells=5,
+                          padding="nearest",risk_weights=[200.,.75],slope_units="degree",risk_threshold=40.,
+                          cell_policy="all_closed_cells_touched_by_centerline; unique_cells_per_path"))))
 
 
 def load_config(path):

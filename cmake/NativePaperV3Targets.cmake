@@ -1,4 +1,4 @@
-# The three-backend gate deliberately has no GP dependency. Legacy gates remain.
+# Tests of the three-backend protocol (A3-T, SEM, PUTN).
 foreach(name native_paper_v3_runtime native_paper_v3_protocol shared_sem_evaluator native_paper_v3_memory)
   if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_${name}.py")
     add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_${name}.py)

@@ -77,13 +77,13 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("not_complete_OS_loader_closure", result["linkage"]["scope"])
         self.assertIn(str(dll), result["binary_hashes"])
 
-    def test_selected_python_libraries_hashed_without_importing_torch(self):
-        interpreter = self.root / "python3.10"
+    def test_selected_python_libraries_hashed_without_importing_them(self):
+        interpreter = self.root / "python3.12"
         interpreter.write_bytes(b"synthetic interpreter")
-        package = self.root / "site/torch/lib"
+        package = self.root / "site/scipy/ndimage"
         package.mkdir(parents=True)
-        library = package / "libtorch_cpu.so"
-        library.write_bytes(b"synthetic torch")
+        library = package / "_nd_image.so"
+        library.write_bytes(b"synthetic scipy")
         outputs = [subprocess.CompletedProcess([], 0, "", ""),
                    subprocess.CompletedProcess([], 0, json.dumps({"sites": [str(self.root / "site")],
                                                                  "base_prefix": str(self.root)}), "")]
@@ -92,7 +92,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn(str(library), result["binary_hashes"])
         self.assertEqual(result["linkage"]["python_extensions"][str(interpreter)], [str(library)])
         code = run.call_args_list[1].args[0][-1]
-        self.assertNotIn("import torch", code)
+        self.assertNotIn("import scipy", code)
         self.assertIn("site.getsitepackages", code)
 
     def make_venv_layout(self):

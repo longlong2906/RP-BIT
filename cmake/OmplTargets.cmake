@@ -1,4 +1,4 @@
-add_library(terrain_ompl src/OmplIntegration.cpp src/HauserLazyPRMstar.cpp src/SemRRTstarCommon.cpp)
+add_library(terrain_ompl src/OmplIntegration.cpp src/SemRRTstarCommon.cpp)
 target_link_libraries(terrain_ompl PUBLIC terrain25d ompl::ompl)
 # Build Boost.JSON implementation once, from the same pinned Boost headers.
 add_library(terrain_json src/Json.cpp)
@@ -17,9 +17,6 @@ add_test(NAME a3_sampler_cache COMMAND a3_sampler_cache_tests)
 add_executable(a3_optimization_tests tests/integration/a3_optimization_tests.cpp)
 target_link_libraries(a3_optimization_tests PRIVATE terrain_ompl)
 add_test(NAME a3_optimization_regression COMMAND a3_optimization_tests)
-add_executable(hauser_lazyprmstar_tests tests/test_hauser_lazyprmstar.cpp)
-target_link_libraries(hauser_lazyprmstar_tests PRIVATE terrain_ompl)
-add_test(NAME hauser_lazyprmstar_regression COMMAND hauser_lazyprmstar_tests)
 add_executable(sem_rrtstar_common_tests tests/integration/sem_rrtstar_common_tests.cpp)
 target_link_libraries(sem_rrtstar_common_tests PRIVATE terrain_ompl)
 add_test(NAME sem_rrtstar_common_regression COMMAND sem_rrtstar_common_tests)
@@ -39,6 +36,6 @@ if(WIN32)
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${CMAKE_SOURCE_DIR}/.deps/install/lib;PATH=path_list_prepend:C:/mingw64/bin")
   # Restrict runtime lookup to this process; no global PATH modification.
   set(_runtime_path "${CMAKE_SOURCE_DIR}/.deps/install/lib" "C:/mingw64/bin" "$ENV{PATH}")
-  set_tests_properties(ompl_policies traversability_ompl_policies a3_optimization_regression hauser_lazyprmstar_regression sem_rrtstar_common_regression aitstar_paper_formulas rrtstar_regression PROPERTIES
+  set_tests_properties(ompl_policies traversability_ompl_policies a3_optimization_regression sem_rrtstar_common_regression aitstar_paper_formulas rrtstar_regression PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${CMAKE_SOURCE_DIR}/.deps/install/lib;PATH=path_list_prepend:C:/mingw64/bin")
 endif()

@@ -1,4 +1,4 @@
-"""Schema-11 native SEM/PUTN/SGP trial worker, with no shared SEM scorer.
+"""Schema-11 native SEM/PUTN trial worker, with no shared SEM scorer.
 
 Planner callbacks copy immutable candidates only. Geometry measurements, native
 feature export and disk serialization occur after solve, as for the A3 worker.
@@ -7,6 +7,7 @@ Every candidate still requires the campaign's independent geometry oracle.
 from __future__ import annotations
 
 import copy
+import csv
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -18,10 +19,49 @@ import sys
 import time
 import traceback
 
-from terrain_compare_external_worker import atomic_json, phase, write_path, THREAD_VARIABLES
+THREAD_VARIABLES = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                    "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS")
+for _variable in THREAD_VARIABLES:
+    os.environ[_variable] = "1"
 
 OBJECTIVES = {"sem": "sem_length_turn_risk_paper_v2",
-              "putn": "putn_com_traversability_paper_v2", "sgp": "sgp_xy_paper_v2"}
+              "putn": "putn_com_traversability_paper_v2"}
+
+
+def atomic_json(path, value):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, indent=2, allow_nan=False), encoding="utf-8")
+    deadline = time.perf_counter() + .25
+    while True:
+        try:
+            os.replace(temporary, path)
+            break
+        except PermissionError:
+            # Windows readers can briefly hold the old file without delete
+            # sharing. Never unlink it: the controller must see atomic states.
+            if os.name != "nt" or time.perf_counter() >= deadline:
+                raise
+            time.sleep(.001)
+
+
+def phase(output, name):
+    value = {"phase": name, "updated_utc": datetime.now(timezone.utc).isoformat(),
+             "monotonic_s": time.monotonic()}
+    if name == "SOLVING":
+        value["solve_started_utc"] = value["updated_utc"]
+    atomic_json(output / "phase.json", value)
+    return value
+
+
+def write_path(directory, path, raw):
+    directory.mkdir(parents=True, exist_ok=True)
+    for filename, header, rows in (("path_xy.csv", ["x", "y"], path),
+                                   ("path_raw_xyz.csv", ["x", "y", "z"], raw)):
+        with (directory / filename).open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(header)
+            writer.writerows(rows)
 
 
 def file_hash(path):
@@ -141,20 +181,9 @@ def run(request_file, output):
         conversion = {"master_cloud_sha256": request["cloud_sha256"],
                       "master_cloud_points": int(len(points)),
                       "representation_config": request["representation_config"]}
-        if request["backend"] == "sgp":
-            from native_point_cloud import voxel_centroids
-            points = voxel_centroids(points, .2)
-            conversion.update(training_cloud_points=int(len(points)), voxel_resolution_m=.2,
-                              reduction="deterministic_3d_voxel_centroids")
         timings["conversion_s"] = time.perf_counter()-conversion_start
         model_begin = time.perf_counter()
-        if request["backend"] == "sgp":
-            from sgp_paper_adapter import SGPPaperModel
-            from sgp_static_adapter import SGPStaticPlanner
-            model = SGPPaperModel(points, terrain.bounds, request["planner_seed"])
-            native = SGPStaticPlanner(terrain, model, own_cost=True)
-            result["native_model"] = copy.deepcopy(model.metadata)
-        elif request["backend"] == "sem":
+        if request["backend"] == "sem":
             from sem_native_planner import SEMNativeModel, SEMNativePlanner
             model = SEMNativeModel(points, terrain.bounds)
             make_sem = lambda: SEMNativePlanner(terrain, model)
@@ -220,7 +249,7 @@ def run(request_file, output):
                     not math.isfinite(native_cost) or native_cost < 0 or
                     not all(math.isfinite(float(x)) for p in [*path, *raw] for x in p)):
                 raise ValueError("invalid native candidate")
-            # Legacy PUTN/SGP can finish one iteration across the deadline. Such
+            # PUTN can finish one iteration across the deadline. Such
             # candidates are retained as a count, never published as incumbents.
             if elapsed > request["planning_budget_s"]:
                 late_candidates += 1
@@ -281,15 +310,6 @@ def run(request_file, output):
         model_dir = output/"native_model"
         if request["backend"] == "sem":
             model.save(model_dir)
-        elif request["backend"] == "sgp":
-            model_dir.mkdir(parents=True, exist_ok=True)
-            # Persist the actual GP fields used by planning, not a second evaluator.
-            arrays = {key: value for key, value in model.fields.items()
-                      if isinstance(value, np.ndarray)}
-            np.savez_compressed(model_dir/"gp_fields.npz", mean=model.mean,
-                                variance=model.variance, gradient=model.gradient,
-                                bounds=np.asarray(model.bounds), **arrays)
-            atomic_json(model_dir/"gp_metadata.json", result["native_model"])
         if model_dir.exists():
             result["native_model"]["artifact_directory"] = "native_model"
             result["native_model"]["raster_artifacts"] = {
@@ -318,8 +338,7 @@ def run(request_file, output):
         result.update(status="BLOCKED_DEPENDENCY", error=str(exc), exact_goal=False)
         code = 3
     except Exception as exc:
-        result.update(status="MODEL_ERROR" if type(exc).__name__ == "NativeModelError" else "ERROR",
-                      error=str(exc), traceback=traceback.format_exc(), exact_goal=False)
+        result.update(status="ERROR", error=str(exc), traceback=traceback.format_exc(), exact_goal=False)
         code = 1
     finally:
         if native is not None and hasattr(native, "close"):

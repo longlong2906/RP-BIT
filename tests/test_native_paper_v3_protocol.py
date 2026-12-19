@@ -27,7 +27,6 @@ class NativeProtocol(unittest.TestCase):
         self.assertEqual(c['execution']['max_workers'],4)
         self.assertEqual(c['execution']['setup_timeout_s'],600.)
         self.assertEqual(c['schema_version'],12)
-        self.assertEqual(json.loads((ROOT/'configs/terrain_compare_kaggle_v1.yaml').read_text())['schema_version'],10)
 
     def test_3000_paired_trials_without_generating_evaluation_clouds(self):
         c=default_config()
@@ -84,14 +83,10 @@ class NativeProtocol(unittest.TestCase):
             for entry in manifest['maps']:
                 assert_absent(json.loads((root/entry['path']).with_suffix('.json').read_text()))
 
-    def test_native_objectives_and_parameters_are_not_retuned(self):
-        from native_paper_protocol import default_config as v2_config
-        c=default_config(); previous=v2_config()
+    def test_native_objectives_parameters_and_request(self):
+        c=default_config()
         self.assertEqual(set(c['native_parameters']),set(BACKENDS))
         self.assertEqual(set(c['native_objectives']),set(BACKENDS))
-        self.assertNotIn('sgp_voxel_m',c['representation'])
-        for backend in BACKENDS:
-            self.assertEqual(c['native_parameters'][backend],previous['native_parameters'][backend])
         request=request_for('sem',dict(start=[1,1],goal=[2,2]),'map','cloud','hash',196001,20.,c)
         self.assertEqual(request['planner_id'],'sem_native_paper_v2')
         self.assertEqual(request['protocol_id'],PROTOCOL_ID)

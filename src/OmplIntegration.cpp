@@ -431,7 +431,6 @@ unsigned int PlannerProblem::iterations() const {
     if(bit)return bit->numIterations();
     if(rrt)return rrt->numIterations();
     if(sem)return static_cast<unsigned int>(sem->numIterations());
-    if(lazy)return static_cast<unsigned int>(lazy->numIterations());
     if(ait) {
         const auto &properties=ait->getPlannerProgressProperties();
         auto found=properties.find("iterations INTEGER");
@@ -460,7 +459,6 @@ PlannerProblem makePlannerProblem(const Terrain &map,const std::string &id,Point
     const bool bit=id=="bitstar_a0"||id=="bitstar_a3";
     const bool abit=id=="abitstar";
     const bool ait=id=="aitstar";
-    const bool lazy=id=="lazyprmstar_hauser2015";
     const bool sem=id=="sem_rrtstar_common_v1"||id=="sem_rrtstar_common_t_v1";
     const bool informed=id=="informed_rrtstar";
     if(options.sem_exposure && id!="bitstar_a3")
@@ -471,7 +469,7 @@ PlannerProblem makePlannerProblem(const Terrain &map,const std::string &id,Point
         throw std::runtime_error("traversability v1 supports only fixed-batch BITstar A0/A3");
     if(id=="sem_rrtstar_common_t_v1" && !map.traversabilityEnabled())
         throw std::runtime_error("SEM common-T requires the traversability objective");
-    if(!bit && !abit && !ait && !lazy && !sem && !informed && id!="rrtstar")throw std::runtime_error("unsupported planner: "+id);
+    if(!bit && !abit && !ait && !sem && !informed && id!="rrtstar")throw std::runtime_error("unsupported planner: "+id);
     if(options.batch_after_first_solution && id!="bitstar_a3")
         throw std::runtime_error("adaptive batch is supported only for bitstar_a3");
     if(options.batch_after_first_solution && options.batch_after_first_solution==batch)
@@ -515,13 +513,6 @@ PlannerProblem makePlannerProblem(const Terrain &map,const std::string &id,Point
            !p.ait->getUseKNearest()||!p.ait->isPruningEnabled()||
            p.ait->areApproximateSolutionsTracked()||p.ait->getMaxNumberOfGoals()!=1u)
             throw std::runtime_error("requested AIT* policy is not effective");
-        return p;
-    }
-    if(lazy) {
-        if(std::abs(rewire-1.1)>1e-12)
-            throw std::runtime_error("Hauser Lazy-PRM* comparison fixes the k(n) rewire factor at 1.1");
-        p.lazy=std::make_shared<HauserLazyPRMstar>(p.si);
-        p.lazy->setProblemDefinition(p.pdef);p.lazy->setup();p.planner=p.lazy;
         return p;
     }
     if(sem) {

@@ -97,7 +97,7 @@ void samplerAndSharedOptions() {
     check(c.motion_heuristic_calls>0&&c.cost_to_go_calls>0&&c.height_cache_hits>=2,"sampler bypassed objective hooks/cache");
     const Point q=point(sample.get());
     near(p.objective->costToGo(sample.get(),p.pdef->getGoal().get()).value(),planeDistance(q,{9,8}));
-    for(const auto &id:{"abitstar","aitstar","lazyprmstar_hauser2015","rrtstar","informed_rrtstar","sem_rrtstar_common_v1","bitstar_a0"}) {
+    for(const auto &id:{"abitstar","aitstar","rrtstar","informed_rrtstar","sem_rrtstar_common_v1","bitstar_a0"}) {
         PolicyCounters counters;auto other=makePlannerProblem(map,id,{1,2},{9,8},counters,50,1.1,100,options);
         check(other.objective->stateCacheEnabled()&&other.objective->scalarCostEnabled(),"shared optimization ignored");
         ob::ScopedState<> s(other.space),g(other.space);setPoint(s.get(),{1,2});setPoint(g.get(),{9,8});

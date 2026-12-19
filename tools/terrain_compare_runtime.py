@@ -17,8 +17,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS_RUNTIME_DIR = Path("C:/mingw64/bin")
 WINDOWS_RUNTIME_NAMES = ("libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll")
-NATIVE_PACKAGES = ("numpy", "numpy.libs", "torch", "gpytorch", "linear_operator",
-                   "scipy", "scipy.libs", "psutil")
+NATIVE_PACKAGES = ("numpy", "numpy.libs", "scipy", "scipy.libs", "psutil")
 
 
 class NativeDependencyError(ValueError):
@@ -151,3 +150,9 @@ def capture_native_dependencies(paths):
                 hashes[resolved] = _hash(path)
                 linkage["known_windows_runtime"].append(resolved)
     return {"binary_hashes": dict(sorted(hashes.items())), "linkage": linkage}
+
+
+def environment_identity(python):
+    code = "import sys,json,importlib.metadata as m;print(json.dumps({'python':sys.version,'packages':sorted((d.metadata['Name'],d.version) for d in m.distributions())}))"
+    result = subprocess.run([str(python), "-c", code], check=True, capture_output=True, text=True)
+    return json.loads(result.stdout)

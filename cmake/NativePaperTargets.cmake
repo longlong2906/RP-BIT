@@ -2,17 +2,8 @@
 add_executable(putn_paper_tests tests/test_putn_paper.cpp)
 target_link_libraries(putn_paper_tests PRIVATE putn_static)
 add_test(NAME putn_paper COMMAND putn_paper_tests)
-foreach(name native_session_policy native_paper_protocol native_paper_oracle)
+foreach(name native_session_policy native_paper_oracle sem_native_planner native_paper_worker)
   add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_${name}.py)
 endforeach()
-if(TERRAIN_COMPARE_SGP_PYTHON)
-  add_test(NAME sem_native_planner COMMAND ${TERRAIN_COMPARE_SGP_PYTHON}
-    ${CMAKE_SOURCE_DIR}/tests/test_sem_native_planner.py)
-  add_test(NAME native_models COMMAND ${TERRAIN_COMPARE_SGP_PYTHON}
-    ${CMAKE_SOURCE_DIR}/tests/test_native_models.py --library $<TARGET_FILE:terrain_compare_c>)
-  add_test(NAME native_paper_worker COMMAND ${TERRAIN_COMPARE_SGP_PYTHON}
-    ${CMAKE_SOURCE_DIR}/tests/test_native_paper_worker.py)
-else()
-  add_test(NAME sem_native_planner COMMAND ${Python3_EXECUTABLE}
-    ${CMAKE_SOURCE_DIR}/tests/test_sem_native_planner.py)
-endif()
+add_test(NAME native_models COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_SOURCE_DIR}/tests/test_native_models.py --library $<TARGET_FILE:terrain_compare_c>)

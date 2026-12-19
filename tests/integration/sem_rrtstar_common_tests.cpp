@@ -62,7 +62,7 @@ RunRecord runDeterministic(const unsigned int seed)
     ompl::RNG::setSeed(seed);
     auto problem = makePlannerProblem(map, "sem_rrtstar_common_v1", start, goal, counters, 200, 1.1, 100);
     check(static_cast<bool>(problem.sem), "factory did not create SEM common planner");
-    check(!problem.bit && !problem.ait && !problem.lazy && !problem.rrt,
+    check(!problem.bit && !problem.ait && !problem.rrt,
           "SEM common planner routed through another planner family");
     check(problem.planner.get() == problem.sem.get(), "planner pointer mismatch");
     check(problem.sem->getName() == "SEM_RRTstar_common_v1", "planner name mismatch");

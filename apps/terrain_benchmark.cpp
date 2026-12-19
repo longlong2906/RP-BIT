@@ -442,7 +442,6 @@ int main(int argc,char **argv) {
             bj::value_to<unsigned int>(request.at("samples_per_batch")))
             throw std::runtime_error("after-first-solution batch must differ from initial batch");
         if(planner!="bitstar_a0"&&planner!="bitstar_a3"&&planner!="abitstar"&&planner!="aitstar"&&
-           planner!="lazyprmstar_hauser2015"&&
            planner!="sem_rrtstar_common_v1"&&planner!="sem_rrtstar_common_t_v1"&&
            planner!="rrtstar"&&planner!="informed_rrtstar")
             throw std::runtime_error("unsupported planner");
@@ -471,10 +470,8 @@ int main(int argc,char **argv) {
             options.batch_after_first_solution))
             throw std::runtime_error("traversability v1 requires distinct BITstar A0/A3 variant and fixed batch");
         bool lifted=planner=="bitstar_a3"||planner=="informed_rrtstar";
-        const bool lazy=planner=="lazyprmstar_hauser2015";
         const bool sem=planner=="sem_rrtstar_common_v1"||planner=="sem_rrtstar_common_t_v1";
-        const bool uniformRrt=planner=="rrtstar";
-        const bool uniform=uniformRrt||lazy;
+        const bool uniform=planner=="rrtstar";
         if(sem) {
             auto requireLockedDouble=[&](const char *field,double expected) {
                 const auto *value=request.if_contains(field);
@@ -580,7 +577,7 @@ int main(int argc,char **argv) {
                 {"sampler_query_cache",options.sampler_query_cache},{"traversability_build_policy",buildPolicy},
                 {"exact_flat_certificate",exactFlatCertificate},
                 {"collision_index",collisionIndex},{"batch_after_first_solution",options.batch_after_first_solution}}},
-            {"compiler",__VERSION__},{"state_dimension",2},{"requested_policy",lazy?"d_xy/D":sem?"d_xy/D_then_E_xy":uniformRrt?"d_phi/D":lifted?"d_phi/I_phi":"d_xy/E_xy"},
+            {"compiler",__VERSION__},{"state_dimension",2},{"requested_policy",sem?"d_xy/D_then_E_xy":uniform?"d_phi/D":lifted?"d_phi/I_phi":"d_xy/E_xy"},
             {"effective_policy",{{"edge_lower_bound",lifted?"d_phi":"d_xy"},
                 {"start_lower_bound",lifted?"d_phi":"d_xy"},{"goal_lower_bound",lifted?"d_phi":"d_xy"},
                 {"sample_domain",sem?"D_then_E_xy":uniform?"D":lifted?"I_phi":"E_xy"},{"nearest_neighbor_metric","euclidean_xy"},
@@ -721,16 +718,16 @@ int main(int argc,char **argv) {
         effective["samples_per_batch"]=problem.bit?bj::value(problem.bit->getSamplesPerBatch()):
             problem.ait?bj::value(problem.ait->getBatchSize()):bj::value(nullptr);
         effective["rewire_factor"]=problem.bit?problem.bit->getRewireFactor():
-            problem.ait?problem.ait->getRewireFactor():problem.lazy?bj::value(1.1):problem.sem?bj::value(nullptr):bj::value(problem.rrt->getRewireFactor());
+            problem.ait?problem.ait->getRewireFactor():problem.sem?bj::value(nullptr):bj::value(problem.rrt->getRewireFactor());
         effective["planner_class"]=problem.abit?"ompl::geometric::ABITstar":problem.ait?
-            "ompl::geometric::AITstar":problem.lazy?"terrain25d::HauserLazyPRMstar":problem.sem?"terrain25d::SemRRTstarCommon":problem.bit?"ompl::geometric::BITstar":planner=="rrtstar"?
+            "ompl::geometric::AITstar":problem.sem?"terrain25d::SemRRTstarCommon":problem.bit?"ompl::geometric::BITstar":planner=="rrtstar"?
             "ompl::geometric::RRTstar":"ompl::geometric::InformedRRTstar";
         effective["range_m"]=problem.rrt?bj::value(problem.rrt->getRange()):problem.sem?bj::value(SemRRTstarCommon::STEER_RANGE_M):bj::value(nullptr);
         effective["range_policy"]=problem.rrt?bj::value("OMPL_auto_0.2_maximum_extent"):problem.sem?bj::value("fixed_steer_range_1m"):bj::value(nullptr);
         effective["goal_bias"]=problem.rrt?bj::value(problem.rrt->getGoalBias()):problem.sem?bj::value(SemRRTstarCommon::GOAL_BIAS):bj::value(nullptr);
         effective["delay_collision_checking"]=problem.rrt?bj::value(problem.rrt->getDelayCC()):bj::value(nullptr);
         effective["pruning"]=problem.bit?problem.bit->getPruning():problem.ait?
-            problem.ait->isPruningEnabled():(problem.lazy||problem.sem)?false:problem.rrt->getTreePruning();
+            problem.ait->isPruningEnabled():problem.sem?false:problem.rrt->getTreePruning();
         effective["prune_threshold"]=problem.bit?bj::value(problem.bit->getPruneThresholdFraction()):
             problem.rrt?bj::value(problem.rrt->getPruneThreshold()):bj::value(nullptr);
         effective["pruned_measure"]=problem.rrt?bj::value(problem.rrt->getPrunedMeasure()):bj::value(nullptr);
@@ -741,12 +738,7 @@ int main(int argc,char **argv) {
         effective["new_state_rejection"]=problem.rrt?bj::value(problem.rrt->getNewStateRejection()):bj::value(nullptr);
         effective["admissible_cost_to_come"]=problem.rrt?bj::value(problem.rrt->getAdmissibleCostToCome()):bj::value(nullptr);
         effective["ordered_sampling"]=problem.rrt?bj::value(problem.rrt->getOrderedSampling()):bj::value(nullptr);
-        if(problem.lazy) {
-            effective["sample_attempts"]=nullptr;
-            effective["sample_attempts_status"]="NOT_APPLICABLE_ONE_UNIFORM_PROPOSAL_PER_ITERATION";
-        } else {
-            effective["sample_attempts"]=bj::value_to<unsigned int>(request.at("sample_attempts"));
-        }
+        effective["sample_attempts"]=bj::value_to<unsigned int>(request.at("sample_attempts"));
         effective["edge_cost_cache"]=false;effective["threads"]=1;
         effective["stopping_policy"]=exactFlatCertificate?"flat_direct_v1_or_deadline_or_native_planner_stop":
             "deadline_upper_budget_or_native_planner_stop";
@@ -762,16 +754,6 @@ int main(int argc,char **argv) {
             effective["track_approximate_solutions"]=problem.ait->areApproximateSolutionsTracked();
             effective["max_number_of_goals"]=problem.ait->getMaxNumberOfGoals();
             effective["algorithm_profile"]="AITstar_paper_core_patched_matched_controls";
-        }
-        if(problem.lazy) {
-            effective["connection_rule"]="floor(1.1*e*(1+1/2)*ln(n)), clamped to n-1";
-            effective["edge_selector"]="forward_first_invalid";
-            effective["shortest_path_update"]="Hauser_2015_dynamic_c_pi_decrease_increase_propagation";
-            effective["algorithm_profile"]="LazyPRMstar_Hauser_2015_Algorithms_1_2_5_core";
-            effective["bidirectional_path_precheck"]=false;
-            effective["section_III_E_roadmap_pruning"]=false;
-            effective["implementation_scope_note"]=
-                "paper_core_with_dynamic_c_pi_updates;optional_bidirectional_precheck_and_section_III_E_pruning_omitted";
         }
         if(problem.sem) {
             effective["algorithm_profile"]="SEM_RRTstar_common_v1_controlled_reproduction";
@@ -795,14 +777,7 @@ int main(int argc,char **argv) {
             effective["comparison_scope_note"]="common_xy_surface_length_core_not_official_SEM_RRTstar";
         }
         auto currentCounters=[&]() {
-            auto value=counterJson(map.counters(),counters);
-            if(problem.lazy) {
-                value["sample_proposals"]=problem.lazy->numSampleProposals();
-                value["samples_returned_before_validity"]=problem.lazy->numSampleProposals();
-                value["uniform_state_rejections"]=problem.lazy->numStateRejections();
-                value["uniform_states_accepted"]=problem.lazy->numSampleProposals()-problem.lazy->numStateRejections();
-            }
-            return value;
+            return counterJson(map.counters(),counters);
         };
         std::vector<Event> events;std::vector<bj::object> progress;bj::array batchTransitions;
         FlatDirectCertificate certificate;
@@ -888,14 +863,6 @@ int main(int argc,char **argv) {
             {"state_collision_checks",unsignedProgress(*problem.ait,"state collision checks INTEGER")},
             {"edge_collision_checks",unsignedProgress(*problem.ait,"edge collision checks INTEGER")},
             {"nearest_neighbor_calls",unsignedProgress(*problem.ait,"nearest neighbour calls INTEGER")}};
-        if(problem.lazy)result["planner_specific_counters"]={{"iterations",problem.lazy->numIterations()},
-            {"sample_proposals",problem.lazy->numSampleProposals()},
-            {"state_rejections",problem.lazy->numStateRejections()},
-            {"motion_checks",problem.lazy->numMotionChecks()},
-            {"candidate_path_searches",problem.lazy->numShortestPathSearches()},
-            {"invalid_edges_removed",problem.lazy->numInvalidEdges()},
-            {"undefined_cost_edges_skipped",problem.lazy->numUndefinedCostEdges()},
-            {"milestones",problem.lazy->milestoneCount()},{"active_edges",problem.lazy->edgeCount()}};
         if(problem.sem)result["planner_specific_counters"]={{"iterations",problem.sem->numIterations()},
             {"sample_calls",problem.sem->numSampleCalls()},{"tree_insertions",problem.sem->numTreeInsertions()},
             {"state_rejections",problem.sem->numStateRejections()},{"motion_checks",problem.sem->numMotionChecks()},
@@ -906,14 +873,13 @@ int main(int argc,char **argv) {
         result["improvement_count"]=events.size();result["callback_timestamp_policy"]="steady_clock_at_callback_entry";
         result["callback_overhead_s"]=callbackTime;
         result["snapshot_adapter"]=problem.bit?"BIT_family_reverse_including_actual_endpoints":problem.ait?
-            "AITstar_start_to_goal_including_actual_endpoints":problem.lazy?
-            "HauserLazyPRMstar_start_to_goal_including_actual_endpoints":problem.sem?
+            "AITstar_start_to_goal_including_actual_endpoints":problem.sem?
             "SEM_RRTstar_common_backward_tree_reversed_start_to_goal":"RRTstar_observe_actual_incumbent_validate_reverse_interiors";
         result["event_origin"]=identity?"analytic_identity_query":"ompl_intermediate_solution_callback";
         result["goal_biased_proposals"]=nullptr;
         result["goal_biased_proposals_unavailable_reason"]=problem.rrt?"not_exposed_by_pinned_OMPL":"not_applicable_explicit_goal_vertex";
         result["custom_sampler_acceptance_denominator"]=nativeEuclideanSampler?
-            bj::value(nullptr):problem.lazy?bj::value("exact_uniform_xy_proposals_one_per_iteration"):
+            bj::value(nullptr):
             bj::value("sample_proposals_all_phases_including_preincumbent_excludes_goal_bias_and_post_steer_validity");
         result["informed_acceptance_denominator"]=nativeEuclideanSampler?
             bj::value(nullptr):bj::value("finite_bound_sample_proposals_excludes_goal_bias_and_post_steer_validity");
@@ -932,7 +898,7 @@ int main(int argc,char **argv) {
             result["samples_accepted_measurement"]="SemRRTstarCommon_tree_insertions_after_state_and_parent_motion_validation";
         }
         result["unavailable_counter_reason"]=problem.rrt?"OMPL_1.7.0_RRTstar_does_not_expose_removed_states_or_actual_rewires":
-            problem.lazy?"Hauser_LazyPRMstar_is_a_roadmap_without_tree_pruning_or_rewiring_counters":problem.sem?
+            problem.sem?
             "SemRRTstarCommon_does_not_prune_or_disconnect_branches":"native_BITstar_pruning_and_rewiring_log_parsed_offline";
         if(planner=="rrtstar") {
             auto &c=result["counters"].as_object();c["sample_proposals"]=nullptr;c["samples_returned_before_validity"]=nullptr;
@@ -999,11 +965,9 @@ int main(int argc,char **argv) {
         if(request.if_contains("audit_tree") && bj::value_to<bool>(request.at("audit_tree"))) {
             auto auditStart=Clock::now();
             if(problem.rrt && !identity)dynamic_cast<RRTInspection&>(*problem.rrt).auditTree(map);
-            if(problem.ait || problem.lazy) {
+            if(problem.ait) {
                 result["tree_checkpoint"]={{"passed",nullptr},{"status","SKIPPED"},{"vertices",nullptr},
-                    {"scope",problem.ait?
-                        "AITstar_solution_paths_verified_separately;reverse_search_contains_lazy_edges":
-                        "HauserLazyPRMstar_solution_paths_verified_separately;roadmap_contains_unchecked_lazy_edges"},
+                    {"scope","AITstar_solution_paths_verified_separately;reverse_search_contains_lazy_edges"},
                     {"offline_audit_s",seconds(auditStart)}};
             } else {
                 ob::PlannerData data(problem.si);problem.planner->getPlannerData(data);

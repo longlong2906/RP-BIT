@@ -54,8 +54,6 @@ def main() -> None:
         os.environ[key] = "1"
     os.environ["OMP_DYNAMIC"] = "FALSE"
     os.environ["MKL_DYNAMIC"] = "FALSE"
-    # The SGP adapter sets torch intra/inter-op threads explicitly after import.
-    os.environ["TERRAIN_COMPARE_TORCH_THREADS"] = "1"
     actual = pin_cpu(args.core)
     record = {"pid": os.getpid(), "process_created": psutil.Process().create_time(), "cpu_affinity": actual,
               "thread_environment": {k: os.environ[k] for k in THREAD_ENV},
