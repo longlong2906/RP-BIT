@@ -1,5 +1,5 @@
-# Allowlist: ignore everything at the top level, then re-include only what A4 needs to build, test and run.
-# Data, results, logs, build trees and dependency archives stay local (see README).
+# Allowlist: ignore everything at the top level, then re-include only what RP-BIT* needs to build, test and run.
+# Documents, data, results, logs, build trees and dependency archives stay local (see README).
 /*
 !/.gitignore
 !/.gitattributes
@@ -7,7 +7,7 @@
 !/README.md
 !/AGENTS.md
 !/CMakeLists.txt
-!/requirements-native-paper-v4.txt
+!/requirements.txt
 !/apps/
 !/cmake/
 !/configs/
@@ -16,17 +16,6 @@
 !/tools/
 !/tests/
 !/patches/
-
-# docs: only the A4 description and the research spec it builds on
-!/docs/
-/docs/*
-!/docs/A4_RP_BITSTAR.md
-!/docs/A5_RP_BITSTAR.md
-!/docs/RP_LATTICE_BASELINE.md
-!/docs/RP_OMPL_BASELINES.md
-!/docs/EXPERIMENT_SPEC.md
-!/docs/IMPLEMENTATION_PLAN.md
-!/docs/HUONG_DAN_SU_DUNG.md
 
 # logs: only the locked config and the registrations (plans fixed in advance)
 !/logs/
@@ -69,11 +58,6 @@
 !/logs/sem_cpp_20261117/dev_equivalence/
 /logs/sem_cpp_20261117/dev_equivalence/*
 !/logs/sem_cpp_20261117/dev_equivalence/summary.json
-
-# test fixtures used by the A4 CTest set; the rest belong to closed lines
-/tests/fixtures/*
-!/tests/fixtures/safe_length_v2_analysis_cases.json
-!/tests/fixtures/terrain_compare_fake_worker.py
 
 __pycache__/
 *.pyc

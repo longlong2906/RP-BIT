@@ -1,6 +1,6 @@
 # BIT* 2.5D — quy tắc cho coding agent
 
-Đọc `docs/EXPERIMENT_SPEC.md`, `docs/IMPLEMENTATION_PLAN.md` và `configs/experiments.yaml` trước khi triển khai. Đặc tả là đề xuất nghiên cứu; không được biến giả thuyết thành kết quả đã có.
+Đọc `docs/EXPERIMENT_SPEC.md` và `docs/IMPLEMENTATION_PLAN.md` trước khi triển khai (thư mục `docs/` chỉ có trên máy, không nằm trên GitHub). Đặc tả là đề xuất nghiên cứu; không được biến giả thuyết thành kết quả đã có.
 
 ## Phạm vi cố định
 

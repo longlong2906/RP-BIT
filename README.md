@@ -1,118 +1,121 @@
-# RP-BIT* — tìm đường có xét rủi ro trên địa hình 2.5D
+# RP-BIT*: risk-aware path planning on 2.5D terrain
 
-RP-BIT* (Risk-Potential BIT*) là planner tìm đường cho robot trên bản đồ địa hình 2.5D (z = H(x, y)), có xét rủi ro
-địa hình. Lõi là `ompl::geometric::BITstar` thật của OMPL 1.7.0, không patch. RP-BIT* thêm hàm mục tiêu chiều dài +
-rủi ro, cận dưới "biết rủi ro" (risk potential), lấy mẫu theo rủi ro, luật dừng khi hội tụ, bước tinh chỉnh đường
-RP-Refine và bốn cơ chế tăng tốc. Baseline chính là SEM-RRT*, chạy bằng **bản tái dựng của dự án** (Python, kèm bản C++
-trùng từng bit), không phải mã của tác giả SEM-RRT*.
+RP-BIT* (Risk-Potential BIT*) plans paths for a ground robot on a 2.5D terrain map, z = H(x, y). It minimizes the path
+length together with the terrain risk along the path. Its core is the unmodified `ompl::geometric::BITstar` of
+OMPL 1.7.0. RP-BIT* adds a length-and-risk objective, a risk-aware lower bound on the cost (the risk potential),
+risk-aware sampling, a stopping rule based on convergence, a path refinement step (RP-Refine) and four speed-ups.
 
-## Đọc gì trước
+The main baseline is SEM-RRT*. This repository uses **our own reconstruction** of it, not the code of its authors: a
+Python version, and a C++ version whose results are bit-for-bit identical.
 
-1. [docs/A5_RP_BITSTAR.md](docs/A5_RP_BITSTAR.md): RP-BIT* bản cuối. Bốn cơ chế tăng tốc (mục 2), cách chạy (mục 5),
-   kết quả S1–S4 và S7 (mục 6), hạn chế (mục 7).
-2. [docs/A4_RP_BITSTAR.md](docs/A4_RP_BITSTAR.md): phần lõi mà bản cuối giữ nguyên. Hàm mục tiêu, risk potential, lấy
-   mẫu, luật dừng, RP-Refine (mục 2); bộ đánh giá (held-out) đầu tiên S0 (mục 6.6).
-3. [docs/RP_LATTICE_BASELINE.md](docs/RP_LATTICE_BASELINE.md) mục 8 (S5) và
-   [docs/RP_OMPL_BASELINES.md](docs/RP_OMPL_BASELINES.md) mục 9 (S6).
-4. Bản kế hoạch của từng bộ đánh giá: `logs/<thí nghiệm>/registration.json`.
+## How RP-BIT* works
 
-`docs/EXPERIMENT_SPEC.md` và `docs/IMPLEMENTATION_PLAN.md` là đặc tả ban đầu của dự án (09/2026), có trước RP-BIT*.
+- **Objective:** J_λ = L_H + λ·E/40. L_H is the path length on the terrain surface, E = ∫F_R ds_H is the risk
+  accumulated along the path, and λ = 33 (chosen on development maps). All methods are compared by J₃₀, which trades
+  length against risk at the same rate as SEM-RRT*. J₃₀ is not the objective of SEM-RRT*, which also counts turning.
+- **Safe domain**, the same for every method: every cell touched by the center line must have terrain data and a risk of
+  at most 40; the whole edge is checked for collisions with the robot's footprint; the slope under the footprint must not
+  exceed 35°.
+- **Risk potential:** a lower bound on J, computed with Dijkstra's algorithm on an 8-connected grid. It provides the
+  bounds ĝ, ĥ and ĉ that BIT* uses, and it guides the sampling.
+- **Risk-aware sampling**, a **fast edge integral**, and **RP-Refine**, which improves a path with respect to J.
+- **Stopping rule:** stop when J of the published path has not dropped by at least 0.1% over 4,000 samples. SEM-RRT* uses
+  the same rule over 4,000 iterations, one sample each.
+- **Four speed-ups** (with their names in the code):
+  - `batch_growth`: the convergence window is counted in samples, and the batches grow inside it;
+  - `fast_validity`: a quick slope test skips the exact slope computation on edges that certainly pass it, so no
+    decision changes;
+  - `lazy_refine`: only promising solutions are refined;
+  - `seed`: an initial path from a grid search, and sampling limited by the J of the published path.
 
-Tài liệu dùng tên nội bộ. Bảng đối chiếu:
+## Evaluation results
 
-| Tên gọi | Tên trong mã và tài liệu |
+The plan of every evaluation was fixed before its run: new maps from unused seeds (5 terrain families × 10 maps), the
+decision rules and the predictions. Each evaluation ran once on Kaggle. S1–S7 ran one trial at a time: 8,900 trials on
+350 maps, with no correctness error, and RP-BIT* found a safe path in every one of its 1,450 trials.
+
+| Set (2026) | Question | Trials | Result |
+|---|---|---:|---|
+| S0 (Nov 16) | Does RP-BIT* without the speed-ups meet the criteria against SEM-RRT* (7,425 iterations)? | 1,500 | All criteria met. Without the risk potential the quality is the same, but the run takes 2.9 times as long |
+| S1 (Nov 22) | RP-BIT* against SEM-RRT*, both stopping by themselves, 20 s limit | 1,000 | All criteria met. SEM-RRT* takes 6.20 times as long (ratio of means; ratio of medians 4.92) |
+| S2 (Nov 22) | The same with a 10 s limit | 500 | All criteria met. 5.33 times (means), 5.50 times (medians) |
+| S3 (Nov 22) | How much does each speed-up contribute? (all 16 on/off combinations) | 2,550 | All four reduce the time with no loss of quality. Shapley shares in the order listed above: 46%, 34%, 13%, 7% |
+| S4 (Nov 23) | RP-BIT* against SEM-RRT* and PUTN, 20 s limit | 1,000 | **Not met:** the paths are 1.72% longer than those of SEM-RRT* (upper bound +4.13%, limit +1%), mostly because of two `mixed_obstacles` maps. The speed criterion is met (5.13 times) |
+| S5 (Nov 28) | Is BIT* needed, or is a grid search with RP-Refine enough? | 1,000 | Inconclusive: J₃₀ of RP-BIT* is 0.068% lower [−0.129%, −0.031%], which does not clear the 0.1% margin. The grid search with RP-Refine is 4.7 times faster |
+| S6 (Nov 29–30) | RP-BIT* against BIT*, ABIT*, AIT* and Informed RRT* from OMPL on the same J, each with and without RP-Refine, and against SEM-RRT* with RP-Refine | 1,800 | RP-BIT* stops sooner in all nine comparisons, with no loss of quality. The closest is BIT* with RP-Refine (4.41 times as long) |
+| S7 (Dec 2) | Does the risk potential still help when the four speed-ups are on? | 1,050 | Yes, for the stopping time: with the potential off, RP-BIT* takes 1.56–1.94 times as long to stop (3.06 times in the version without the speed-ups). Keeping it on causes no loss of quality |
+
+In short, SEM-RRT* takes 5.1–6.3 times as long as RP-BIT* by the ratio of mean times, and 4.2–5.5 times as long by medians or
+by the geometric mean over pairs (S1–S4, S7). In S6 RP-BIT* stops sooner than every sampling-based planner it was compared
+with.
+
+**Metrics.**
+- PSR: share of trials with a safe path. APL: path length on the terrain surface (m). PRI: mean risk of the cells touched by
+  the center line. STI: turns sharper than 30° per meter. Time: solving time until the planner stops or reaches the limit.
+- A separate checker recomputes every number from the original map and point cloud.
+- Confidence bounds are one-sided 95% bounds from a hierarchical bootstrap (maps, then seeds; 20,000 resamples).
+- "No loss of quality": the upper bound of the relative difference in J₃₀ is at most +0.1% and, in S6 and S7, the
+  lower bound of the difference in PSR is at least −1 percentage point.
+
+**Limits of these results.**
+- The time ratios compare when each planner **stops** under its own rule, not when it reaches the same quality. At 1 s,
+  J₃₀ of RP-BIT* is only 0.013% better than SEM-RRT* with RP-Refine and 0.036% better than BIT* with RP-Refine (S6).
+- RP-BIT* is **not the fastest method**. The grid search with RP-Refine is 4.7 times (S5) and 5.1 times (S6) faster, with a
+  J₃₀ that is 0.07–0.12% worse.
+- S4 missed its length criterion, so the paths of RP-BIT* are not always as short as those of SEM-RRT*.
+- The risk potential makes RP-BIT* stop sooner; it does not make it reach every quality level sooner. At 0.25 s, 112–116 of
+  150 trials have a path with it and all 150 have one without it, because computing it takes about 0.12 s of the solving time.
+- These results do not show that RP-BIT* is safer: all methods are judged in the same safe domain.
+- The number of sharp turns of SEM-RRT* depends on its stopping rule: 2.59 per path when it stops by itself (S7), 0.97 with
+  7,425 iterations (S0).
+- All maps are synthetic.
+
+## Repository contents
+
+| Folder | Contents |
 |---|---|
-| RP-BIT* (bản cuối) | A5, cấu hình `a5_rpbit_l33_w4000` |
-| cấu hình nền (chưa có bốn cơ chế tăng tốc) | A4, cấu hình `a4_rpbit_l33_m20` |
-| bốn cơ chế tăng tốc | C1 `batch_growth`, C2 `fast_validity`, C3 `lazy_refine`, C4 `seed` |
+| `include/`, `src/`, `apps/` | C++17 planners and the program that runs one trial (`terrain_benchmark`) |
+| `tools/` | Python: run the trials, check them independently, write the reports, fetch and build the dependencies |
+| `configs/` | methods, maps and seeds of every evaluation, and the pinned versions of the dependencies |
+| `tests/`, `cmake/` | tests and their build files |
+| `patches/` | two fixes and a MinGW build fix for OMPL; they do not touch BIT* |
+| `logs/` | the plans fixed before the evaluations. These files are evidence: do not edit them |
+
+`configs/` and `logs/` also cover three evaluations that are not in the table above. They ran RP-BIT* without the speed-ups:
+with the same solving time as SEM-RRT*, with both planners stopping by themselves, and against PUTN with a 10 s limit.
+
+The repository does not contain the dependencies (a script downloads them), the development maps, the raw results or the
+full reports. The `dev_*` phases therefore do not run from a clone. The `smoke` phases and the evaluations create their maps
+from seeds.
+
+Code that is no longer on `main` is still in older commits:
+
+- `9c12ed1`: an earlier BIT* variant. S0 also ran it for comparison (250 of the 1,500 trials).
+- `17bb515`: the controllers that ran the evaluations on Kaggle.
+- `32df201`: the experiments made before RP-BIT*.
+
+Names of the methods in the code and in the reports:
+
+| Method | Name in the code |
+|---|---|
+| SEM-RRT*; with RP-Refine | `sem_native`; `sem_refine_l33` |
 | RP-Refine | `rpRefine` |
-| SEM-RRT* | `sem_native` |
-| Grid + RP-Refine; Seed only | `lattice_safe_l33`; `lattice_c4_l33` |
-| bộ đánh giá | held-out, pha `heldout_*` |
-| S0–S7 | các bộ đánh giá trong bảng ở mục "Kết quả trên các bộ đánh giá" |
+| Grid search with RP-Refine; initial path of RP-BIT* only | `lattice_safe_l33`; `lattice_c4_l33` |
+| BIT*, ABIT*, AIT*, Informed RRT* from OMPL | `ompl_bit_l33`, `ompl_abit_l33`, `ompl_ait_l33`, `ompl_irrt_l33`; with RP-Refine: `…_refine` |
+| PUTN with a slope limit of 35°; with the 10° limit of its source code | `putn_slope35`; `putn_source` |
+| Evaluations on unseen maps | phases `heldout_*` |
 
-## RP-BIT* gồm những gì
+## Build on Linux x86_64
 
-- **Hàm mục tiêu** J_λ = L_H + λ·E/40: L_H là chiều dài trên mặt địa hình, E = ∫F_R ds_H là rủi ro tích lũy dọc
-  đường, λ = 33 (chọn trên dev). Thước đo chung J₃₀ có cùng tỉ lệ đánh đổi chiều dài–rủi ro với SEM-RRT*, nhưng không
-  phải hàm mục tiêu của SEM-RRT* (hàm đó còn tính góc rẽ).
-- **Miền an toàn**, chung cho mọi planner: mọi ô mà đường tâm chạm phải có support và risk ≤ 40; cả cạnh được kiểm va
-  chạm với footprint; độ dốc quét ≤ 35°.
-- **Risk potential:** cận dưới của J, dựng bằng Dijkstra trên lưới góc ô 8-liên thông. Nó cho các cận ĝ, ĥ, ĉ của BIT*
-  và định hướng việc lấy mẫu.
-- **Lấy mẫu theo rủi ro**, **tích phân cạnh nhanh** và **RP-Refine** (tinh chỉnh đường theo J).
-- **Luật dừng:** dừng khi J của đường đã công bố không giảm ít nhất 0,1% qua 4 000 mẫu, bằng cửa sổ 4 000 vòng lặp của
-  SEM-RRT* tự dừng.
-- **Bốn cơ chế tăng tốc:** đếm cửa sổ hội tụ theo mẫu với lô tăng dần; kiểm tra nhanh độ dốc để bỏ phép tính độ dốc quét
-  ở các cạnh chắc chắn đạt (kết luận không đổi); tinh chỉnh có chọn lọc; nghiệm khởi tạo từ lưới cùng cận lấy mẫu theo J đã công bố.
-
-## Kết quả trên các bộ đánh giá
-
-Mỗi bộ đánh giá được chốt kế hoạch trước khi chạy: bản đồ mới sinh từ seed chưa dùng (5 họ địa hình × 10 bản đồ), luật chấm và
-dự đoán ghi sẵn trong bản kế hoạch, chạy một lần trên Kaggle, mỗi lúc một lượt. S1–S7 có 8 900 lượt trên 350 bản đồ, 0 lỗi
-correctness, và RP-BIT* có đường an toàn ở mọi lượt (1 450/1 450).
-
-| Bộ | Câu hỏi | Lượt | Kết quả | Tài liệu |
-|---|---|---:|---|---|
-| S0 (16/11) | Cấu hình nền có đạt các tiêu chí đã chốt so với SEM-RRT* (7 425 vòng lặp) không | 1 500 | Đạt mọi tiêu chí. Tắt risk potential: chất lượng ngang nhưng chậm gấp 2,9 lần | A4, mục 6.6 |
-| S1 (22/11) | RP-BIT* so với SEM-RRT* tự dừng, trần 20 s | 1 000 | Đạt cả 4 tiêu chí. SEM-RRT* / RP-BIT* = 6,20 (tỉ số hai trung bình), 4,92 (tỉ số hai trung vị) | A5, mục 6.11 |
-| S2 (22/11) | Như S1, trần 10 s | 500 | Đạt cả 3 tiêu chí. 5,33 (trung bình), 5,50 (trung vị) | A5, mục 6.14 |
-| S3 (22/11) | Mỗi cơ chế tăng tốc góp bao nhiêu (giai thừa 2⁴ của C1–C4) | 2 550 | Cả bốn giảm thời gian mà không làm kém chất lượng. Phần Shapley: 46%, 34%, 13%, 7% | A5, mục 6.15 |
-| S4 (23/11) | RP-BIT* so với SEM-RRT* và PUTN, trần 20 s | 1 000 | **Không đạt**: đường dài hơn SEM-RRT* 1,72% (cận trên +4,13%, ngưỡng +1%), chủ yếu do hai bản đồ `mixed_obstacles`. Tốc độ 5,13 vẫn đạt | A5, mục 6.17 |
-| S5 (28/11) | Có cần BIT* không, hay lưới + RP-Refine là đủ | 1 000 | Chưa kết luận: J₃₀ của RP-BIT* thấp hơn 0,068% [−0,129%, −0,031%], chưa vượt biên 0,1%; lưới + RP-Refine nhanh hơn 4,7 lần | Lưới, mục 8 |
-| S6 (29–30/11) | So với BIT*, ABIT*, AIT*, Informed RRT* của OMPL trên cùng J (có và không có RP-Refine) và SEM-RRT* + RP-Refine | 1 800 | Cả 9 so sánh là W: RP-BIT* dừng sớm hơn, chất lượng không kém. Gần nhất là BIT* + RP-Refine (4,41 lần) | OMPL, mục 9 |
-| S7 (02/12) | Risk potential còn có ích không khi bốn cơ chế đang bật | 1 050 | Cả 3 so sánh là H: tắt potential thì dừng muộn hơn 1,56–1,94 lần (cấu hình nền 3,06 lần), chất lượng không kém | A5, mục 6.19 |
-
-Tóm lại: RP-BIT* dừng sớm hơn SEM-RRT* 5,1–6,3 lần theo tỉ số hai thời gian trung bình, 4,2–5,5 lần theo trung vị hay
-trung bình nhân của từng cặp (S1–S4, S7). Ở S6, nó dừng sớm hơn mọi planner lấy mẫu được so, với chất lượng không kém.
-
-**Cách đọc số liệu.**
-- PSR: tỉ lệ lượt có đường an toàn. APL: chiều dài đường trên mặt địa hình (m). PRI: risk trung bình trên các ô mà đường
-  tâm chạm. STI: số góc gấp > 30° trên mỗi mét. Time: thời gian solve tới khi planner tự dừng hoặc chạm trần. Mọi số do
-  một bộ chấm độc lập tính lại từ bản đồ và point cloud gốc.
-- Cận tin cậy: bootstrap phân cấp bản đồ → seed, 20 000 lần, một phía 95%.
-- H, W, A/B/C là kết cục theo luật đã chốt của từng bộ; định nghĩa nằm trong tài liệu ở cột cuối.
-
-**Giới hạn phải nói kèm.**
-- Tỉ số thời gian là thời gian **dừng** theo luật dừng của từng planner, không phải thời gian đạt cùng chất lượng. Ở 1 s,
-  RP-BIT* chỉ hơn SEM-RRT* + RP-Refine 0,013% và BIT* + RP-Refine 0,036% về J₃₀ (S6).
-- RP-BIT* **không phải nhanh nhất**: lưới + RP-Refine nhanh hơn 4,7 lần (S5) và 5,1 lần (S6), với J₃₀ kém hơn
-  0,07–0,12%.
-- S4 không đạt tiêu chí chiều dài, nên không viết rằng RP-BIT* luôn đi đường không dài hơn SEM-RRT*.
-- Về risk potential (S7) chỉ được viết "dừng sớm hơn": ở 0,25 s, nhánh có potential mới có đường ở 112–116/150 slot so
-  với 150/150 khi tắt, vì dựng potential mất khoảng 0,12 s trong đồng hồ solve.
-- Không viết "an toàn hơn": mọi planner được chấm trong cùng một miền an toàn.
-- Số góc gấp của SEM-RRT* phụ thuộc luật dừng của nó: 2,59 mỗi đường khi tự dừng (S7), 0,97 khi chạy cố định 7 425
-  vòng lặp (S0).
-
-## Repo này có gì
-
-- Mã C++17 (`include/`, `src/`, `apps/`), CMake (`CMakeLists.txt`, `cmake/`) và hai bản vá OMPL (`patches/`).
-- Runner, validator độc lập và công cụ phân tích bằng Python (`tools/`), test (`tests/`), cấu hình (`configs/`).
-- Lock của cấu hình nền và bản kế hoạch của các thí nghiệm (`logs/`). Các tệp này là bằng chứng, đừng sửa chúng.
-
-Không có trong repo: dependency (tải bằng script bên dưới), bản đồ dev, kết quả thô và báo cáo đầy đủ của các
-bộ đánh giá. Vì vậy các pha `dev_*` không chạy được từ bản clone. Pha `smoke` và các pha đánh giá tự sinh bản đồ từ seed.
-
-Hai phần sau đã được bỏ khỏi nhánh `main` nhưng vẫn xem được ở commit cũ:
-
-- Bộ điều khiển Kaggle đã chạy các bộ đánh giá S0–S7 (`kaggle_a4_rpbit/`, được nhắc tới trong `docs/`): commit `17bb515`.
-- Công cụ, cấu hình và test của các thực nghiệm trước RP-BIT* (A3, G5, Cloud, native-paper): commit `32df201`.
-
-Một số mô-đun mang tên cũ như `corridor_*`, `pri_*`, `sem_exposure_*`, `terrain_compare_*` vẫn còn vì mã của
-RP-BIT* dùng lại chúng.
-
-## Build trên Linux x86_64
-
-Đây là cách build đã chạy trên Kaggle (Linux x86_64). Cần `g++`, `gcc`, `cmake`, `ninja`, `bash` và Python 3.12
-(Kaggle dùng 3.12.7).
+This is how the project was built on Kaggle. It needs `g++`, `gcc`, `cmake`, `ninja`, `bash` and Python 3.12 (Kaggle used
+3.12.7).
 
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
-pip install --require-hashes -r requirements-native-paper-v4.txt   # numpy, scipy, matplotlib, PyYAML, psutil
+pip install --require-hashes -r requirements.txt   # numpy, scipy, psutil
 
-python tools/fetch_dependencies.py              # tải OMPL 1.7.0, Eigen 3.4.0, Boost 1.82.0 vào .deps/, kiểm SHA-256
-python tools/build_dependencies.py --jobs 4     # build Boost, Eigen, OMPL (+ 2 bản vá) vào .deps/install
+python tools/fetch_dependencies.py              # download OMPL 1.7.0, Eigen 3.4.0 and Boost 1.82.0 into .deps/, check SHA-256
+python tools/build_dependencies.py --jobs 4     # build Boost, Eigen and the patched OMPL into .deps/install
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_COMPILER="$(command -v g++)" -DPython3_EXECUTABLE="$(command -v python)" \
@@ -123,16 +126,14 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build --parallel 4
 ```
 
-`fetch_dependencies.py` dừng lại nếu archive tải về không khớp SHA-256 ghim trong `configs/dependencies.lock.json`.
-Build Boost và OMPL mất khá lâu (cỡ vài chục phút với 4 lõi).
+`fetch_dependencies.py` stops if a downloaded archive does not match the SHA-256 in `configs/dependencies.lock.json`.
+Building Boost and OMPL takes a while (tens of minutes on 4 cores).
 
-## Build trên Windows
+## Build on Windows
 
-Đã dùng MinGW-w64 g++ và Ninja đặt tại `C:/mingw64/bin`. Một số test trong `cmake/` ghi cứng đường dẫn này.
-Hãy clone vào một đường dẫn ngắn, ví dụ `C:\src\bit25d`. Một số test tạo thư mục tạm khá sâu, và nếu clone nằm
-sâu (ví dụ dưới `AppData\Local\Temp\...`) thì đường dẫn vượt giới hạn 260 ký tự của Windows làm test thất bại.
-Cần Python 3.12 với `numpy==1.26.4 scipy==1.11.4 matplotlib==3.10.7 PyYAML==6.0.2 psutil==5.9.8`. Tệp lock
-`requirements-*.txt` chỉ có hash cho wheel Linux.
+Tested with MinGW-w64 g++ and Ninja in `C:/mingw64/bin`; some files in `cmake/` contain this path. Clone into a short path
+such as `C:\src\rp-bit`: some tests create deep temporary folders, and Windows limits a path to 260 characters. Use Python 3.12
+and `pip install numpy==1.26.4 scipy==1.11.4 psutil==5.9.8`. macOS is not supported: `build_dependencies.py` stops there.
 
 ```powershell
 python tools/fetch_dependencies.py
@@ -145,35 +146,68 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_COMPILER=C:
 cmake --build build --parallel 4
 ```
 
-## Kiểm thử
+## Tests
 
 ```bash
-ctest --test-dir build -L rp_bit --output-on-failure -j 1
-ctest --test-dir build -L "sem_exposure|pri_segment|pri_pathsearch|safe_length" --output-on-failure -j 1
+ctest --test-dir build --output-on-failure              # all tests
+ctest --test-dir build --output-on-failure -L rp_bit    # RP-BIT*, RP-Refine, the OMPL and grid planners, the tools
 ```
 
-## Chạy thử (smoke)
+## Smoke run
 
-Pha smoke gồm 7 fixture, mỗi lượt 2 s. Lệnh dưới đây validate nghiêm ngặt mọi snapshot, rồi tạo báo cáo:
+Start with the `smoke` phase of the default configuration: SEM-RRT* and RP-BIT* without the speed-ups (with and without
+RP-Refine) on 7 small maps, 2 s per trial.
 
 ```bash
-python -B tools/run_rp_bit.py run --phase smoke --output results/a4_smoke \
+python -B tools/run_rp_bit.py run --phase smoke --output results/smoke \
   --worker build/terrain_benchmark --bridge build/libterrain_compare_c.so --full-validation
-python -B tools/analyze_rp_bit.py --input results/a4_smoke/smoke --output reports/a4_smoke
 ```
 
-Trên Windows dùng `build/terrain_benchmark.exe` và `build/libterrain_compare_c.dll`.
+On Windows use `build/terrain_benchmark.exe` and `build/libterrain_compare_c.dll`. Every other file in `configs/` has its own
+smoke phase (`smoke_...`); pass the file with `--config`. The files of S1–S7 contain the complete RP-BIT*.
 
-Runner chạy mỗi lượt trong một tiến trình riêng và không ghi đè thư mục output đã có. Lượt đã bắt đầu thì không
-bao giờ chạy lại. Pha có tên bắt đầu bằng `heldout` chỉ chạy khi có `--allow-heldout`. Các bộ đánh giá đã chốt kế hoạch
-trong `configs/` đều đã chạy xong, nên nếu chạy lại thì không còn là đánh giá trên bản đồ chưa thấy.
+| Option of `run` | Meaning |
+|---|---|
+| `--phase` | a phase of the configuration file |
+| `--output` | root folder of the results; the phase goes to `<output>/<phase>/` |
+| `--worker`, `--bridge` | the program and the library built above |
+| `--config` | another file in `configs/` |
+| `--full-validation` | check every path a planner published, not only the last one and those at the time marks |
+| `--resume` | run the trials of an existing result folder that have not started yet |
+| `--allow-heldout` | required for phases whose name starts with `heldout` |
+| `--stop-dispatch-epoch` | start no new trial after this time (Unix seconds) |
+
+The last line it prints looks like `smoke: planned=... validated=... success=... correctness_failures=... collection=...`.
+`correctness_failures` must be 0; a trial without a safe path is a result, not a failure of this kind. Exit codes: 0 all
+trials done, 1 the collection is incomplete, 3 stopped by `--stop-dispatch-epoch`.
+
+Then write the report:
+
+```bash
+python -B tools/analyze_rp_bit.py --input results/smoke/smoke --output reports/smoke
+```
+
+`--input` takes one or more phase folders. The report is `reports/smoke/REPORT.md` (in Vietnamese); `report.json` holds the
+same numbers.
+
+A phase folder contains `manifest.json` (configuration, trials and sessions), `trials/<trial_id>/` (raw data of each trial)
+and `summary_full.json` (`summary.json` without `--full-validation`). To check existing results again without running the
+planners:
+
+```bash
+python -B tools/run_rp_bit.py validate --phase smoke --output results/smoke --full-validation
+```
+
+Add `--methods <name>...` to check only some methods. Each trial runs in its own process. The runner never overwrites an
+existing result folder and never repeats a trial that has started. The evaluations in `configs/` have all been run, so running
+them again is no longer a test on unseen maps.
 
 ## License
 
-MIT, xem [LICENSE](LICENSE). Các phần sau lấy từ dự án khác nên theo license riêng:
+MIT, see [LICENSE](LICENSE). These parts come from other projects and keep their own licenses:
 
-- Các bản vá `patches/*.patch` sửa OMPL nên vẫn theo license BSD của OMPL
+- The patches in `patches/*.patch` change OMPL and stay under its BSD license
   ([patches/OMPL-LICENSE.txt](patches/OMPL-LICENSE.txt)).
-- `src/PutnStatic.cpp` và `include/terrain25d/PutnStatic.hpp` được chuyển từ [PUTN](https://github.com/jianzhuozhuthu/putn)
-  nên theo GPL-3.0 ([patches/PUTN-LICENSE.txt](patches/PUTN-LICENSE.txt)). Thư viện `terrain_compare_c` liên kết hai tệp
-  này, nên bản build của thư viện đó khi phân phối cũng phải theo GPL-3.0.
+- `src/PutnStatic.cpp` and `include/terrain25d/PutnStatic.hpp` are ported from [PUTN](https://github.com/jianzhuozhuthu/putn)
+  and are under GPL-3.0 ([patches/PUTN-LICENSE.txt](patches/PUTN-LICENSE.txt)). The library `terrain_compare_c` links them, so
+  a distributed build of that library must follow GPL-3.0 as well.
