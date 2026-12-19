@@ -89,15 +89,18 @@ trung bình nhân của từng cặp (S1–S4, S7). Ở S6, nó dừng sớm hơ
 
 - Mã C++17 (`include/`, `src/`, `apps/`), CMake (`CMakeLists.txt`, `cmake/`) và hai bản vá OMPL (`patches/`).
 - Runner, validator độc lập và công cụ phân tích bằng Python (`tools/`), test (`tests/`), cấu hình (`configs/`).
-- Bộ điều khiển Kaggle của các bộ đánh giá (`kaggle_a4_rpbit/`) và vài helper dùng chung.
-- Lock của cấu hình nền và bản kế hoạch của các thí nghiệm (`logs/`). Mã đọc các tệp này, đừng sửa chúng.
+- Lock của cấu hình nền và bản kế hoạch của các thí nghiệm (`logs/`). Các tệp này là bằng chứng, đừng sửa chúng.
 
 Không có trong repo: dependency (tải bằng script bên dưới), bản đồ dev, kết quả thô và báo cáo đầy đủ của các
 bộ đánh giá. Vì vậy các pha `dev_*` không chạy được từ bản clone. Pha `smoke` và các pha đánh giá tự sinh bản đồ từ seed.
 
-Công cụ, cấu hình và test của các thực nghiệm trước RP-BIT* (A3, G5, Cloud, native-paper) đã được bỏ khỏi nhánh
-`main`. Bản đầy đủ cuối cùng là commit `32df201`. Một số mô-đun mang tên cũ như `corridor_*`, `pri_*`,
-`sem_exposure_*`, `terrain_compare_*` vẫn còn vì mã của RP-BIT* dùng lại chúng.
+Hai phần sau đã được bỏ khỏi nhánh `main` nhưng vẫn xem được ở commit cũ:
+
+- Bộ điều khiển Kaggle đã chạy các bộ đánh giá S0–S7 (`kaggle_a4_rpbit/`, được nhắc tới trong `docs/`): commit `17bb515`.
+- Công cụ, cấu hình và test của các thực nghiệm trước RP-BIT* (A3, G5, Cloud, native-paper): commit `32df201`.
+
+Một số mô-đun mang tên cũ như `corridor_*`, `pri_*`, `sem_exposure_*`, `terrain_compare_*` vẫn còn vì mã của
+RP-BIT* dùng lại chúng.
 
 ## Build trên Linux x86_64
 

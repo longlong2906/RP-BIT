@@ -16,7 +16,6 @@
 !/tools/
 !/tests/
 !/patches/
-!/kaggle_a4_rpbit/
 
 # docs: only the A4 description and the research spec it builds on
 !/docs/
@@ -28,7 +27,7 @@
 !/docs/EXPERIMENT_SPEC.md
 !/docs/IMPLEMENTATION_PLAN.md
 
-# logs: only the locked config and the registrations that the A4 code reads
+# logs: only the locked config and the registrations (plans fixed in advance)
 !/logs/
 /logs/*
 !/logs/a4_rpbit_20261116/
@@ -69,15 +68,6 @@
 !/logs/sem_cpp_20261117/dev_equivalence/
 /logs/sem_cpp_20261117/dev_equivalence/*
 !/logs/sem_cpp_20261117/dev_equivalence/summary.json
-
-# shared Kaggle helpers imported by kaggle_a4_rpbit
-!/kaggle_pri_pathsearch/
-/kaggle_pri_pathsearch/*
-!/kaggle_pri_pathsearch/bootstrap.py
-!/kaggle_pri_segment/
-/kaggle_pri_segment/*
-!/kaggle_pri_segment/__init__.py
-!/kaggle_pri_segment/transport.py
 
 # test fixtures used by the A4 CTest set; the rest belong to closed lines
 /tests/fixtures/*
