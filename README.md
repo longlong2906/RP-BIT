@@ -28,7 +28,7 @@ Python version, and a C++ version whose results are bit-for-bit identical.
   - `lazy_refine`: only promising solutions are refined;
   - `seed`: an initial path from a grid search, and sampling limited by the J of the published path.
 
-RP-BIT* without the four speed-ups is called **RP-BIT* base** in this repository.
+RP-BIT* without the four speed-ups is called **RP-BIT\* base** in this repository.
 
 ## Evaluation results
 
