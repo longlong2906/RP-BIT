@@ -1,4 +1,4 @@
-"""A4 / RP-BIT* analysis: the five paper metrics, paired comparison with SEM-RRT*, anytime table.
+"""RP-BIT* analysis: the five paper metrics, paired comparison with SEM-RRT*, anytime table.
 
 Reads independent verdicts only and never runs or selects a planner. PSR keeps
 every started attempt; quality is conditional on final-safe paths; paired
@@ -33,7 +33,7 @@ def load(directories):
     for directory in map(Path, directories):
         manifest = read(directory / "manifest.json")
         if manifest.get("protocol_id") != PROTOCOL_ID:
-            raise ValueError("not an A4 RP-BIT* phase: " + str(directory))
+            raise ValueError("not an RP-BIT* phase: " + str(directory))
         # A strict (full) verdict replaces the fast verdict of the same trial when both exist.
         names = [name for name in ("summary.json", "summary_full.json") if (directory / name).is_file()]
         verdicts = {row["trial_id"]: row for name in names for row in read(directory / name)["rows"]}
@@ -363,10 +363,10 @@ def markdown(report, title):
     pct = lambda value: "—" if value is None else f"{100 * value:+.2f}%"
     bound = lambda item, kind: (item.get(kind) or {}).get("upper95_one_sided")
     cpp = report["methods"].get(NATIVE, {}).get("engine") == "cpp"
-    lines = [f"# A4 / RP-BIT* — {title}", "",
+    lines = [f"# RP-BIT* — {title}", "",
              ("SEM-RRT* chạy bằng bản C++ (trùng từng bit với bản tái dựng Python đã khóa của dự án, không phải mã tác giả)"
               if cpp else "SEM-RRT* là bản tái dựng Python đã khóa của dự án (không phải mã tác giả)")
-             + "; A4 là C++ trên OMPL BIT* thật.",
+             + "; RP-BIT* là C++ trên OMPL BIT* thật.",
              "PSR tính trên mọi lượt đã bắt đầu. APL = L_H, PRI = trung bình risk trên các ô duy nhất đường tâm chạm,",
              "STI = tổng số góc gấp > 30° / tổng L_H, Time = thời gian solve; J₃₀ = L_H + 30·E/40 là hàm mục tiêu tương đương",
              "trọng số của SEM-RRT*. Mọi số đều do oracle độc lập tính lại từ bản đồ và point cloud gốc.", "",
@@ -396,7 +396,7 @@ def markdown(report, title):
     if report.get("terminations"):
         lines.append("")
     lines += ["## 1. Năm metric (đường cuối)", "",
-             "Time là thời gian solve (với A4 gồm dựng potential, BIT* và tinh chỉnh); cột tiền xử lý là phần trước đồng hồ solve",
+             "Time là thời gian solve (với RP-BIT* gồm dựng potential, BIT* và tinh chỉnh); cột tiền xử lý là phần trước đồng hồ solve",
              "(nạp dữ liệu và dựng trường SEM của từng pipeline), báo riêng để so sánh minh bạch.", "",
              "| Nhóm map | Thuật toán | Success/attempt | PSR | APL (m) | PRI | STI (1/m) | Góc gấp/đường | Time (s) | Tiền xử lý (s) | J₃₀ |",
              "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
@@ -506,7 +506,7 @@ def markdown_contrasts(report, fmt, pct, bound, mark):
 def _decision_lines(decision, fmt, pct, mark):
     lines = ["", "## 8. Quyết định đã đăng ký (luật `refine_attribution_v1`)", ""]
     if decision:
-        meaning = {"A": "A — planner của A4 đóng góp chất lượng: J₃₀ thấp hơn có ý nghĩa ngay cả khi đối chứng cũng có rpRefine",
+        meaning = {"A": "A — planner của RP-BIT* base đóng góp chất lượng: J₃₀ thấp hơn có ý nghĩa ngay cả khi đối chứng cũng có rpRefine",
                    "B": "B — không thấp hơn về J₃₀ nhưng nhanh hơn có ý nghĩa và J₃₀ không kém quá 1%",
                    "C": "C — không đạt A hay B: lợi thế chủ yếu đến từ rpRefine"}
         method, baseline = decision["contrast"]

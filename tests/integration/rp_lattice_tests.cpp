@@ -12,7 +12,7 @@ bool samePath(const std::vector<Point> &a,const std::vector<Point> &b) {
     for(std::size_t i=0;i<a.size();++i)if(a[i].x!=b[i].x||a[i].y!=b[i].y)return false;
     return true;
 }
-// Fixtures of the A5 tests (tests/integration/rp_bit_a5_tests.cpp), repeated because that file is registered.
+// Fixtures of the RP-BIT* tests (tests/integration/rp_bit_fast_tests.cpp), repeated because that file is registered.
 // 8 m x 8 m undulating terrain (0.5 m cells) with a 0.1 m risk raster of random blocks.
 Terrain fineTerrain() {
     std::vector<double> heights;
@@ -62,9 +62,9 @@ void safeJoin(const RpLatticeResult &run,const SafetyPolicy &policy,Point start,
           "published path does not join start and goal");
     for(std::size_t i=1;i<run.path.size();++i)check(policy.validMotion(run.path[i-1],run.path[i]),"published an unsafe edge");
 }
-std::string a5Name(const std::string &status) { return status=="lattice_unsafe"?"seed_unsafe":status; }
+std::string fastName(const std::string &status) { return status=="lattice_unsafe"?"seed_unsafe":status; }
 
-// c4 is A5's seed stage on its own: the same lattice path (bit for bit) and the same published path and J.
+// c4 is RP-BIT*'s seed stage on its own: the same lattice path (bit for bit) and the same published path and J.
 void c4Identity() {
     struct Case { Terrain map;std::shared_ptr<const SafetyField> field;Point start,goal; };
     std::vector<Case> cases;
@@ -78,27 +78,27 @@ void c4Identity() {
         auto problem=makeRpProblem(item.map,safety,item.start,item.goal,planner,counters,rp);
         const RiskPotential toGoal(*item.field,40.,33.,item.goal);
         std::uint64_t a=0,b=0;bool timedOut=true;
-        const auto reference=rpA5SeedPath(*safety,*problem.objective,item.map,item.start,item.goal,RP_A5_SEED_EXPANSIONS,a);
-        const auto mine=rpLatticePath(*safety,toGoal,33.,item.map,item.start,item.goal,RP_A5_SEED_EXPANSIONS,nullptr,nullptr,b,timedOut);
-        check(samePath(reference,mine)&&a==b&&!timedOut,"c4 lattice path differs from rpA5SeedPath");
-        RpA5Options a5;a5.planner.lambda=33.;a5.seed=true;a5.batch_min=500;a5.window_samples=4000;a5.planner_seed=7;
-        a5.test_max_iterations=1;a5.budget_s=60.;
-        const auto seeded=runRpBitA5(item.map,item.field,item.start,item.goal,a5);
+        const auto reference=rpFastSeedPath(*safety,*problem.objective,item.map,item.start,item.goal,RP_FAST_SEED_EXPANSIONS,a);
+        const auto mine=rpLatticePath(*safety,toGoal,33.,item.map,item.start,item.goal,RP_FAST_SEED_EXPANSIONS,nullptr,nullptr,b,timedOut);
+        check(samePath(reference,mine)&&a==b&&!timedOut,"c4 lattice path differs from rpFastSeedPath");
+        RpFastOptions fast;fast.planner.lambda=33.;fast.seed=true;fast.batch_min=500;fast.window_samples=4000;fast.planner_seed=7;
+        fast.test_max_iterations=1;fast.budget_s=60.;
+        const auto seeded=runRpBitFast(item.map,item.field,item.start,item.goal,fast);
         RpLatticeOptions options;options.lambda=33.;options.budget_s=60.;
         const auto lattice=runRpLattice(item.map,item.field,item.start,item.goal,options);
-        check(seeded.seed_status==a5Name(lattice.lattice_status)&&seeded.a5.seed_expansions==lattice.expansions,
-              "c4 status or expansions differ from the A5 seed");
+        check(seeded.seed_status==fastName(lattice.lattice_status)&&seeded.counters.seed_expansions==lattice.expansions,
+              "c4 status or expansions differ from the RP-BIT* seed");
         if(lattice.lattice_status=="published") {
             ++published;
             const auto &first=seeded.run.publications.front();
-            check(first.origin=="a5_lattice_seed_refined"&&samePath(first.path,lattice.path)&&first.cost.objective==lattice.cost.objective,
-                  "c4 published path differs from the A5 seed publication");
+            check(first.origin=="lattice_seed_refined"&&samePath(first.path,lattice.path)&&first.cost.objective==lattice.cost.objective,
+                  "c4 published path differs from the RP-BIT* seed publication");
             safeJoin(lattice,*safety,item.start,item.goal,"c4 publication");
         } else {
             unsafe+=lattice.lattice_status=="lattice_unsafe";
             check(lattice.path.empty()&&lattice.status=="NO_SOLUTION","c4 failure must publish nothing");
         }
-        check(lattice.step_checks==0&&lattice.expansion_limit==RP_A5_SEED_EXPANSIONS,"c4 must not check lattice steps");
+        check(lattice.step_checks==0&&lattice.expansion_limit==RP_FAST_SEED_EXPANSIONS,"c4 must not check lattice steps");
     }
     std::cout<<"c4 identity: "<<cases.size()<<" queries, "<<published<<" published, "<<unsafe<<" lattice_unsafe\n";
     check(published>=4,"identity fixtures publish too rarely");
@@ -177,7 +177,7 @@ int main() {
     try {
         ompl::msg::setLogLevel(ompl::msg::LOG_NONE);
         c4Identity();safeSteps();limits();
-        std::cout<<"PASS lattice baseline: c4 equals the A5 seed, safe steps avoid unknown walls, limits\n";
+        std::cout<<"PASS lattice baseline: c4 equals the RP-BIT* seed, safe steps avoid unknown walls, limits\n";
         return 0;
     } catch(const std::exception &e) {std::cerr<<e.what()<<'\n';return 1;}
 }

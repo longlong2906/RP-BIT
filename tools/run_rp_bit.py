@@ -1,8 +1,8 @@
-"""Local A4 / RP-BIT* campaign runner: collection on fixed cores, then independent validation.
+"""Local RP-BIT* campaign runner: collection on fixed cores, then independent validation.
 
 One fresh process per trial on one pinned core; started trials are never
 retried and existing trial directories are never overwritten. The held-out
-phase requires --allow-heldout. Dev maps are the already-seen pilot inputs.
+phase requires --allow-heldout. Dev maps are the already-seen maps of data/dev_maps.
 """
 from __future__ import annotations
 
@@ -31,15 +31,15 @@ def phase_config(config, phase):
 
 
 def _collect(task):
-    import rp_bit_a5_field
+    import rp_bit_fast_field
     methods = task["config"]["methods"]
     # SEM-RRT* and PUTN both run in the native worker, without the planner SEM field file.
-    # A5, the lattice and the OMPL baselines receive the same field in the binary container; every other kind keeps
+    # RP-BIT*, the lattice and the OMPL baselines receive the same field in the binary container; every other kind keeps
     # the text exchange.
     return collect_trial(task, request_builder=protocol.request_for,
                          is_native=lambda entry: methods[entry["method"]]["kind"] in protocol.NATIVE_KINDS,
-                         field_exchange=lambda entry: (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
-                         if methods[entry["method"]]["kind"] in (protocol.A5, protocol.LATTICE, protocol.OMPL) else None)
+                         field_exchange=lambda entry: (rp_bit_fast_field.FILE_NAME, rp_bit_fast_field.build_field_file)
+                         if methods[entry["method"]]["kind"] in (protocol.FAST, protocol.LATTICE, protocol.OMPL) else None)
 
 
 def _validate_map(task):
@@ -210,7 +210,7 @@ def main():
     check.add_argument("--phase", required=True)
     check.add_argument("--output", required=True)
     check.add_argument("--full-validation", action="store_true")
-    check.add_argument("--methods", nargs="+", help="validate only these methods (e.g. strict validation of A4 trials)")
+    check.add_argument("--methods", nargs="+", help="validate only these methods (e.g. strict validation of the RP-BIT* trials)")
     args = parser.parse_args()
     if args.command == "run":
         return run(args.output, args.phase, args.worker, args.bridge, config_path=args.config, resume=args.resume,

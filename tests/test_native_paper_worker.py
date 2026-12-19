@@ -16,8 +16,8 @@ import native_paper_worker as worker
 import sem_native_cpp  # noqa: F401  (loaded before the fake planner modules below; the worker imports it at start-up)
 
 
-class PutnA4OptionsTests(unittest.TestCase):
-    """A4 PUTN options (tau slope cap, convergence stop) only for the PUTN backend, in registered form."""
+class PutnOptionsTests(unittest.TestCase):
+    """PUTN options of the comparison (tau slope cap, convergence stop) only for the PUTN backend, in registered form."""
 
     def request(self, **extra):
         folder = tempfile.TemporaryDirectory()

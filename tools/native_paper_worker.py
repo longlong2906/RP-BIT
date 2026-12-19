@@ -84,7 +84,7 @@ def validate_request(request):
             request["planner_id"] != backend+"_native_paper_v2"):
         raise ValueError("unregistered native planner/objective/track")
     budget_policy = request.get("algorithm_budget_policy")
-    if budget_policy is not None and (budget_policy != "pri_portfolio_v1" or backend != "sem"):
+    if budget_policy is not None and (budget_policy != "algorithm_clock_v1" or backend != "sem"):
         raise ValueError("unregistered native algorithm budget policy")
     for name in ("start", "goal"):
         if (len(request[name]) != 2 or
@@ -104,13 +104,13 @@ def validate_request(request):
         raise ValueError("unregistered SEM search engine")
     if engine == "cpp" and request.get("sem_library_sha256") not in (None, file_hash(request["sem_library"])):
         raise ValueError("C++ SEM library hash mismatch")
-    # Optional convergence stop of the C++ SEM search (A4 rule per iteration).
+    # Optional convergence stop of the C++ SEM search (the RP-BIT* rule per iteration).
     if "sem_convergence_stop" in request:
         from sem_native_cpp import check_convergence_stop
         if engine != "cpp" or request["sem_convergence_stop"] is None:
             raise ValueError("unregistered SEM convergence stop")
         check_convergence_stop(request["sem_convergence_stop"])
-    # Optional PUTN settings of the A4 comparison: the slope term of tau and the same convergence stop.
+    # Optional PUTN settings of the RP-BIT* comparison: the slope term of tau and the same convergence stop.
     if "putn_tau_slope_cap_deg" in request:
         cap = request["putn_tau_slope_cap_deg"]
         if backend != "putn" or type(cap) is not float or not math.isfinite(cap) or not 0 < cap <= 90:
@@ -195,9 +195,9 @@ def run(request_file, output):
                 make_sem = lambda: SEMNativePlannerCpp(engine, request.get("sem_convergence_stop"))
                 result["provenance"].update(sem_engine="cpp", sem_engine_version=engine.version,
                                             sem_library_sha256=file_hash(request["sem_library"]))
-            # This opt-in comparison charges planner construction to the same
-            # algorithm budget as the portfolio's fresh BIT* instances.
-            if request.get("algorithm_budget_policy") != "pri_portfolio_v1":
+            # This opt-in comparison charges planner construction to the
+            # algorithm budget.
+            if request.get("algorithm_budget_policy") != "algorithm_clock_v1":
                 native = make_sem()
             result["native_model"] = copy.deepcopy(model.metadata)
         else:
@@ -213,7 +213,7 @@ def run(request_file, output):
                 "informed_proposal": "uniform_xy_filtered_by_com_distance_lower_bound",
                 "upstream_commit": "a12c900d0965a7a7ea3d4bb7408f8ccf3afdafad"}
             if cap is not None:
-                # Declared A4 adaptation: the slope term alone reaches tau = 1 at `cap` (source: 10 degrees).
+                # Declared adaptation: the slope term alone reaches tau = 1 at `cap` (source: 10 degrees).
                 result["native_model"].update(version="putn_pf_rrtstar_paper_v2_slope_cap",
                                               tau_slope_cap_deg=cap, tau_slope_weight_per_deg=1./cap)
         timings["preprocessing_s"] += time.perf_counter()-model_begin
@@ -232,10 +232,10 @@ def run(request_file, output):
         phase(output, "SOLVING")
         result["solve_started_utc"] = datetime.now(timezone.utc).isoformat()
         solve_begin = time.perf_counter()
-        portfolio_clock = request.get("algorithm_budget_policy") == "pri_portfolio_v1"
-        if portfolio_clock:
+        algorithm_clock = request.get("algorithm_budget_policy") == "algorithm_clock_v1"
+        if algorithm_clock:
             native = make_sem()
-            result["algorithm_budget_policy"] = "pri_portfolio_v1"
+            result["algorithm_budget_policy"] = "algorithm_clock_v1"
             result["planner_construction_in_algorithm_budget"] = True
         late_candidates = 0
 
@@ -262,7 +262,7 @@ def run(request_file, output):
                             planner_objective_value=float(native_cost), native_objective_value=float(native_cost))
             if request["backend"] == "sem":
                 snapshot["native_components"] = copy.deepcopy(native.last_components)
-            if portfolio_clock:
+            if algorithm_clock:
                 # Eligibility is measured after validation/copy, not backdated
                 # to a planner callback that finished beyond the common budget.
                 completed_elapsed = time.perf_counter()-solve_begin
@@ -281,7 +281,7 @@ def run(request_file, output):
             statistics = native.statistics
             result["counters"] = {"putn_statistics": statistics, "iterations": int(statistics[0])}
         else:
-            if portfolio_clock:
+            if algorithm_clock:
                 status = native.solve(*args, incumbent, request.get("work_iterations", 0),
                                       algorithm_started_at=solve_begin)
             else:

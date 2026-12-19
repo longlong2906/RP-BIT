@@ -73,7 +73,7 @@ public:
 
     SemRrtStar(const Terrain &terrain, SemRaster raster);
     // Returns false from the callback to abort. `already_elapsed` is charged to the budget
-    // (planner construction under the pri_portfolio_v1 clock policy).
+    // (planner construction under the algorithm_clock_v1 clock policy).
     SemStatus solve(Point start, Point goal, std::uint64_t seed, double budget_seconds,
                     std::uint64_t work_iterations, double already_elapsed,
                     const std::function<bool(const SemIncumbent &)> &callback);
@@ -84,8 +84,8 @@ public:
     bool modelValidState(Point q) const;
     // Test only: cross-check every grid query against an exhaustive scan.
     void setExhaustiveCheck(bool enabled) { exhaustive_check_ = enabled; }
-    // Optional stop on convergence, the A4 rule per iteration instead of per batch; off when the window
-    // is 0 (default). At each iteration boundary after the first solution: if the published cost is below
+    // Optional stop on convergence, the RP-BIT* rule per iteration instead of per batch; off when the
+    // window is 0 (default). At each iteration boundary after the first solution: if the published cost is below
     // reference * (1 - relative_eps), it becomes the reference; otherwise, once `window_iterations`
     // iterations have passed since the last reset, the search stops. It reads only the published cost,
     // so a stopped search is an exact prefix of the same search without the stop.

@@ -1,7 +1,7 @@
 // SEM-RRT* + rpRefine replay for the refine-attribution experiment. Included after RpBitWorker.inc;
 // RP-BIT* itself is unchanged. It replays the published incumbents of a finished SEM-RRT* trial on
 // SEM's own solve clock and refines the incumbent standing at each registered time (and at SEM's
-// stop) with the same rpRefine and safety policy as A4. Every measured step is added to that clock,
+// stop) with the same rpRefine and safety policy as RP-BIT*. Every measured step is added to that clock,
 // as if it had run inline in SEM's thread. Unsafe SEM incumbents are neither published nor refined.
 #include <cstring>
 namespace replay_detail {
@@ -41,7 +41,7 @@ int runRpRefineReplayWorker(const bj::object &request,const fs::path &output,boo
     const auto &safety=request.at("safe_length").as_object();
     for(const auto &entry:safety){const auto key=entry.key();if(key!="field_path"&&key!="risk_cap"&&key!="slope_cap_deg"&&key!="atlas_sampling"&&
             key!="policy_id"&&key!="field_sha256"&&key!="cloud_sha256"&&key!="builder_source_sha256")throw std::runtime_error("unknown replay safety field");}
-    if(bj::value_to<std::string>(safety.at("policy_id"))!="a3t_safe_length_v1"||bj::value_to<double>(safety.at("risk_cap"))!=40.||
+    if(bj::value_to<std::string>(safety.at("policy_id"))!="safe_length_v1"||bj::value_to<double>(safety.at("risk_cap"))!=40.||
        bj::value_to<double>(safety.at("slope_cap_deg"))!=35.||!bj::value_to<bool>(safety.at("atlas_sampling")))
         throw std::runtime_error("rp_refine_replay safety contract mismatch");
     const auto pointFrom=[&](const char *key){const auto &a=request.at(key).as_array();
@@ -108,7 +108,7 @@ int runRpRefineReplayWorker(const bj::object &request,const fs::path &output,boo
     unsigned refinements=0,rawRejected=0;
     std::uint64_t edgeEvaluations=0,validityChecks=0;
     std::vector<bool> rawOk(incumbents.size(),false),refined(incumbents.size(),false);
-    // A candidate is published by A4's rule: in budget and J lower by more than 1e-6 relative.
+    // A candidate is published by RP-BIT*'s rule: in budget and J lower by more than 1e-6 relative.
     const auto offer=[&](bj::object &step,const char *origin,const std::string &source,double at,std::vector<Point> path,const RpPathCost &cost) {
         const double stamp=at+offset;
         step["stamp_s"]=stamp;step["objective"]=number(cost.objective);
@@ -183,7 +183,7 @@ int runRpRefineReplayWorker(const bj::object &request,const fs::path &output,boo
     };
     bj::object requested;
     for(const auto &entry:spec)if(entry.key()!="incumbents")requested[entry.key()]=entry.value();
-    bj::object result{{"schema_version",2},{"backend_id","a4_rpbitstar_v1"},{"planner_id",variant},{"backend_planner_id","rp_refine_replay"},
+    bj::object result{{"schema_version",2},{"backend_id","rpbitstar_base_v1"},{"planner_id",variant},{"backend_planner_id","rp_refine_replay"},
         {"variant_id",variant},{"ompl_version",OMPL_VERSION},{"compiler",__VERSION__},{"state_dimension",2},
         {"objective_type","surface_length_sem_exposure"},{"requested_policy","sem_native_incumbents_plus_rp_refine"},
         {"requested_sem_exposure",request.at("sem_exposure")},
@@ -193,7 +193,7 @@ int runRpRefineReplayWorker(const bj::object &request,const fs::path &output,boo
             {"boundary_policy","max_incident_supported_cells_on_positive_length_intervals"},
             {"risk_interpretation","additive_SEM_exposure_proxy_not_unique_cell_PRI"}}},
         {"requested_safe_length",safety},
-        {"effective_safe_length",{{"policy_id","a3t_safe_length_v1"},{"risk_cap",40.},{"slope_cap_deg",35.},{"atlas_sampling",true},
+        {"effective_safe_length",{{"policy_id","safe_length_v1"},{"risk_cap",40.},{"slope_cap_deg",35.},{"atlas_sampling",true},
             {"thresholds_immutable_during_solve",true},{"domain","full_safe_cap40_no_corridor"}}},
         {"requested_rp_refine_replay",requested},{"source_incumbent_count",incumbents.size()},
         {"effective_refinement",{{"shortcut_window",8},{"round_turns",refinement.round_turns},
@@ -202,7 +202,7 @@ int runRpRefineReplayWorker(const bj::object &request,const fs::path &output,boo
             {"round_cost_ratio",refinement.round_cost_ratio},{"max_sweeps",refinement.max_sweeps},
             {"max_edge_evaluations",refinement.max_edge_evaluations}}},
         {"effective_policy",{{"planner_class","rp_refine_replay_of_sem_native"},{"motion_objective","surface_length_sem_exposure"},
-            {"source_planner","sem_native"},{"publication","a4_rule_J_improves_by_1e-6_and_stamp_within_budget"},
+            {"source_planner","sem_native"},{"publication","rp_bit_rule_J_improves_by_1e-6_and_stamp_within_budget"},
             {"raw_publication","sem_incumbent_if_valid_safe_and_J_improves"},
             {"refine_schedule","incumbent_standing_at_each_registered_time_before_stop_then_at_stop_once_per_incumbent"},
             {"timing","sem_solve_clock_plus_inline_replay_overhead"},{"unsafe_source","neither_published_nor_refined"}}},

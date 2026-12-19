@@ -15,7 +15,7 @@ from terrain_io import write_map
 from trial_execution import atomic_json, digest, file_hash
 
 SPACING_M = .2
-GENERATOR_VERSION = "a3t_pri_pathsearch_v1"
+GENERATOR_VERSION = "terrain_maps_v1"
 MODEL = {"state": "xy", "robot_radius_m": .3, "safety_margin_m": .1,
          "max_slope_deg": 35., "roughness_limit_m": None,
          "local_connector": "straight_xy_lifted_to_piecewise_affine_heightfield",

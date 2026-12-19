@@ -1,0 +1,94 @@
+{
+  "protocol_id": "rpbitstar_v1",
+  "schema_version": 1,
+  "safety": {"risk_cap": 40.0, "slope_cap_deg": 35.0},
+  "execution": {
+    "cores": [2],
+    "process_watchdog_s": 600.0,
+    "reserve_bytes_per_worker": 419430400,
+    "retry_started_trials": false
+  },
+  "analysis": {
+    "baseline": "sem_native",
+    "checkpoints_s": [0.5, 1.0, 2.0, 5.0, 10.0, 20.0],
+    "sem_equivalent_lambda": 30.0,
+    "noninferiority_margin": 0.01,
+    "bootstrap_replicates": 20000,
+    "bootstrap_seed": 61016
+  },
+  "methods": {
+    "sem_native": {"kind": "sem_native"},
+    "rpbit_base_l30": {"kind": "rp_bit", "lambda": 30.0, "refine": true},
+    "rpbit_base_l30_norefine": {"kind": "rp_bit", "lambda": 30.0, "refine": false},
+    "rpbit_base_l30_nopotential": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "potential": false},
+    "rpbit_base_l30_full20": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "stop_batches": 0},
+    "rpbit_base_l30_noround": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "round_turns": false},
+    "rpbit_base_l30_m20": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "stop_batches": 20},
+    "rpbit_base_l33_m20_norefine": {"kind": "rp_bit", "lambda": 33.0, "refine": false, "stop_batches": 20},
+    "rpbit_base_l33_m20_nopotential": {"kind": "rp_bit", "lambda": 33.0, "refine": true, "potential": false, "stop_batches": 20},
+    "rpbit_base_l33": {"kind": "rp_bit", "lambda": 33.0, "refine": true},
+    "rpbit_base_l30_r002": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "round_cost_ratio": 0.002},
+    "rpbit_base_l30_r010": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "round_cost_ratio": 0.01},
+    "rpbit_base_l33_m20": {"kind": "rp_bit", "lambda": 33.0, "refine": true, "stop_batches": 20},
+    "rpbit_base_l36_m20": {"kind": "rp_bit", "lambda": 36.0, "refine": true, "stop_batches": 20},
+    "rpbit_base_l24": {"kind": "rp_bit", "lambda": 24.0, "refine": true},
+    "rpbit_base_l27": {"kind": "rp_bit", "lambda": 27.0, "refine": true},
+    "rpbit_base_l36": {"kind": "rp_bit", "lambda": 36.0, "refine": true},
+    "rpbit_base_l45": {"kind": "rp_bit", "lambda": 45.0, "refine": true}
+  },
+  "phases": {
+    "smoke": {
+      "maps": "smoke", "map_seeds": [101], "planner_seeds": [11], "planning_budget_s": 2.0,
+      "methods": ["sem_native", "rpbit_base_l30", "rpbit_base_l30_norefine"]
+    },
+    "dev_sem": {
+      "maps": "dev", "map_seeds": [41001, 41002, 41003],
+      "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
+      "methods": ["sem_native"]
+    },
+    "dev_base_core": {
+      "maps": "dev", "map_seeds": [41001, 41002, 41003],
+      "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
+      "methods": ["rpbit_base_l30", "rpbit_base_l30_norefine", "rpbit_base_l30_nopotential", "rpbit_base_l30_noround"]
+    },
+    "dev_base_full20": {
+      "maps": "dev", "map_seeds": [41001, 41002, 41003],
+      "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
+      "methods": ["rpbit_base_l30_full20"]
+    },
+    "dev_base_lambda": {
+      "maps": "dev", "map_seeds": [41001, 41002, 41003],
+      "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
+      "methods": ["rpbit_base_l24", "rpbit_base_l27", "rpbit_base_l36", "rpbit_base_l45"]
+    },
+    "dev_base_tune": {
+      "maps": "dev", "map_seeds": [41001, 41002, 41003],
+      "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
+      "methods": ["rpbit_base_l30_m20", "rpbit_base_l30_r002", "rpbit_base_l30_r010"]
+    },
+    "dev_base_balance": {
+      "maps": "dev", "map_seeds": [41001, 41002, 41003],
+      "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
+      "selection_rule": "among lambda 30/33/36 at stop_batches 20: all registered criteria pass, then minimal max(upper95 pooled dAPL%, upper95 pooled dPRI%)",
+      "methods": ["rpbit_base_l33_m20", "rpbit_base_l36_m20"]
+    },
+    "rehearsal": {
+      "maps": "generate", "map_seeds": [51001], "planner_seeds": [516001], "planning_budget_s": 2.0,
+      "methods": ["sem_native", "rpbit_base_l30"]
+    },
+    "heldout": {
+      "maps": "generate",
+      "map_seeds": [61001, 61002, 61003, 61004, 61005, 61006, 61007, 61008, 61009, 61010],
+      "planner_seeds": [616001, 616002, 616003, 616004, 616005], "planning_budget_s": 20.0,
+      "primary_method": "rpbit_base_l33_m20",
+      "methods": ["sem_native", "rpbit_base_l33_m20", "rpbit_base_l33_m20_norefine",
+                  "rpbit_base_l33_m20_nopotential", "rpbit_base_l33"]
+    },
+    "smoke_final": {
+      "maps": "smoke", "map_seeds": [101], "planner_seeds": [11], "planning_budget_s": 2.0,
+      "primary_method": "rpbit_base_l33_m20",
+      "methods": ["sem_native", "rpbit_base_l33_m20", "rpbit_base_l33_m20_norefine",
+                  "rpbit_base_l33_m20_nopotential", "rpbit_base_l33"]
+    }
+  }
+}

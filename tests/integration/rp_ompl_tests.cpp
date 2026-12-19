@@ -15,7 +15,7 @@ bool samePath(const std::vector<Point> &a,const std::vector<Point> &b) {
     for(std::size_t i=0;i<a.size();++i)if(a[i].x!=b[i].x||a[i].y!=b[i].y)return false;
     return true;
 }
-// Fixtures of the A5 tests (tests/integration/rp_bit_a5_tests.cpp), repeated because that file is registered.
+// Fixtures of the RP-BIT* tests (tests/integration/rp_bit_fast_tests.cpp), repeated because that file is registered.
 // 8 m x 8 m undulating terrain (0.5 m cells) with a 0.1 m risk raster of random blocks.
 Terrain fineTerrain() {
     std::vector<double> heights;

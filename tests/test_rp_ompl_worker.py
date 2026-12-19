@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 sys.path.insert(0, str(ROOT/"tests"))
 
-import rp_bit_a5_field
+import rp_bit_fast_field
 from native_paper_oracle import NativePaperOracle
 from native_paper_v3_sem_evaluator import SharedSEMField
 from rp_bit_protocol import OMPL_PLANNERS
@@ -27,7 +27,7 @@ from test_safe_length_oracle import write_exchange
 
 
 def run(worker, directory):
-    # The fixture of tests/test_rp_bit_a5_worker.py: a tilted plane with an obstacle the SEM field does not know.
+    # The fixture of tests/test_rp_bit_fast_worker.py: a tilted plane with an obstacle the SEM field does not know.
     terrain = directory/"synthetic_plane_obstacle.t25d"
     write_map(terrain, [[.1*(i*.2)+.05*(j*.2) for i in range(31)] for j in range(31)],
               spacing=(.2, .2), rectangles=[(2.5, 2., 3.5, 4.)],
@@ -39,8 +39,8 @@ def run(worker, directory):
     oracle = NativePaperOracle(terrain)
     exchange = directory/"synthetic_field.txt"
     write_exchange(exchange, field.valid, field.risk)
-    container = directory/rp_bit_a5_field.FILE_NAME
-    container.write_bytes(rp_bit_a5_field.encode((0., 0., 6., 6.), .1, field.valid, field.risk))
+    container = directory/rp_bit_fast_field.FILE_NAME
+    container.write_bytes(rp_bit_fast_field.encode((0., 0., 6., 6.), .1, field.valid, field.risk))
     info = dict(map_path=str(terrain), map_sha256=file_hash(terrain), cloud_path=str(cloud),
                 cloud_sha256=file_hash(cloud), bounds=[0., 0., 6., 6.])
     across = dict(start=[.8, 3.], goal=[5.2, 3.])
@@ -50,7 +50,7 @@ def run(worker, directory):
                     planning_budget_s=budget, collision_index=True, cloud_phase_handshake=False, objective_type=OBJECTIVE,
                     sem_exposure={"lambda": 30., "risk_scale": 40.},
                     rp_ompl=dict(planner=planner, refine=refine, window_samples=window), **query,
-                    safe_length=dict(policy_id="a3t_safe_length_v1", field_path=str(path), field_sha256=file_hash(path),
+                    safe_length=dict(policy_id="safe_length_v1", field_path=str(path), field_sha256=file_hash(path),
                                      cloud_sha256=file_hash(cloud),
                                      builder_source_sha256="labeled_synthetic_exchange_from_independent_test_field",
                                      risk_cap=40., slope_cap_deg=35., atlas_sampling=True))
@@ -182,7 +182,7 @@ def run(worker, directory):
     request = copy.deepcopy(base); del request["rp_ompl"]["refine"]; invalid.append(("missing_refine", request))
     request = copy.deepcopy(base); request["samples_per_batch"] = 200; invalid.append(("bitstar_key", request))
     request = copy.deepcopy(base); request["rp_lattice"] = {"variant": "safe"}; invalid.append(("mixed_with_lattice", request))
-    request = copy.deepcopy(base); request["planner_id"] = "bitstar_a3"; invalid.append(("planner_id", request))
+    request = copy.deepcopy(base); request["planner_id"] = "bitstar"; invalid.append(("planner_id", request))
     request = copy.deepcopy(base); request["objective_type"] = "surface_length"; invalid.append(("objective_mismatch", request))
     request = copy.deepcopy(base); request["sem_exposure"]["risk_scale"] = 20.; invalid.append(("wrong_scale", request))
     request = copy.deepcopy(base); request["safe_length"]["risk_cap"] = 60.; invalid.append(("wrong_cap", request))

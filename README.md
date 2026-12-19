@@ -28,6 +28,8 @@ Python version, and a C++ version whose results are bit-for-bit identical.
   - `lazy_refine`: only promising solutions are refined;
   - `seed`: an initial path from a grid search, and sampling limited by the J of the published path.
 
+RP-BIT* without the four speed-ups is called **RP-BIT* base** in this repository.
+
 ## Evaluation results
 
 The plan of every evaluation was fixed before its run: new maps from unused seeds (5 terrain families × 10 maps), the
@@ -36,14 +38,14 @@ decision rules and the predictions. Each evaluation ran once on Kaggle. S1–S7 
 
 | Set (2026) | Question | Trials | Result |
 |---|---|---:|---|
-| S0 (Nov 16) | Does RP-BIT* without the speed-ups meet the criteria against SEM-RRT* (7,425 iterations)? | 1,500 | All criteria met. Without the risk potential the quality is the same, but the run takes 2.9 times as long |
+| S0 (Nov 16) | Does RP-BIT* base meet the criteria against SEM-RRT* (7,425 iterations)? | 1,500 | All criteria met. Without the risk potential the quality is the same, but the run takes 2.9 times as long |
 | S1 (Nov 22) | RP-BIT* against SEM-RRT*, both stopping by themselves, 20 s limit | 1,000 | All criteria met. SEM-RRT* takes 6.20 times as long (ratio of means; ratio of medians 4.92) |
 | S2 (Nov 22) | The same with a 10 s limit | 500 | All criteria met. 5.33 times (means), 5.50 times (medians) |
 | S3 (Nov 22) | How much does each speed-up contribute? (all 16 on/off combinations) | 2,550 | All four reduce the time with no loss of quality. Shapley shares in the order listed above: 46%, 34%, 13%, 7% |
 | S4 (Nov 23) | RP-BIT* against SEM-RRT* and PUTN, 20 s limit | 1,000 | **Not met:** the paths are 1.72% longer than those of SEM-RRT* (upper bound +4.13%, limit +1%), mostly because of two `mixed_obstacles` maps. The speed criterion is met (5.13 times) |
 | S5 (Nov 28) | Is BIT* needed, or is a grid search with RP-Refine enough? | 1,000 | Inconclusive: J₃₀ of RP-BIT* is 0.068% lower [−0.129%, −0.031%], which does not clear the 0.1% margin. The grid search with RP-Refine is 4.7 times faster |
 | S6 (Nov 29–30) | RP-BIT* against BIT*, ABIT*, AIT* and Informed RRT* from OMPL on the same J, each with and without RP-Refine, and against SEM-RRT* with RP-Refine | 1,800 | RP-BIT* stops sooner in all nine comparisons, with no loss of quality. The closest is BIT* with RP-Refine (4.41 times as long) |
-| S7 (Dec 2) | Does the risk potential still help when the four speed-ups are on? | 1,050 | Yes, for the stopping time: with the potential off, RP-BIT* takes 1.56–1.94 times as long to stop (3.06 times in the version without the speed-ups). Keeping it on causes no loss of quality |
+| S7 (Dec 2) | Does the risk potential still help when the four speed-ups are on? | 1,050 | Yes, for the stopping time: with the potential off, RP-BIT* takes 1.56–1.94 times as long to stop (3.06 times for RP-BIT* base). Keeping it on causes no loss of quality |
 
 In short, SEM-RRT* takes 5.1–6.3 times as long as RP-BIT* by the ratio of mean times, and 4.2–5.5 times as long by medians or
 by the geometric mean over pairs (S1–S4, S7). In S6 RP-BIT* stops sooner than every sampling-based planner it was compared
@@ -79,25 +81,45 @@ with.
 | `configs/` | methods, maps and seeds of every evaluation, and the pinned versions of the dependencies |
 | `tests/`, `cmake/` | tests and their build files |
 | `patches/` | two fixes and a MinGW build fix for OMPL; they do not touch BIT* |
-| `logs/` | the plans fixed before the evaluations. These files are evidence: do not edit them |
 
-`configs/` and `logs/` also cover three evaluations that are not in the table above. They ran RP-BIT* without the speed-ups:
-with the same solving time as SEM-RRT*, with both planners stopping by themselves, and against PUTN with a 10 s limit.
+Each evaluation has its own file in `configs/`:
+
+| Set | File |
+|---|---|
+| S0 | `rpbitstar_v1_kaggle.json` |
+| S1 | `rpbitstar_v1_fast_kaggle.json` |
+| S2 | `rpbitstar_v1_fast_10s_kaggle.json` |
+| S3 | `rpbitstar_v1_fast_ablation_kaggle.json` |
+| S4 | `rpbitstar_v1_fast_putn_kaggle.json` |
+| S5 | `rpbitstar_v1_lattice_kaggle.json` |
+| S6 | `rpbitstar_v1_ompl_kaggle.json` |
+| S7 | `rpbitstar_v1_fast_potential_kaggle.json` |
+
+Three more evaluations are not in the results table. They ran RP-BIT* base with the same solving time as SEM-RRT*
+(`rpbitstar_v1_fairtime_kaggle.json`), with both planners stopping by themselves (`rpbitstar_v1_selfstop_kaggle.json`), and
+against PUTN with a 10 s limit (`rpbitstar_v1_putn_kaggle.json`). The other files belong to development.
 
 The repository does not contain the dependencies (a script downloads them), the development maps, the raw results or the
 full reports. The `dev_*` phases therefore do not run from a clone. The `smoke` phases and the evaluations create their maps
 from seeds.
 
-Code that is no longer on `main` is still in older commits:
+Files that are no longer on `main` are still in older commits:
 
+- `1df9f7a`: the plans fixed before the evaluations (`logs/`).
 - `9c12ed1`: an earlier BIT* variant. S0 also ran it for comparison (250 of the 1,500 trials).
 - `17bb515`: the controllers that ran the evaluations on Kaggle.
 - `32df201`: the experiments made before RP-BIT*.
+
+The files and methods have other internal names in these commits.
 
 Names of the methods in the code and in the reports:
 
 | Method | Name in the code |
 |---|---|
+| RP-BIT*; RP-BIT* base | `rpbit_fast_l33_w4000`; `rpbit_base_l33_m20` |
+| The other 15 on/off combinations of S3 | `rpbit_abl_0000` … `rpbit_abl_1110`, one digit per speed-up in the order listed above |
+| RP-BIT* without the initial path; also without the risk potential | `rpbit_fast_l33_w4000_noseed`; `…_nopot` |
+| RP-BIT* base without the risk potential; without RP-Refine | `rpbit_base_l33_m20_nopotential`; `…_norefine` |
 | SEM-RRT*; with RP-Refine | `sem_native`; `sem_refine_l33` |
 | RP-Refine | `rpRefine` |
 | Grid search with RP-Refine; initial path of RP-BIT* only | `lattice_safe_l33`; `lattice_c4_l33` |
@@ -155,16 +177,17 @@ ctest --test-dir build --output-on-failure -L rp_bit    # RP-BIT*, RP-Refine, th
 
 ## Smoke run
 
-Start with the `smoke` phase of the default configuration: SEM-RRT* and RP-BIT* without the speed-ups (with and without
-RP-Refine) on 7 small maps, 2 s per trial.
+This runs SEM-RRT*, RP-BIT* base and RP-BIT* (complete, and with only the first two speed-ups) on 7 small maps, 2 s per
+trial:
 
 ```bash
-python -B tools/run_rp_bit.py run --phase smoke --output results/smoke \
-  --worker build/terrain_benchmark --bridge build/libterrain_compare_c.so --full-validation
+python -B tools/run_rp_bit.py run --config configs/rpbitstar_v1_fast_kaggle.json --phase smoke_fast_kaggle \
+  --output results/smoke --worker build/terrain_benchmark --bridge build/libterrain_compare_c.so --full-validation
 ```
 
 On Windows use `build/terrain_benchmark.exe` and `build/libterrain_compare_c.dll`. Every other file in `configs/` has its own
-smoke phase (`smoke_...`); pass the file with `--config`. The files of S1–S7 contain the complete RP-BIT*.
+smoke phase (`smoke...`). Without `--config` the runner uses `configs/rpbitstar_v1.json`, which has RP-BIT* base but not
+the complete RP-BIT*.
 
 | Option of `run` | Meaning |
 |---|---|
@@ -177,14 +200,15 @@ smoke phase (`smoke_...`); pass the file with `--config`. The files of S1–S7 c
 | `--allow-heldout` | required for phases whose name starts with `heldout` |
 | `--stop-dispatch-epoch` | start no new trial after this time (Unix seconds) |
 
-The last line it prints looks like `smoke: planned=... validated=... success=... correctness_failures=... collection=...`.
+The last line it prints looks like
+`smoke_fast_kaggle: planned=... validated=... success=... correctness_failures=... collection=...`.
 `correctness_failures` must be 0; a trial without a safe path is a result, not a failure of this kind. Exit codes: 0 all
 trials done, 1 the collection is incomplete, 3 stopped by `--stop-dispatch-epoch`.
 
 Then write the report:
 
 ```bash
-python -B tools/analyze_rp_bit.py --input results/smoke/smoke --output reports/smoke
+python -B tools/analyze_rp_bit.py --input results/smoke/smoke_fast_kaggle --output reports/smoke
 ```
 
 `--input` takes one or more phase folders. The report is `reports/smoke/REPORT.md` (in Vietnamese); `report.json` holds the
@@ -195,7 +219,7 @@ and `summary_full.json` (`summary.json` without `--full-validation`). To check e
 planners:
 
 ```bash
-python -B tools/run_rp_bit.py validate --phase smoke --output results/smoke --full-validation
+python -B tools/run_rp_bit.py validate --phase smoke_fast_kaggle --output results/smoke --full-validation
 ```
 
 Add `--methods <name>...` to check only some methods. Each trial runs in its own process. The runner never overwrites an

@@ -280,7 +280,7 @@ class WorkerTests(unittest.TestCase):
             for engine in ("python", "cpp"):
                 request = _native_request("sem", dict(method="sem_native", planner_seed=771), info, 120., BRIDGE)
                 request.update(library_search_paths=[str(Path(BRIDGE).resolve().parent), *SEARCH],
-                               algorithm_budget_policy="pri_portfolio_v1", work_iterations=900)
+                               algorithm_budget_policy="algorithm_clock_v1", work_iterations=900)
                 if engine == "cpp":
                     request.update(sem_engine="cpp", sem_library=str(Path(LIBRARY).resolve()),
                                    sem_library_sha256=file_hash(LIBRARY))
@@ -334,7 +334,7 @@ class WorkerTests(unittest.TestCase):
                         cloud_sha256=file_hash(cloud), start=list(start), goal=list(goal))
             request = _native_request("sem", dict(method="sem_native", planner_seed=771), info, 120., BRIDGE)
             request.update(library_search_paths=[str(Path(BRIDGE).resolve().parent), *SEARCH],
-                           algorithm_budget_policy="pri_portfolio_v1", work_iterations=20000, sem_engine="cpp",
+                           algorithm_budget_policy="algorithm_clock_v1", work_iterations=20000, sem_engine="cpp",
                            sem_library=str(Path(LIBRARY).resolve()), sem_library_sha256=file_hash(LIBRARY),
                            sem_convergence_stop=stop)
             (folder / "request.json").write_text(json.dumps(request), encoding="utf-8")

@@ -132,7 +132,7 @@ class PutnBridge:
 
     def __init__(self, terrain, *, paper=False, points=None, tau_slope_cap_deg=None):
         """tau_slope_cap_deg (paper policy only): the slope term of tau is slope_deg / cap; None keeps the
-        source weight 0.1 (= cap 10). The A4 comparison declares 35, its protocol slope cap."""
+        source weight 0.1 (= cap 10). The RP-BIT* comparison declares 35, its protocol slope cap."""
         self.terrain = terrain
         lib, d = terrain.lib, C.c_double
         lib.tc_putn_create.argtypes, lib.tc_putn_create.restype = [C.c_void_p], C.c_void_p

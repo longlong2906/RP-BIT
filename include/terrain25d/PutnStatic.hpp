@@ -40,7 +40,7 @@ public:
     // The terrain must outlive the planner. Source map1.yaml parameters are fixed.
     explicit PutnStatic(const Terrain &terrain, const std::vector<Rect> &obstacles = {});
     // Opt-in paper-first policy with a pre-generated canonical master cloud. The slope term of tau is
-    // slope_deg / tau_slope_cap_deg: 10 reproduces the source weight 0.1 bit for bit (declared A4
+    // slope_deg / tau_slope_cap_deg: 10 reproduces the source weight 0.1 bit for bit (declared
     // adaptation: 35, the protocol slope cap). Other source parameters stay fixed.
     PutnStatic(const Terrain &terrain, const std::vector<Point3> &master_cloud, bool paper_v2,
                double tau_slope_cap_deg = 10.);
@@ -57,8 +57,8 @@ public:
               const std::function<void(const PutnSnapshot &)> &callback);
     const PutnStats &stats() const;
     const PutnSnapshot &lastSnapshot() const;
-    // Optional stop on convergence, the SEM-RRT* rule (A4 rule per iteration); off when the window is 0
-    // (default). At each iteration boundary after the first solution: if the published cost is below
+    // Optional stop on convergence, the SEM-RRT* rule (RP-BIT* rule per iteration); off when the window is
+    // 0 (default). At each iteration boundary after the first solution: if the published cost is below
     // reference * (1 - relative_eps), it becomes the reference; otherwise, once `window_iterations`
     // iterations have passed since the last reset, the search stops. It reads only the published cost,
     // so a stopped search is an exact prefix of the same search without the stop.

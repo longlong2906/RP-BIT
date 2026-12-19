@@ -1,4 +1,4 @@
-"""Verdict of a phase that runs RP-BIT* (the A5 primary arm) beside the OMPL baselines on the same J, raw and with
+"""Verdict of a phase that runs RP-BIT* (the primary arm) beside the OMPL baselines on the same J, raw and with
 rpRefine, SEM-RRT* with rpRefine, SEM-RRT* and the safe lattice arm.
 
 Registered reading: RP-BIT* against each judged baseline L (the OMPL arms and SEM-RRT* +
@@ -29,9 +29,9 @@ from pathlib import Path
 from statistics import fmean, median
 
 from analyze_rp_bit import load
-from analyze_rp_bit_a5 import before_solve, j30_against, solve, spread, whole
+from analyze_rp_bit_fast import before_solve, j30_against, solve, spread, whole
 from analyze_rp_bit_lattice import J30_MARGIN, PSR_MARGIN, against
-from rp_bit_protocol import A5, DERIVED, LATTICE, NATIVE, OMPL, OMPL_PLANNERS
+from rp_bit_protocol import FAST, DERIVED, LATTICE, NATIVE, OMPL, OMPL_PLANNERS
 from trial_execution import atomic_json as dump, read
 
 LABELS = dict(W="RP-BIT* dừng sớm hơn, chất lượng không kém", L="baseline dừng sớm hơn, chất lượng không kém",
@@ -45,10 +45,10 @@ def roles(methods, primary):
     derived = [name for name, spec in methods.items() if spec["kind"] == DERIVED]
     lattice = [name for name, spec in methods.items() if spec["kind"] == LATTICE and spec["variant"] == "safe"]
     known = {NATIVE, primary, *raw.values(), *refined.values(), *derived, *lattice}
-    if (methods.get(primary, {}).get("kind") != A5 or set(raw) != set(OMPL_PLANNERS) or set(refined) != set(OMPL_PLANNERS)
+    if (methods.get(primary, {}).get("kind") != FAST or set(raw) != set(OMPL_PLANNERS) or set(refined) != set(OMPL_PLANNERS)
             or len(derived) != 1 or len(lattice) != 1 or NATIVE not in methods or set(methods) != known
             or len(methods) != 4 + 2 * len(OMPL_PLANNERS)):
-        raise ValueError("the phase needs exactly SEM-RRT*, an A5 primary arm, the safe lattice arm, SEM-RRT* + rpRefine "
+        raise ValueError("the phase needs exactly SEM-RRT*, an rp_bit_fast primary arm, the safe lattice arm, SEM-RRT* + rpRefine "
                          "and every OMPL planner raw and refined")
     judged = [*raw.values(), *refined.values(), derived[0]]
     return dict(raw=raw, refined=refined, derived=derived[0], lattice=lattice[0], judged=judged,

@@ -1,11 +1,11 @@
-// A4 / RP-BIT* worker. Included after the common worker helpers.
+// RP-BIT* base worker (request key rp_bit). Included after the common worker helpers.
 // Output follows the SEM-exposure schema so the independent validator applies as is.
 int runRpBitWorker(const bj::object &request,const fs::path &output,bool cloudHandshake) {
     const auto requireString=[&](const char *key,const char *expected){
         if(!request.if_contains(key)||bj::value_to<std::string>(request.at(key))!=expected)
             throw std::runtime_error(std::string("RP-BIT* requires ")+key+"="+expected);
     };
-    requireString("planner_id","bitstar_a3");requireString("objective_type","surface_length_sem_exposure");
+    requireString("planner_id","bitstar");requireString("objective_type","surface_length_sem_exposure");
     if(request.if_contains("work_iterations"))throw std::runtime_error("RP-BIT* incompatible request field: work_iterations");
     for(const char *key:{"state_cache","scalar_cost","sampler_query_cache","collision_index"})
         if(!request.if_contains(key)||!bj::value_to<bool>(request.at(key)))
@@ -13,7 +13,7 @@ int runRpBitWorker(const bj::object &request,const fs::path &output,bool cloudHa
     if(request.if_contains("exact_flat_certificate")&&bj::value_to<bool>(request.at("exact_flat_certificate")))
         throw std::runtime_error("RP-BIT* does not support length-only certificates");
     const std::string variant=bj::value_to<std::string>(request.at("variant_id"));
-    if(variant.empty()||variant=="bitstar_a3")throw std::runtime_error("RP-BIT* requires a distinct variant_id");
+    if(variant.empty()||variant=="bitstar")throw std::runtime_error("RP-BIT* requires a distinct variant_id");
     const auto exposure=parseSemExposure(request.at("sem_exposure").as_object());
     if(bj::value_to<unsigned>(request.at("samples_per_batch"))!=100||bj::value_to<unsigned>(request.at("batch_after_first_solution"))!=200||
        bj::value_to<double>(request.at("rewire_factor"))!=1.1||bj::value_to<unsigned>(request.at("sample_attempts"))!=100)
@@ -21,7 +21,7 @@ int runRpBitWorker(const bj::object &request,const fs::path &output,bool cloudHa
     const auto &safety=request.at("safe_length").as_object();
     for(const auto &entry:safety){const auto key=entry.key();if(key!="field_path"&&key!="risk_cap"&&key!="slope_cap_deg"&&key!="atlas_sampling"&&
             key!="policy_id"&&key!="field_sha256"&&key!="cloud_sha256"&&key!="builder_source_sha256")throw std::runtime_error("unknown RP-BIT* safety field");}
-    if(bj::value_to<std::string>(safety.at("policy_id"))!="a3t_safe_length_v1"||bj::value_to<double>(safety.at("risk_cap"))!=40.||
+    if(bj::value_to<std::string>(safety.at("policy_id"))!="safe_length_v1"||bj::value_to<double>(safety.at("risk_cap"))!=40.||
        bj::value_to<double>(safety.at("slope_cap_deg"))!=35.||!bj::value_to<bool>(safety.at("atlas_sampling")))
         throw std::runtime_error("RP-BIT* safety contract mismatch");
     const auto &registered=request.at("rp_bit").as_object();
@@ -78,7 +78,7 @@ int runRpBitWorker(const bj::object &request,const fs::path &output,bool cloudHa
         {"k_nearest",true},{"jit",false},{"pruning",true},{"samples_per_batch",100},{"batch_after_first_solution",200},
         {"safety_atlas_sampling",true},{"nearest_neighbor_metric","euclidean_xy"},{"rewire_factor",1.1},{"sample_attempts",100},
         {"simplification",false},{"declared_refinement",options.refine}};
-    bj::object result{{"schema_version",2},{"backend_id","a4_rpbitstar_v1"},{"planner_id",variant},{"backend_planner_id","bitstar_a3"},
+    bj::object result{{"schema_version",2},{"backend_id","rpbitstar_base_v1"},{"planner_id",variant},{"backend_planner_id","bitstar"},
         {"variant_id",variant},{"ompl_version",OMPL_VERSION},{"compiler",__VERSION__},{"state_dimension",2},
         {"objective_type","surface_length_sem_exposure"},{"requested_policy","risk_potential/I_J"},
         {"requested_sem_exposure",request.at("sem_exposure")},
@@ -88,7 +88,7 @@ int runRpBitWorker(const bj::object &request,const fs::path &output,bool cloudHa
             {"boundary_policy","max_incident_supported_cells_on_positive_length_intervals"},
             {"risk_interpretation","additive_SEM_exposure_proxy_not_unique_cell_PRI"}}},
         {"requested_safe_length",safety},
-        {"effective_safe_length",{{"policy_id","a3t_safe_length_v1"},{"risk_cap",40.},{"slope_cap_deg",35.},{"atlas_sampling",true},
+        {"effective_safe_length",{{"policy_id","safe_length_v1"},{"risk_cap",40.},{"slope_cap_deg",35.},{"atlas_sampling",true},
             {"thresholds_immutable_during_solve",true},{"domain","full_safe_cap40_no_corridor"}}},
         {"requested_rp_bit",registered},
         {"effective_rp_bit",{{"refine",options.refine},{"potential",options.planner.potential},

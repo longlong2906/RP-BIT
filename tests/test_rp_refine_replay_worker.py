@@ -47,16 +47,16 @@ def run(worker, directory):
     write_exchange(exchange, field.valid, field.risk)
     info = dict(map_path=str(terrain), map_sha256=file_hash(terrain), cloud_path=str(cloud),
                 cloud_sha256=file_hash(cloud), bounds=[0., 0., 6., 6.])
-    safety = dict(policy_id="a3t_safe_length_v1", field_path=str(exchange), field_sha256=file_hash(exchange),
+    safety = dict(policy_id="safe_length_v1", field_path=str(exchange), field_sha256=file_hash(exchange),
                   cloud_sha256=file_hash(cloud), builder_source_sha256="labeled_synthetic_exchange_from_independent_test_field",
                   risk_cap=40., slope_cap_deg=35., atlas_sampling=True)
-    a4 = dict(map_path=str(terrain), planner_id="bitstar_a3", variant_id="synthetic_rp_bit",
-              planner_seed=SEED, start=[.8, 3.], goal=[5.2, 3.], planning_budget_s=60.,
-              samples_per_batch=100, batch_after_first_solution=200, rewire_factor=1.1,
-              sample_attempts=100, state_cache=True, scalar_cost=True, collision_index=True,
-              sampler_query_cache=True, exact_flat_certificate=False, test_only_fixed_work=True,
-              objective_type=OBJECTIVE, sem_exposure={"lambda": 30., "risk_scale": 40.},
-              rp_bit=dict(refine=True, stop_batches=0, test_max_iterations=WORK), safe_length=safety)
+    base = dict(map_path=str(terrain), planner_id="bitstar", variant_id="synthetic_rp_bit",
+                planner_seed=SEED, start=[.8, 3.], goal=[5.2, 3.], planning_budget_s=60.,
+                samples_per_batch=100, batch_after_first_solution=200, rewire_factor=1.1,
+                sample_attempts=100, state_cache=True, scalar_cost=True, collision_index=True,
+                sampler_query_cache=True, exact_flat_certificate=False, test_only_fixed_work=True,
+                objective_type=OBJECTIVE, sem_exposure={"lambda": 30., "risk_scale": 40.},
+                rp_bit=dict(refine=True, stop_batches=0, test_max_iterations=WORK), safe_length=safety)
     env = os.environ.copy()
     env.update({name: "1" for name in THREAD_ENV})
     env["PATH"] = os.pathsep.join((str(ROOT/".deps/install/lib"), "C:/mingw64/bin", env["PATH"]))
@@ -78,15 +78,15 @@ def run(worker, directory):
     def events(out):
         return [json.loads(line) for line in (out/"progress.jsonl").read_text().splitlines() if line.strip()]
 
-    # Two real A4 runs on the same seed and work: raw incumbents (refine off) and refined ones.
-    request = copy.deepcopy(a4); request["rp_bit"]["refine"] = False
-    raw_record = launch(directory/"a4_refine_off", request)
-    raw_events = events(directory/"a4_refine_off")
-    reference_record = launch(directory/"a4_refine_on", a4)
-    reference = events(directory/"a4_refine_on")[-1]
+    # Two real RP-BIT* base runs on the same seed and work: raw incumbents (refine off) and refined ones.
+    request = copy.deepcopy(base); request["rp_bit"]["refine"] = False
+    raw_record = launch(directory/"base_refine_off", request)
+    raw_events = events(directory/"base_refine_off")
+    reference_record = launch(directory/"base_refine_on", base)
+    reference = events(directory/"base_refine_on")[-1]
     assert reference["event_origin"] == "rp_refinement"
     raw = [dict(snapshot_id=e["snapshot_id"], elapsed_s=e["elapsed_s"], bitstar_cost=e["bitstar_cost"],
-                path_xy=_csv_path(directory/"a4_refine_off"/"snapshots"/e["snapshot_id"]/"path_xy.csv")) for e in raw_events]
+                path_xy=_csv_path(directory/"base_refine_off"/"snapshots"/e["snapshot_id"]/"path_xy.csv")) for e in raw_events]
     assert len(raw) >= 3, len(raw)
 
     def source(slot, incumbents, solve_s, status="COMPLETED"):
@@ -122,7 +122,7 @@ def run(worker, directory):
                                                                                         scored["correctness_errors"])
         return record, events(out), scored, out
 
-    # 1. The replay refines with A4's own rpRefine: the A4 final path, refined from one raw incumbent,
+    # 1. The replay refines with RP-BIT*'s own rpRefine: the final path of the base run, refined from one raw incumbent,
     #    comes out byte-identical when the replay refines that same incumbent.
     match = [i for i, item in enumerate(raw)
              if abs(item["bitstar_cost"]-reference["bitstar_cost"]) <= 1e-12*max(1., reference["bitstar_cost"])]
@@ -135,7 +135,7 @@ def run(worker, directory):
     refined = [e for e in published if e["event_origin"] == "rp_refinement" and e["source_snapshot_id"] == f"incumbent_{k:06d}"]
     assert len(refined) == 1, published
     assert ((out/"snapshots"/refined[0]["snapshot_id"]/"path_xy.csv").read_bytes()
-            == (directory/"a4_refine_on"/"path_xy.csv").read_bytes()), "replay refinement differs from A4's"
+            == (directory/"base_refine_on"/"path_xy.csv").read_bytes()), "replay refinement differs from RP-BIT*'s"
 
     # 2. Schedule and timing: standing incumbent, once per incumbent, raw first on ties, stamps on SEM's clock.
     picked = [raw[0], raw[len(raw)//2], raw[-1]]
@@ -242,8 +242,8 @@ def run(worker, directory):
     for name, edit in edits.items():
         replay("invalid", [.5], expected=2, mutate=edit, suffix="_"+name)
     dump(directory/"summary.json", dict(status="PASS", test_fixture=True, cases=cases))
-    print(json.dumps(dict(status="PASS", cases=len(cases), identity_with_a4_refinement=True,
-                          a4_refined_J=reference_record["objective_value"], raw_J=raw_record["objective_value"],
+    print(json.dumps(dict(status="PASS", cases=len(cases), identity_with_base_refinement=True,
+                          base_refined_J=reference_record["objective_value"], raw_J=raw_record["objective_value"],
                           schedule_overhead_s=overhead)))
 
 

@@ -109,7 +109,7 @@ void addMetrics(bj::object &target,const bj::object &metrics) {
 }
 #include "RpBitWorker.inc"
 #include "RpRefineReplayWorker.inc"
-#include "RpBitA5Worker.inc"
+#include "RpBitFastWorker.inc"
 #include "RpLatticeWorker.inc"
 #include "RpOmplWorker.inc"
 int main(int argc,char **argv) {
@@ -126,8 +126,8 @@ int main(int argc,char **argv) {
         if(request.if_contains("rp_refine_replay"))return runRpRefineReplayWorker(request,output,cloudHandshake);
         if(request.if_contains("rp_lattice"))return runRpLatticeWorker(request,output,cloudHandshake);
         if(request.if_contains("rp_ompl"))return runRpOmplWorker(request,output,cloudHandshake);
-        if(request.if_contains("rp_bit_a5"))return runRpBitA5Worker(request,output,cloudHandshake);
+        if(request.if_contains("rp_bit_fast"))return runRpBitFastWorker(request,output,cloudHandshake);
         if(request.if_contains("rp_bit"))return runRpBitWorker(request,output,cloudHandshake);
-        throw std::runtime_error("request names no planner: rp_bit, rp_bit_a5, rp_lattice, rp_ompl or rp_refine_replay required");
+        throw std::runtime_error("request names no planner: rp_bit, rp_bit_fast, rp_lattice, rp_ompl or rp_refine_replay required");
     }catch(const std::exception &error){ompl::msg::noOutputHandler();std::cerr<<error.what()<<'\n';return 2;}
 }

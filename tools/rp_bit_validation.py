@@ -1,4 +1,4 @@
-"""Independent scoring of A4 / RP-BIT* campaign trials from raw map/cloud inputs.
+"""Independent scoring of RP-BIT* campaign trials from raw map/cloud inputs.
 
 Fast mode scores the final in-budget path and the registered anytime
 checkpoints. Full mode additionally runs the project's strict per-snapshot
@@ -10,12 +10,12 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from rp_bit_protocol import (A5, A5_SWITCHES, LATTICE, NATIVE_KINDS, OMPL, OMPL_KEYS, OMPL_PLANNERS, OMPL_UNIT,
+from rp_bit_protocol import (FAST, FAST_SWITCHES, LATTICE, NATIVE_KINDS, OMPL, OMPL_KEYS, OMPL_PLANNERS, OMPL_UNIT,
                              PUTN)
 from trial_execution import file_hash, read
 from trial_validation import _csv_path, _events, objective_metrics, risk_metrics, sharp_turns, validate_geometry
 
-VERSION = "a4_rpbit_independent_scoring_v1"
+VERSION = "rpbit_independent_scoring_v1"
 FINAL = ("cost_terrain_m", "pri", "length_xy_m", "sharp_turn_count", "swept_slope_deg", "exposure",
          "j_sem", "risk_sum", "risk_count", "risk_max", "vertex_count")
 
@@ -64,8 +64,8 @@ def _same(a, b):
     return a == b
 
 
-def a5_next_batch(stale, drawn, options):
-    """The registered A5 batch schedule (rpA5NextBatch in src/RpBitA5.cpp), restated here."""
+def fast_next_batch(stale, drawn, options):
+    """The registered RP-BIT* batch schedule (rpFastNextBatch in src/RpBitFast.cpp), restated here."""
     used = stale + drawn
     if not options["batch_growth"] or used >= options["window_samples"]:
         return options["batch_min"]
@@ -89,14 +89,14 @@ def _potential_checks(registered, worker, reported):
     return [] if reported is on and shown else ["potential_switch_inconsistent"]
 
 
-def _a5_checks(request, worker, usable):
-    """A5 ran the registered options, and its batch sizes and stop follow from its own batch log."""
-    errors, options = [], request["rp_bit_a5"]
-    effective = worker.get("effective_rp_bit_a5") or {}
-    if not _same(worker.get("requested_rp_bit_a5"), options):
-        errors.append("requested_rp_bit_a5_mismatch")
-    if any(effective.get(key) != options[key] for key in ("window_samples", "batch_min", *A5_SWITCHES)):
-        errors.append("effective_rp_bit_a5_mismatch")
+def _fast_checks(request, worker, usable):
+    """RP-BIT* ran the registered options, and its batch sizes and stop follow from its own batch log."""
+    errors, options = [], request["rp_bit_fast"]
+    effective = worker.get("effective_rp_bit_fast") or {}
+    if not _same(worker.get("requested_rp_bit_fast"), options):
+        errors.append("requested_rp_bit_fast_mismatch")
+    if any(effective.get(key) != options[key] for key in ("window_samples", "batch_min", *FAST_SWITCHES)):
+        errors.append("effective_rp_bit_fast_mismatch")
     # Only records of arms that register the switch carry the field.
     reported = effective.get("potential") if "potential" in options else (None if "potential" in effective else True)
     errors.extend(_potential_checks(options, worker, reported))
@@ -105,9 +105,9 @@ def _a5_checks(request, worker, usable):
     origins = [event.get("event_origin") for event in usable]
     if not options["refine"] and "rp_refinement" in origins:
         errors.append("refinement_event_with_refine_off")
-    seeds = [index for index, origin in enumerate(origins) if origin == "a5_lattice_seed_refined"]
+    seeds = [index for index, origin in enumerate(origins) if origin == "lattice_seed_refined"]
     if seeds not in ([], [0]) or (seeds and not options["seed"]) or bool(seeds) != (worker.get("seed_status") == "published"):
-        errors.append("a5_seed_event_inconsistent")
+        errors.append("fast_seed_event_inconsistent")
     log, eps, window = worker.get("batch_log") or [], effective.get("stop_relative_eps"), options["window_samples"]
     reference, stale, consistent = math.inf, 0, finite(eps)
     for index, entry in enumerate(log if consistent else []):
@@ -127,12 +127,12 @@ def _a5_checks(request, worker, usable):
         # Once a solution exists, each batch size is the schedule applied one boundary earlier.
         if index and log[index - 1].get("published_J") is not None:
             before = log[index - 1]
-            consistent = consistent and entry.get("random_samples") == a5_next_batch(before["stale_samples"], before["random_samples"], options)
+            consistent = consistent and entry.get("random_samples") == fast_next_batch(before["stale_samples"], before["random_samples"], options)
     converged = worker.get("termination_reason") == "CONVERGED_NO_IMPROVEMENT"
     full = bool(window and log and finite(log[-1].get("stale_samples")) and log[-1]["stale_samples"] >= window)
     early = any(finite(entry.get("stale_samples")) and window and entry["stale_samples"] >= window for entry in log[:-1])
     if not consistent or converged != full or early:
-        errors.append("a5_convergence_inconsistent")
+        errors.append("fast_convergence_inconsistent")
     return errors
 
 
@@ -414,8 +414,8 @@ def validate_trial(directory, entry, info, config, *, oracle, field, full=False)
         if not request["rp_bit"].get("refine", True) and any(e.get("event_origin") == "rp_refinement" for e in usable):
             errors.append("refinement_event_with_refine_off")
         errors.extend(_potential_checks(request["rp_bit"], worker, (worker.get("effective_rp_bit") or {}).get("potential")))
-    if kind == A5:
-        errors.extend(_a5_checks(request, worker, usable))
+    if kind == FAST:
+        errors.extend(_fast_checks(request, worker, usable))
     if kind == LATTICE:
         errors.extend(_lattice_checks(request, worker, usable))
     if kind == OMPL:
@@ -434,7 +434,7 @@ def validate_trial(directory, entry, info, config, *, oracle, field, full=False)
         # only a disagreement between the two independent verdicts is.
         if not strict["correctness_errors"] and bool(strict["success"]) != safe:
             errors.append("strict_and_fast_verdicts_disagree")
-        if kind in ("rp_bit", "sem_refine", A5, LATTICE, OMPL):
+        if kind in ("rp_bit", "sem_refine", FAST, LATTICE, OMPL):
             row["events_j_sem"] = [[e["elapsed_s"], scored(e).get("j_sem")] for e in usable]
     row["success"] = safe and not errors
     row["attained_safe"] = row["success"]

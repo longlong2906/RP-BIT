@@ -7,7 +7,7 @@
 namespace terrain25d {
 namespace {
 const double INF=std::numeric_limits<double>::infinity();
-// As in src/RpBitA5.cpp: the potential is KAPPA * (8-connected lattice distance); dividing by it gives a
+// As in src/RpBitFast.cpp: the potential is KAPPA * (8-connected lattice distance); dividing by it gives a
 // lattice-scale cost-to-go that only guides the search. No optimality is claimed.
 const double KAPPA=.92387953251;
 using Clock=std::chrono::steady_clock;
@@ -18,7 +18,7 @@ bool same(Point a,Point b) { return a.x==b.x&&a.y==b.y; }
 std::vector<Point> rpLatticePath(const SafetyPolicy &policy,const RiskPotential &toGoal,double lambda,const Terrain &terrain,
                                  Point start,Point goal,std::uint64_t maxExpansions,const std::function<bool(Point,Point)> &step,
                                  const std::function<bool()> &outOfTime,std::uint64_t &expansions,bool &timedOut) {
-    // Copied from rpA5SeedPath (src/RpBitA5.cpp), which stays locked; only `step` and `outOfTime` are new.
+    // Copied from rpFastSeedPath (src/RpBitFast.cpp), which stays locked; only `step` and `outOfTime` are new.
     expansions=0;timedOut=false;
     const auto &field=*policy.field();
     const int nx=field.nx(),ny=field.ny();
@@ -103,21 +103,21 @@ RpLatticeResult runRpLattice(const Terrain &map,std::shared_ptr<const SafetyFiel
     const RpEdgeIntegrator integrator(map,*safety.field());
     const RiskPotential toGoal(*safety.field(),safety.riskCap(),options.lambda,goal);
     out.potential_s=seconds(potentialStart);
-    std::unique_ptr<RpA5SlopeEnvelope> envelope;
+    std::unique_ptr<RpFastSlopeEnvelope> envelope;
     std::function<bool(Point,Point)> step;
     if(options.safe_steps) {
         const auto envelopeStart=Clock::now();
-        envelope=std::make_unique<RpA5SlopeEnvelope>(map);
+        envelope=std::make_unique<RpFastSlopeEnvelope>(map);
         out.envelope_s=seconds(envelopeStart);
-        // rpA5RejectionReason returns SafetyPolicy::rejectionReason's verdict; only the exact slope computation may be skipped.
+        // rpFastRejectionReason returns SafetyPolicy::rejectionReason's verdict; only the exact slope computation may be skipped.
         step=[&](Point a,Point b) {
             ++out.step_checks;
-            const bool ok=rpA5RejectionReason(safety,map,*envelope,a,b,out.slope).empty();
+            const bool ok=rpFastRejectionReason(safety,map,*envelope,a,b,out.slope).empty();
             if(!ok)++out.step_rejections;
             return ok;
         };
     }
-    out.expansion_limit=options.safe_steps?static_cast<std::uint64_t>(safety.field()->nx())*safety.field()->ny():RP_A5_SEED_EXPANSIONS;
+    out.expansion_limit=options.safe_steps?static_cast<std::uint64_t>(safety.field()->nx())*safety.field()->ny():RP_FAST_SEED_EXPANSIONS;
     const auto searchStart=Clock::now();
     bool timedOut=false;
     auto lattice=rpLatticePath(safety,toGoal,options.lambda,map,start,goal,out.expansion_limit,step,
@@ -138,13 +138,13 @@ RpLatticeResult runRpLattice(const Terrain &map,std::shared_ptr<const SafetyFiel
         for(std::size_t i=1;i<path.size();++i)if(!safety.validMotion(path[i-1],path[i]))return false;
         return !path.empty();
     };
-    // Merge the lattice steps with A4's own validated shortcut pass, then refine as usual (the A5 seed block).
+    // Merge the lattice steps with rpRefine's own validated shortcut pass, then refine as usual (the RP-BIT* seed block).
     RpRefineOptions merge=options.refinement;merge.relocate=false;merge.round_turns=false;
     const auto merged=refine(std::move(lattice),merge);
     out.lattice_status="lattice_path_undefined";
     if(!merged.cost.valid)return finish();
     auto refined=refine(merged.path,options.refinement);
-    out.refinements=1;   // the merge and the refinement count as one, as in A5
+    out.refinements=1;   // the merge and the refinement count as one, as in RP-BIT*
     out.lattice_status="lattice_unsafe";
     if(!refined.cost.valid||!safe(refined.path))return finish();
     const double now=seconds(began);

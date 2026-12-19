@@ -1,8 +1,11 @@
-"""A4 / RP-BIT* local protocol: phases, methods, trial schedule and worker requests.
+"""RP-BIT* local protocol: phases, methods, trial schedule and worker requests.
+
+The method has two versions: RP-BIT* (kind rp_bit_fast, methods rpbit_fast_*) and RP-BIT* base (kind rp_bit, methods
+rpbit_base_*), the same planner without the four speed-ups.
 
 Lean by design: one JSON config, an explicit trial inventory, and request
 builders that reuse the registered SEM-native and SEM-exposure request shapes.
-Dev maps are the already-seen pathsearch pilot inputs; they are not held-out.
+Dev maps are the already-seen maps of data/dev_maps (kept locally); they are not held-out.
 """
 from __future__ import annotations
 
@@ -13,32 +16,33 @@ import struct
 from trial_execution import file_hash, read
 
 ROOT = Path(__file__).resolve().parents[1]
-PROTOCOL_ID = "a4_rpbitstar_v1"
-CONFIG = ROOT / "configs/a4_rpbitstar_v1.json"
+PROTOCOL_ID = "rpbitstar_v1"
+CONFIG = ROOT / "configs/rpbitstar_v1.json"
 # Kaggle held-out: same protocol, 4 lanes, SEM-RRT* on a fixed iteration budget (recorded deviation).
-KAGGLE_CONFIG = ROOT / "configs/a4_rpbitstar_v1_kaggle.json"
-# Same-time comparison on Kaggle: the locked primary A4 against the C++ SEM-RRT* port, both 20 s.
-FAIRTIME_CONFIG = ROOT / "configs/a4_rpbitstar_v1_fairtime_kaggle.json"
-# Self-stop comparison on Kaggle: as fairtime, with SEM-RRT* (C++) also stopping on convergence by the A4 rule.
-SELFSTOP_CONFIG = ROOT / "configs/a4_rpbitstar_v1_selfstop_kaggle.json"
-# Refine-attribution factorial (dev preview): planner {SEM-RRT*, plain BIT*, A4} x rpRefine {off, on}.
-FACTORIAL_DEV_CONFIG = ROOT / "configs/a4_rpbitstar_v1_refine_factorial_dev.json"
+KAGGLE_CONFIG = ROOT / "configs/rpbitstar_v1_kaggle.json"
+# Same-time comparison on Kaggle: the locked RP-BIT* base against the C++ SEM-RRT* port, both 20 s.
+FAIRTIME_CONFIG = ROOT / "configs/rpbitstar_v1_fairtime_kaggle.json"
+# Self-stop comparison on Kaggle: as fairtime, with SEM-RRT* (C++) also stopping on convergence by the RP-BIT* rule.
+SELFSTOP_CONFIG = ROOT / "configs/rpbitstar_v1_selfstop_kaggle.json"
+# Refine-attribution factorial (dev preview): planner {SEM-RRT*, plain BIT*, RP-BIT* base} x rpRefine {off, on}.
+FACTORIAL_DEV_CONFIG = ROOT / "configs/rpbitstar_v1_refine_factorial_dev.json"
 # PUTN baseline (dev preview): source slope weight and the declared 35-degree tau slope cap, both self-stopping.
-PUTN_DEV_CONFIG = ROOT / "configs/a4_rpbitstar_v1_putn_dev.json"
-# PUTN held-out on Kaggle: the dev design (both PUTN arms, self-stop SEM-RRT*, locked A4) at 10 s, fresh seeds.
-PUTN_KAGGLE_CONFIG = ROOT / "configs/a4_rpbitstar_v1_putn_kaggle.json"
+PUTN_DEV_CONFIG = ROOT / "configs/rpbitstar_v1_putn_dev.json"
+# PUTN held-out on Kaggle: the dev design (both PUTN arms, self-stop SEM-RRT*, locked RP-BIT* base) at 10 s, fresh seeds.
+PUTN_KAGGLE_CONFIG = ROOT / "configs/rpbitstar_v1_putn_kaggle.json"
 NATIVE = "sem_native"
-# sem_refine: a derived trial that replays the finished SEM-RRT* trial of the same slot with A4's rpRefine.
+# sem_refine: a derived trial that replays the finished SEM-RRT* trial of the same slot with RP-BIT*'s rpRefine.
 DERIVED = "sem_refine"
 # putn_native: PUTN/PF-RRT* paper-first static port on its own objective, run by the native worker like SEM.
 PUTN = "putn_native"
-# A5 (a5_rpbitstar_v1): A4 plus the sample window on growing batches, the slope shortcut, lazy refinement and the seed.
-A5 = "rp_bit_a5"
-A5_DEV_CONFIG = ROOT / "configs/a4_rpbitstar_v1_a5_dev.json"
-# A5 held-out on Kaggle: the primary A5 arm, its C1 + C2 arm, the locked A4 and the self-stop SEM-RRT*, 20 s, fresh seeds.
-A5_KAGGLE_CONFIG = ROOT / "configs/a4_rpbitstar_v1_a5_kaggle.json"
-A5_SWITCHES = ("refine", "batch_growth", "fast_validity", "lazy_refine", "seed")
-# rp_lattice: baseline "lattice + rpRefine" without BIT* (src/RpLattice.cpp); variant c4 = A5's seed stage alone,
+# RP-BIT*: the base version plus the sample window on growing batches, the slope shortcut, lazy refinement and the seed.
+FAST = "rp_bit_fast"
+FAST_DEV_CONFIG = ROOT / "configs/rpbitstar_v1_fast_dev.json"
+# RP-BIT* held-out on Kaggle: the primary arm, its C1 + C2 arm, the locked RP-BIT* base and the self-stop SEM-RRT*,
+# 20 s, fresh seeds.
+FAST_KAGGLE_CONFIG = ROOT / "configs/rpbitstar_v1_fast_kaggle.json"
+FAST_SWITCHES = ("refine", "batch_growth", "fast_validity", "lazy_refine", "seed")
+# rp_lattice: baseline "lattice + rpRefine" without BIT* (src/RpLattice.cpp); variant c4 = RP-BIT*'s seed stage alone,
 # safe = the same search on safety-checked lattice steps.
 LATTICE = "rp_lattice"
 LATTICE_VARIANTS = ("c4", "safe")
@@ -49,20 +53,20 @@ OMPL_PLANNERS = {"bitstar": "ompl::geometric::BITstar", "abitstar": "ompl::geome
                  "aitstar": "ompl::geometric::AITstar", "informed_rrtstar": "ompl::geometric::InformedRRTstar"}
 OMPL_KEYS = ("planner", "refine", "window_samples")
 OMPL_UNIT = 100
-KINDS = ("sem_native", "rp_bit", DERIVED, PUTN, A5, LATTICE, OMPL)
+KINDS = ("sem_native", "rp_bit", DERIVED, PUTN, FAST, LATTICE, OMPL)
 NATIVE_KINDS = ("sem_native", PUTN)
 NATIVE_OBJECTIVES = {"sem": "sem_length_turn_risk_paper_v2", "putn": "putn_com_traversability_paper_v2"}
 DECISION_RULE = "refine_attribution_v1"
 FAMILIES = ("traversable_hill", "ridge_pass", "rolling_terrain", "narrow_passage", "mixed_obstacles")
 SMOKE_FAMILIES = ("flat", "tilted", "unsafe_short_safe_detour", "two_corridors_slope",
                   "two_corridors_clearance", "nodata_thin_obstacle", "flat_40m")
-DEV_MANIFEST = ROOT / "results/a3t_pri_pathsearch_v1_20261113/pilot/manifest.json"
+DEV_MANIFEST = ROOT / "data/dev_maps/manifest.json"
 
 
 def load_config(path=CONFIG):
     config = read(path)
     if config.get("protocol_id") != PROTOCOL_ID:
-        raise ValueError("not an A4 RP-BIT* config")
+        raise ValueError("not an RP-BIT* config")
     for name, method in config["methods"].items():
         if method.get("kind") not in KINDS or (method["kind"] == "sem_native") != (name == NATIVE):
             raise ValueError("invalid method definition: " + name)
@@ -80,18 +84,18 @@ def load_config(path=CONFIG):
             if (set(method) - {"kind", "convergence_stop", "tau_slope_cap_deg"} or ("tau_slope_cap_deg" in method
                     and (type(cap) is not float or not math.isfinite(cap) or not 0 < cap <= 90))):
                 raise ValueError("invalid PUTN method: " + name)
-        if method["kind"] == A5:
+        if method["kind"] == FAST:
             # Every switch and size is registered explicitly; lazy refinement and the seed need refinement.
             # Optional "potential": only false (the ablation control, which has no seed); absent means on, so the
             # arms registered before it was added load as they did.
             sizes = [method.get("window_samples"), method.get("batch_min")]
-            if (set(method) - {"potential"} != {"kind", "lambda", "window_samples", "batch_min", *A5_SWITCHES}
+            if (set(method) - {"potential"} != {"kind", "lambda", "window_samples", "batch_min", *FAST_SWITCHES}
                     or ("potential" in method and (method["potential"] is not False or method.get("seed") is not False))
                     or type(method["lambda"]) is not float or not math.isfinite(method["lambda"]) or method["lambda"] < 0
-                    or any(type(method[key]) is not bool for key in A5_SWITCHES)
+                    or any(type(method[key]) is not bool for key in FAST_SWITCHES)
                     or any(type(size) is not int for size in sizes) or sizes[0] < 0 or sizes[1] <= 0
                     or ((method["seed"] or method["lazy_refine"]) and not method["refine"])):
-                raise ValueError("invalid A5 method: " + name)
+                raise ValueError("invalid rp_bit_fast method: " + name)
         if method["kind"] == LATTICE and (
                 set(method) != {"kind", "lambda", "variant"} or method["variant"] not in LATTICE_VARIANTS
                 or type(method["lambda"]) is not float or not math.isfinite(method["lambda"]) or method["lambda"] < 0):
@@ -184,7 +188,7 @@ def _native_request(backend, entry, info, budget, bridge):
         objective_type="native", native_objective_id=NATIVE_OBJECTIVES[backend],
         representation_config=dict(master_cloud_spacing_m=.05, obstacle_height_m=2., sem_resolution_m=.1,
                                    putn_voxel_m=.1, observation_noise="none"),
-        cloud_phase_handshake=True, clearance_metrics=False, protocol_id="a3t_sem_putn_kaggle_v3",
+        cloud_phase_handshake=True, clearance_metrics=False, protocol_id="sem_putn_native_v3",
         campaign_schema_version=12, bridge_library=str(bridge),
         library_search_paths=[str(bridge.parent), "C:/mingw64/bin"])
 
@@ -196,7 +200,7 @@ def request_for(entry, info, config, phase=None, field_path=None, field_metadata
     if method["kind"] == "sem_native":
         work = config["phases"][phase].get("sem_work_iterations", 0)
         request = _native_request("sem", entry, info, config["phases"][phase]["sem_budget_cap_s"] if work else budget, bridge)
-        request.update(work_iterations=work, algorithm_budget_policy="pri_portfolio_v1")
+        request.update(work_iterations=work, algorithm_budget_policy="algorithm_clock_v1")
         if method.get("engine") == "cpp":
             from sem_native_cpp import library_beside
             library = library_beside(bridge).resolve()
@@ -217,7 +221,7 @@ def request_for(entry, info, config, phase=None, field_path=None, field_metadata
         collision_index=True, cloud_phase_handshake=True, variant_id=entry["method"], planner_seed=entry["planner_seed"],
         objective_type="surface_length_sem_exposure", sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
         safe_length=dict(field_path=str(Path(field_path).resolve()), risk_cap=config["safety"]["risk_cap"],
-            slope_cap_deg=config["safety"]["slope_cap_deg"], atlas_sampling=True, policy_id="a3t_safe_length_v1",
+            slope_cap_deg=config["safety"]["slope_cap_deg"], atlas_sampling=True, policy_id="safe_length_v1",
             **{key: field_metadata[key] for key in ("field_sha256", "cloud_sha256", "builder_source_sha256")}))
     if method["kind"] == DERIVED:
         trial = Path(field_path).parent
@@ -231,13 +235,13 @@ def request_for(entry, info, config, phase=None, field_path=None, field_metadata
     if method["kind"] == OMPL:
         # The planner's own settings are fixed in C++; the worker accepts exactly these fields.
         return dict(request, planner_id=OMPL, rp_ompl={key: method[key] for key in OMPL_KEYS})
-    request.update(planner_id="bitstar_a3", samples_per_batch=100, batch_after_first_solution=200, rewire_factor=1.1,
+    request.update(planner_id="bitstar", samples_per_batch=100, batch_after_first_solution=200, rewire_factor=1.1,
         sample_attempts=100, progress_interval_s=.05, state_cache=True, scalar_cost=True, sampler_query_cache=True,
         exact_flat_certificate=False)
     if method["kind"] == "rp_bit":
         request["rp_bit"] = {key: value for key, value in method.items() if key not in ("kind", "lambda")}
-    if method["kind"] == A5:
-        request["rp_bit_a5"] = {key: value for key, value in method.items() if key not in ("kind", "lambda")}
+    if method["kind"] == FAST:
+        request["rp_bit_fast"] = {key: value for key, value in method.items() if key not in ("kind", "lambda")}
         request["batch_after_first_solution"] = method["batch_min"]
     return request
 

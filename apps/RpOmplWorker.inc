@@ -1,6 +1,6 @@
 // Worker of the OMPL baselines (BIT*, ABIT*, AIT*, Informed RRT* on RP-BIT*'s J). Included after
-// RpRefineReplayWorker.inc and RpBitA5Worker.inc; every other worker is unchanged.
-// Output follows the A4 / A5 SEM-exposure schema, so the independent validators apply.
+// RpRefineReplayWorker.inc and RpBitFastWorker.inc; every other worker is unchanged.
+// Output follows the RP-BIT* SEM-exposure schema, so the independent validators apply.
 #include "terrain25d/RpOmpl.hpp"
 int runRpOmplWorker(const bj::object &request,const fs::path &output,bool cloudHandshake) {
     using replay_detail::member;
@@ -32,11 +32,11 @@ int runRpOmplWorker(const bj::object &request,const fs::path &output,bool cloudH
     options.lambda=exposure.lambda;
     options.budget_s=bj::value_to<double>(request.at("planning_budget_s"));
     options.planner_seed=bj::value_to<unsigned>(request.at("planner_seed"));
-    // Same safety contract as RpBitA5Worker.inc.
+    // Same safety contract as RpBitFastWorker.inc.
     const auto &safety=request.at("safe_length").as_object();
     for(const auto &entry:safety){const auto key=entry.key();if(key!="field_path"&&key!="risk_cap"&&key!="slope_cap_deg"&&key!="atlas_sampling"&&
             key!="policy_id"&&key!="field_sha256"&&key!="cloud_sha256"&&key!="builder_source_sha256")throw std::runtime_error("unknown rp_ompl safety field");}
-    if(bj::value_to<std::string>(safety.at("policy_id"))!="a3t_safe_length_v1"||bj::value_to<double>(safety.at("risk_cap"))!=40.||
+    if(bj::value_to<std::string>(safety.at("policy_id"))!="safe_length_v1"||bj::value_to<double>(safety.at("risk_cap"))!=40.||
        bj::value_to<double>(safety.at("slope_cap_deg"))!=35.||!bj::value_to<bool>(safety.at("atlas_sampling")))
         throw std::runtime_error("rp_ompl safety contract mismatch");
     const auto pointFrom=[&](const char *key){const auto &a=request.at(key).as_array();
@@ -45,7 +45,7 @@ int runRpOmplWorker(const bj::object &request,const fs::path &output,bool cloudH
         if(!std::isfinite(p.x)||!std::isfinite(p.y))throw std::runtime_error("nonfinite endpoint");return p;};
     const auto start=pointFrom("start"),goal=pointFrom("goal");
     const auto beforeLoad=Clock::now();auto map=Terrain::load(bj::value_to<std::string>(request.at("map_path")));map.enableCollisionIndex();
-    auto field=std::make_shared<const SafetyField>(rpA5LoadField(bj::value_to<std::string>(safety.at("field_path"))));
+    auto field=std::make_shared<const SafetyField>(rpFastLoadField(bj::value_to<std::string>(safety.at("field_path"))));
     const double preprocessing=seconds(beforeLoad);
     const auto beganUtc=utcTimestamp();if(cloudHandshake)savePhase(output,"SOLVING");map.resetCounters();
     const auto ompl=runRpOmpl(map,field,start,goal,options);
@@ -82,7 +82,7 @@ int runRpOmplWorker(const bj::object &request,const fs::path &output,bool cloudH
             {"boundary_policy","max_incident_supported_cells_on_positive_length_intervals"},
             {"risk_interpretation","additive_SEM_exposure_proxy_not_unique_cell_PRI"}}},
         {"requested_safe_length",safety},
-        {"effective_safe_length",{{"policy_id","a3t_safe_length_v1"},{"risk_cap",40.},{"slope_cap_deg",35.},{"atlas_sampling",true},
+        {"effective_safe_length",{{"policy_id","safe_length_v1"},{"risk_cap",40.},{"slope_cap_deg",35.},{"atlas_sampling",true},
             {"thresholds_immutable_during_solve",true},{"domain","full_safe_cap40_no_corridor"}}},
         {"requested_rp_ompl",registered},
         {"effective_rp_ompl",{{"planner",options.planner},{"refine",options.refine},{"window_samples",options.window_samples},

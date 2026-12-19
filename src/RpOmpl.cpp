@@ -62,14 +62,14 @@ void recordRejection(PolicyCounters &c,const std::string &reason) {
 class SharedMotionValidator final : public ob::MotionValidator {
 public:
     SharedMotionValidator(const ob::SpaceInformationPtr &si,const Terrain &map,std::shared_ptr<const SafetyPolicy> safety,
-                          const RpA5SlopeEnvelope *envelope,PolicyCounters &policy,RpA5Counters &slope,
+                          const RpFastSlopeEnvelope *envelope,PolicyCounters &policy,RpFastCounters &slope,
                           std::function<bool(Point,Point)> filter)
         :ob::MotionValidator(si),map_(map),safety_(std::move(safety)),envelope_(envelope),policy_(policy),slope_(slope),
          filter_(std::move(filter)){}
     bool checkMotion(const ob::State *a,const ob::State *b) const override {
         ++policy_.safety_motion_checks;
         const Point u=point(a),v=point(b);
-        const auto reason=envelope_?rpA5RejectionReason(*safety_,map_,*envelope_,u,v,slope_):safety_->rejectionReason(u,v);
+        const auto reason=envelope_?rpFastRejectionReason(*safety_,map_,*envelope_,u,v,slope_):safety_->rejectionReason(u,v);
         recordRejection(policy_,reason);
         const bool ok=reason.empty()&&(!filter_||filter_(u,v));
         if(ok)++valid_;else ++invalid_;
@@ -91,9 +91,9 @@ public:
 private:
     const Terrain &map_;
     std::shared_ptr<const SafetyPolicy> safety_;
-    const RpA5SlopeEnvelope *envelope_;
+    const RpFastSlopeEnvelope *envelope_;
     PolicyCounters &policy_;
-    RpA5Counters &slope_;
+    RpFastCounters &slope_;
     std::function<bool(Point,Point)> filter_;
 };
 
@@ -185,20 +185,20 @@ RpOmplRunResult runRpOmpl(const Terrain &map,std::shared_ptr<const SafetyField> 
     RpBitOptions common;
     common.lambda=options.lambda;common.samples_per_batch=RP_OMPL_UNIT;common.batch_after_first_solution=0;common.potential=false;
     // Declared before the planner, which refers to all of them.
-    std::unique_ptr<RpA5SlopeEnvelope> envelope;
+    std::unique_ptr<RpFastSlopeEnvelope> envelope;
     auto problem=makeRpProblem(map,safety,start,goal,common,result.counters,result.rp);
     problem.planner.reset();   // only the space, the objective and the query are needed
     const auto &integrator=problem.objective->integrator();
     result.lower_bound=problem.objective->lowerBoundStartGoal();
     out.problem_s=seconds(began)-out.policy_s;
     const auto envelopeStart=Clock::now();
-    if(options.fast_validity)envelope=std::make_unique<RpA5SlopeEnvelope>(map);
+    if(options.fast_validity)envelope=std::make_unique<RpFastSlopeEnvelope>(map);
     out.envelope_s=seconds(envelopeStart);
     const auto plannerStart=Clock::now();
-    const RpA5SlopeEnvelope *shortcut=envelope.get();
+    const RpFastSlopeEnvelope *shortcut=envelope.get();
     problem.si->setStateValidityChecker([safety,&map,shortcut,&result,&out](const ob::State *state) {
         ++result.counters.safety_state_checks;const auto q=point(state);
-        const auto reason=shortcut?rpA5RejectionReason(*safety,map,*shortcut,q,q,out.slope):safety->rejectionReason(q,q);
+        const auto reason=shortcut?rpFastRejectionReason(*safety,map,*shortcut,q,q,out.slope):safety->rejectionReason(q,q);
         // The batch planners check a sample right after drawing it.
         if(out.draws.pending){out.draws.pending=false;if(reason.empty())++out.draws.valid;}
         return reason.empty();
@@ -266,7 +266,7 @@ RpOmplRunResult runRpOmpl(const Terrain &map,std::shared_ptr<const SafetyField> 
         if(pending.size()<2||!same(pending.front(),start)||!same(pending.back(),goal))
             throw std::runtime_error("baseline callback endpoint mismatch");
         pendingCost=cost.value();pendingElapsed=seconds(began);hasPending=true;++result.raw_incumbents;
-        // Runtime audit on every real incumbent, as in A4: each bound stays below the true cost it estimates,
+        // Runtime audit on every real incumbent, as in RP-BIT*: each bound stays below the true cost it estimates,
         // and the planner's own cost is the J of this path.
         const auto exceeds=[](double bound,double value){return bound>value*(1.+1e-9)+1e-9;};
         std::vector<double> fromStart(pending.size(),0.);

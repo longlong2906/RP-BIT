@@ -1,4 +1,4 @@
-"""A4 / RP-BIT* protocol, runner guard and analysis tests; no planner is launched."""
+"""RP-BIT* protocol, runner guard and analysis tests; no planner is launched."""
 import copy
 import json
 from pathlib import Path
@@ -66,7 +66,7 @@ class ProtocolTests(unittest.TestCase):
             request = protocol.request_for(entry, self.info, self.config, **self.arguments)
             self.assertEqual(request["objective_type"], "surface_length_sem_exposure")
             self.assertEqual(request["sem_exposure"], {"lambda": method["lambda"], "risk_scale": 40.})
-            self.assertEqual((request["planner_id"], request["variant_id"], request["planner_seed"]), ("bitstar_a3", name, 11))
+            self.assertEqual((request["planner_id"], request["variant_id"], request["planner_seed"]), ("bitstar", name, 11))
             self.assertEqual((request["samples_per_batch"], request["batch_after_first_solution"]), (100, 200))
             self.assertEqual((request["safe_length"]["risk_cap"], request["safe_length"]["slope_cap_deg"]), (40., 35.))
             self.assertNotIn("work_iterations", request)
@@ -102,13 +102,13 @@ class ProtocolTests(unittest.TestCase):
                        lambda c: c["phases"]["smoke"].update(methods=["unregistered"]),
                        lambda c: c["phases"]["smoke"].update(maps="elsewhere"),
                        lambda c: c["methods"]["sem_native"].update(engine="rust"),
-                       lambda c: c["methods"]["a4_rpbit_l30"].update(engine="cpp"),
+                       lambda c: c["methods"]["rpbit_base_l30"].update(engine="cpp"),
                        # The convergence stop exists only on the C++ SEM engine, with a valid rule.
                        lambda c: c["methods"]["sem_native"].update(convergence_stop=STOP),
                        lambda c: c["methods"]["sem_native"].update(engine="cpp", convergence_stop=dict(STOP, relative_eps=0.)),
                        lambda c: c["methods"]["sem_native"].update(engine="cpp", convergence_stop=dict(STOP, window_iterations=4e3)),
                        lambda c: c["methods"]["sem_native"].update(engine="cpp", convergence_stop=dict(STOP, extra=1)),
-                       lambda c: c["methods"]["a4_rpbit_l30"].update(convergence_stop=STOP)):
+                       lambda c: c["methods"]["rpbit_base_l30"].update(convergence_stop=STOP)):
             config = copy.deepcopy(self.config)
             mutate(config)
             with tempfile.TemporaryDirectory() as folder:
@@ -239,8 +239,8 @@ class FairtimeConfigTests(unittest.TestCase):
         for key in ("protocol_id", "schema_version", "safety", "analysis"):
             self.assertEqual(fair[key], locked[key], key)
         self.assertEqual(fair["execution"], dict(locked["execution"], cores=[0]))
-        primary = locked["phases"]["dev_a4_balance"]["methods"][0]
-        self.assertEqual(primary, "a4_rpbit_l33_m20")
+        primary = locked["phases"]["dev_base_balance"]["methods"][0]
+        self.assertEqual(primary, "rpbit_base_l33_m20")
         self.assertEqual(fair["methods"], {protocol.NATIVE: dict(kind="sem_native", engine="cpp"),
                                            primary: locked["methods"][primary]})
         held = fair["phases"]["heldout_fairtime"]
@@ -263,10 +263,10 @@ class FairtimeConfigTests(unittest.TestCase):
             sem = protocol.request_for(entries[protocol.NATIVE], self.info, self.fair, bridge=bridge, **self.arguments)
             self.assertEqual((sem["planning_budget_s"], sem["work_iterations"], sem["sem_engine"]), (20., 0, "cpp"))
             self.assertEqual((Path(sem["sem_library"]).name, sem["sem_library_sha256"]), (library.name, digest_file(library)))
-            # The primary A4 request is the one the locked config builds for the same slot.
-            a4 = entries["a4_rpbit_l33_m20"]
-            self.assertEqual(protocol.request_for(a4, self.info, self.fair, bridge=bridge, **self.arguments),
-                             protocol.request_for(a4, self.info, self.locked, phase="heldout", bridge=bridge, **self.arguments))
+            # The RP-BIT* base request is the one the locked config builds for the same slot.
+            base = entries["rpbit_base_l33_m20"]
+            self.assertEqual(protocol.request_for(base, self.info, self.fair, bridge=bridge, **self.arguments),
+                             protocol.request_for(base, self.info, self.locked, phase="heldout", bridge=bridge, **self.arguments))
 
     def test_held_out_needs_the_flag(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -276,7 +276,7 @@ class FairtimeConfigTests(unittest.TestCase):
 
 
 class SelfstopConfigTests(unittest.TestCase):
-    """Self-stop Kaggle run: the fairtime design, SEM-RRT* also stopping on convergence by the A4 rule, fresh seeds."""
+    """Self-stop Kaggle run: the fairtime design, SEM-RRT* also stopping on convergence by the RP-BIT* rule, fresh seeds."""
 
     def test_only_the_sem_stop_and_seeds_change(self):
         fair, stop = protocol.load_config(protocol.FAIRTIME_CONFIG), protocol.load_config(protocol.SELFSTOP_CONFIG)
@@ -284,8 +284,8 @@ class SelfstopConfigTests(unittest.TestCase):
             self.assertEqual(stop[key], fair[key], key)
         self.assertEqual(stop["methods"], dict(fair["methods"], **{protocol.NATIVE: dict(
             fair["methods"][protocol.NATIVE], convergence_stop=STOP)}))
-        # A4 rule: 20 batches of 200 samples after the first solution = 4 000 samples; same relative epsilon.
-        locked = protocol.load_config()["methods"]["a4_rpbit_l33_m20"]
+        # RP-BIT* base rule: 20 batches of 200 samples after the first solution = 4 000 samples; same relative epsilon.
+        locked = protocol.load_config()["methods"]["rpbit_base_l33_m20"]
         self.assertEqual(STOP["window_iterations"], locked["stop_batches"] * 200)
         renamed = dict(smoke_fairtime="smoke_selfstop", gate_fairtime="gate_selfstop", heldout_fairtime="heldout_selfstop")
         self.assertEqual(set(stop["phases"]), set(renamed.values()))
@@ -296,7 +296,7 @@ class SelfstopConfigTests(unittest.TestCase):
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(81001, 81011)) | set(range(816001, 816006)))
         self.assertEqual(len(protocol.inventory(stop, "heldout_selfstop")), 500)
-        dev = ROOT / "configs/a4_rpbitstar_v1_selfstop_dev.json"
+        dev = ROOT / "configs/rpbitstar_v1_selfstop_dev.json"
         for config in (protocol.load_config(), protocol.load_config(protocol.KAGGLE_CONFIG), fair, stop, protocol.load_config(dev)):
             for name, phase in config["phases"].items():
                 if name != "heldout_selfstop":
@@ -393,15 +393,15 @@ PUTN_ARMS = ("putn_slope35", "putn_source")
 
 
 class PutnConfigTests(unittest.TestCase):
-    """PUTN dev preview: two self-stopping PUTN arms beside the self-stop SEM-RRT* and the locked A4, 5 s."""
+    """PUTN dev preview: two self-stopping PUTN arms beside the self-stop SEM-RRT* and the locked RP-BIT* base, 5 s."""
 
     def setUp(self):
         self.config = protocol.load_config(protocol.PUTN_DEV_CONFIG)
 
     def test_arms_and_budget(self):
-        selfstop = protocol.load_config(ROOT / "configs/a4_rpbitstar_v1_selfstop_dev.json")
+        selfstop = protocol.load_config(ROOT / "configs/rpbitstar_v1_selfstop_dev.json")
         methods = self.config["methods"]
-        for name in (protocol.NATIVE, "a4_rpbit_l33_m20"):
+        for name in (protocol.NATIVE, "rpbit_base_l33_m20"):
             self.assertEqual(methods[name], selfstop["methods"][name], name)
         # Same convergence rule as SEM-RRT*; the declared cap is the protocol slope cap; the source arm has none.
         self.assertEqual(methods["putn_slope35"], dict(kind=protocol.PUTN, tau_slope_cap_deg=35., convergence_stop=STOP))
@@ -450,11 +450,11 @@ class PutnConfigTests(unittest.TestCase):
 
         def collect(task, *, request_builder, is_native, field_exchange):
             seen.update({name: is_native(dict(method=name)) for name in task["config"]["methods"]})
-            # No arm of this config is A5: the planner field stays in the text exchange.
+            # No arm of this config is rp_bit_fast: the planner field stays in the text exchange.
             self.assertTrue(all(field_exchange(dict(method=name)) is None for name in task["config"]["methods"]))
         with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.config))
-        self.assertEqual(seen, {protocol.NATIVE: True, "a4_rpbit_l33_m20": False, "putn_slope35": True, "putn_source": True})
+        self.assertEqual(seen, {protocol.NATIVE: True, "rpbit_base_l33_m20": False, "putn_slope35": True, "putn_source": True})
 
 
 class PutnKaggleConfigTests(unittest.TestCase):
@@ -481,7 +481,7 @@ class PutnKaggleConfigTests(unittest.TestCase):
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(101001, 101011)) | set(range(1016001, 1016006)))
         self.assertEqual(len(protocol.inventory(self.config, "heldout_putn")), 1000)
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
                 if (path, name) != (protocol.PUTN_KAGGLE_CONFIG, "heldout_putn"):
@@ -510,7 +510,7 @@ class PutnKaggleConfigTests(unittest.TestCase):
                 (directory / "trials/t").mkdir(parents=True)
                 (directory / "trials/t/raw_inventory.json").write_text("{}", encoding="utf-8")
                 manifest = dict(phase="p", config_sha256="c", maps=dict(m={}),
-                                entries=[dict(trial_id="t", map_id="m", method="a4_rpbit_l33_m20")])
+                                entries=[dict(trial_id="t", map_id="m", method="rpbit_base_l33_m20")])
                 (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
                 with mock.patch.object(runner, "run_spawn_lanes", lanes):
                     runner.validate(directory, config, False)
@@ -590,21 +590,21 @@ def legacy_inventory(config, phase):
 
 
 class FactorialConfigTests(unittest.TestCase):
-    """Refine attribution: {SEM-RRT*, plain BIT*, A4} x rpRefine {off, on}; sem_refine replays its slot's SEM trial."""
+    """Refine attribution: {SEM-RRT*, plain BIT*, RP-BIT* base} x rpRefine {off, on}; sem_refine replays its slot's SEM trial."""
 
     def setUp(self):
         self.config = protocol.load_config(protocol.FACTORIAL_DEV_CONFIG)
 
     def test_arms_are_the_registered_ones(self):
         methods, locked = self.config["methods"], protocol.load_config()["methods"]
-        for name in ("a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine", "a4_rpbit_l33_m20_nopotential"):
+        for name in ("rpbit_base_l33_m20", "rpbit_base_l33_m20_norefine", "rpbit_base_l33_m20_nopotential"):
             self.assertEqual(methods[name], locked[name], name)
-        self.assertEqual(methods["a4_bit_plain_l33_m20"], dict(locked["a4_rpbit_l33_m20_nopotential"], refine=False))
+        self.assertEqual(methods["bit_plain_l33_m20"], dict(locked["rpbit_base_l33_m20_nopotential"], refine=False))
         self.assertEqual(methods[protocol.NATIVE], protocol.load_config(protocol.SELFSTOP_CONFIG)["methods"][protocol.NATIVE])
-        # The SEM post-processing is A4's own refinement at A4's lambda.
-        self.assertEqual(methods["sem_refine"]["lambda"], locked["a4_rpbit_l33_m20"]["lambda"])
-        self.assertEqual(self.config["analysis"]["decision"]["contrast"], ["a4_rpbit_l33_m20", "sem_refine"])
-        dev = protocol.load_config(ROOT / "configs/a4_rpbitstar_v1_selfstop_dev.json")
+        # The SEM post-processing is RP-BIT*'s own refinement at its lambda.
+        self.assertEqual(methods["sem_refine"]["lambda"], locked["rpbit_base_l33_m20"]["lambda"])
+        self.assertEqual(self.config["analysis"]["decision"]["contrast"], ["rpbit_base_l33_m20", "sem_refine"])
+        dev = protocol.load_config(ROOT / "configs/rpbitstar_v1_selfstop_dev.json")
         strip = lambda phase: {k: v for k, v in phase.items() if k != "methods"}
         self.assertEqual(strip(self.config["phases"]["dev_factorial"]), strip(dev["phases"]["dev_selfstop"]))
         self.assertEqual(self.config["execution"], dev["execution"])
@@ -620,7 +620,7 @@ class FactorialConfigTests(unittest.TestCase):
             self.assertEqual(order[order.index("sem_refine") - 1], protocol.NATIVE)
 
     def test_schedules_without_derived_methods_are_unchanged(self):
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for phase, settings in config["phases"].items():
                 if not any(config["methods"][m]["kind"] == protocol.DERIVED for m in settings["methods"]):
@@ -628,7 +628,7 @@ class FactorialConfigTests(unittest.TestCase):
 
     def test_invalid_derived_configs(self):
         for mutate in (lambda c: c["methods"]["sem_refine"].update(extra=1),
-                       lambda c: c["methods"]["sem_refine"].update(source="a4_rpbit_l33_m20"),
+                       lambda c: c["methods"]["sem_refine"].update(source="rpbit_base_l33_m20"),
                        lambda c: c["methods"]["sem_refine"].pop("source"),
                        lambda c: c["methods"]["sem_refine"].update(refine_at_s=[1, 2.]),
                        lambda c: c["methods"]["sem_refine"].update(refine_at_s=[2., 1.]),
@@ -636,9 +636,9 @@ class FactorialConfigTests(unittest.TestCase):
                        lambda c: c["methods"]["sem_refine"].update({"lambda": 33}),
                        lambda c: c["methods"]["sem_refine"].update(engine="cpp"),
                        lambda c: c["phases"]["dev_factorial"]["methods"].remove(protocol.NATIVE),
-                       lambda c: c["analysis"]["contrasts"].append(["a4_rpbit_l33_m20", "unknown"]),
-                       lambda c: c["analysis"]["contrasts"].append(["a4_rpbit_l33_m20", "a4_rpbit_l33_m20"]),
-                       lambda c: c["analysis"]["contrasts"].append(["a4_rpbit_l33_m20", "sem_refine"]),
+                       lambda c: c["analysis"]["contrasts"].append(["rpbit_base_l33_m20", "unknown"]),
+                       lambda c: c["analysis"]["contrasts"].append(["rpbit_base_l33_m20", "rpbit_base_l33_m20"]),
+                       lambda c: c["analysis"]["contrasts"].append(["rpbit_base_l33_m20", "sem_refine"]),
                        lambda c: c["analysis"]["decision"].update(contrast=["sem_refine", "sem_native"]),
                        lambda c: c["analysis"]["decision"].update(rule="other"),
                        lambda c: c["analysis"].pop("contrasts")):
@@ -698,15 +698,15 @@ class FactorialConfigTests(unittest.TestCase):
                 build(trial)
 
 
-def factorial_phase(directory, a4_delta, a4_time):
-    """Labeled parser fixture: SEM, SEM + refine and A4 on 2 families x 2 maps x 2 seeds, one registered contrast."""
+def factorial_phase(directory, base_delta, base_time):
+    """Labeled parser fixture: SEM, SEM + refine and RP-BIT* base on 2 families x 2 maps x 2 seeds, one registered contrast."""
     methods = {"sem_native": dict(kind="sem_native"),
                "sem_refine": {"kind": "sem_refine", "source": "sem_native", "lambda": 33., "refine_at_s": [1.]},
-               "a4": {"kind": "rp_bit", "lambda": 33., "refine": True}}
+               "base": {"kind": "rp_bit", "lambda": 33., "refine": True}}
     settings = dict(checkpoints_s=[1., 20.], sem_equivalent_lambda=30., noninferiority_margin=.01, bootstrap_replicates=2000,
-                    bootstrap_seed=7, contrasts=[["a4", "sem_refine"]],
-                    decision=dict(contrast=["a4", "sem_refine"], rule="refine_attribution_v1"))
-    shifts = dict(sem_native=(0., 5.), sem_refine=(-1., 5.2), a4=(-1. + a4_delta, a4_time))
+                    bootstrap_seed=7, contrasts=[["base", "sem_refine"]],
+                    decision=dict(contrast=["base", "sem_refine"], rule="refine_attribution_v1"))
+    shifts = dict(sem_native=(0., 5.), sem_refine=(-1., 5.2), base=(-1. + base_delta, base_time))
     replay = dict(overhead_s=.2, refinements=2, refine_published=1, refine_not_improving=1, refine_rejected=0, late=0,
                   raw_rejected=0, raw_published=3)
     entries, rows, index = [], [], 0
@@ -726,14 +726,14 @@ def factorial_phase(directory, a4_delta, a4_time):
                                      **(dict(replay=replay) if method == "sem_refine" else {})))
     directory.mkdir(parents=True)
     (directory / "manifest.json").write_text(json.dumps(dict(protocol_id=protocol.PROTOCOL_ID, phase="synthetic",
-        synthetic_fixture=True, config=dict(analysis=settings, methods=methods, phases=dict(synthetic=dict(primary_method="a4"))),
+        synthetic_fixture=True, config=dict(analysis=settings, methods=methods, phases=dict(synthetic=dict(primary_method="base"))),
         config_sha256="fixture", binary_sha256="fixture", entries=entries)), encoding="utf-8")
     (directory / "summary.json").write_text(json.dumps(dict(synthetic_fixture=True, rows=rows)), encoding="utf-8")
 
 
 def synthetic_phase(directory, *, sem_failure=True, sem_work=None):
-    """Labeled parser fixture: two families x two maps x two seeds, SEM and one A4 method."""
-    methods = {"sem_native": dict(kind="sem_native"), "a4": {"kind": "rp_bit", "lambda": 30., "refine": True}}
+    """Labeled parser fixture: two families x two maps x two seeds, SEM and one RP-BIT* base method."""
+    methods = {"sem_native": dict(kind="sem_native"), "base": {"kind": "rp_bit", "lambda": 30., "refine": True}}
     settings = dict(checkpoints_s=[1., 20.], sem_equivalent_lambda=30., noninferiority_margin=.01,
                     bootstrap_replicates=2000, bootstrap_seed=7)
     entries, rows, index = [], [], 0
@@ -759,7 +759,7 @@ def synthetic_phase(directory, *, sem_failure=True, sem_work=None):
                         reported=[[.2, cost + 5.], [.8, cost + .9], [1.5, cost]]))
                     if sem_work and native:
                         rows[-1]["iterations"] = sem_work - (index == 1)
-    phase = dict(primary_method="a4")
+    phase = dict(primary_method="base")
     if sem_work:
         phase.update(sem_work_iterations=sem_work, sem_budget_cap_s=60.)
     directory.mkdir(parents=True)
@@ -770,69 +770,69 @@ def synthetic_phase(directory, *, sem_failure=True, sem_work=None):
     (directory / "summary.json").write_text(json.dumps(dict(synthetic_fixture=True, rows=rows)), encoding="utf-8")
 
 
-A5_ARMS = ("a5_rpbit_l33_w4000", "a5_rpbit_l33_w1000", "a5_rpbit_l33_w4000_noseed", "a5_rpbit_l33_w4000_eager",
-           "a5_rpbit_l33_w4000_batchonly")
+FAST_ARMS = ("rpbit_fast_l33_w4000", "rpbit_fast_l33_w1000", "rpbit_fast_l33_w4000_noseed", "rpbit_fast_l33_w4000_eager",
+             "rpbit_fast_l33_w4000_batchonly")
 
 
-class A5ConfigTests(unittest.TestCase):
-    """A5 dev preview: the self-stop SEM-RRT*, the locked A4 (M = 20 and M = 5) and five A5 arms, on seen maps only."""
+class FastConfigTests(unittest.TestCase):
+    """RP-BIT* dev preview: the self-stop SEM-RRT*, the locked base (M = 20 and M = 5) and five RP-BIT* arms, on seen maps only."""
 
     def setUp(self):
-        self.config = protocol.load_config(protocol.A5_DEV_CONFIG)
+        self.config = protocol.load_config(protocol.FAST_DEV_CONFIG)
 
     def test_arms_and_phases(self):
-        selfstop = protocol.load_config(ROOT / "configs/a4_rpbitstar_v1_selfstop_dev.json")
+        selfstop = protocol.load_config(ROOT / "configs/rpbitstar_v1_selfstop_dev.json")
         locked, methods = protocol.load_config(), self.config["methods"]
         self.assertEqual(methods[protocol.NATIVE], selfstop["methods"][protocol.NATIVE])
-        for name in ("a4_rpbit_l33_m20", "a4_rpbit_l33"):
+        for name in ("rpbit_base_l33_m20", "rpbit_base_l33"):
             self.assertEqual(methods[name], locked["methods"][name], name)
         # The primary arm keeps the registered stop (the SEM window, in samples) with every mechanism on.
-        primary = methods["a5_rpbit_l33_w4000"]
+        primary = methods["rpbit_fast_l33_w4000"]
         self.assertEqual(primary["window_samples"], methods[protocol.NATIVE]["convergence_stop"]["window_iterations"])
-        self.assertEqual(primary["window_samples"], 200 * methods["a4_rpbit_l33_m20"]["stop_batches"])
-        self.assertTrue(all(primary[key] for key in protocol.A5_SWITCHES))
-        self.assertEqual(methods["a5_rpbit_l33_w1000"], dict(primary, window_samples=1000))
+        self.assertEqual(primary["window_samples"], 200 * methods["rpbit_base_l33_m20"]["stop_batches"])
+        self.assertTrue(all(primary[key] for key in protocol.FAST_SWITCHES))
+        self.assertEqual(methods["rpbit_fast_l33_w1000"], dict(primary, window_samples=1000))
         # Ablation ladder: each arm drops one mechanism of the arm before it.
-        self.assertEqual(methods["a5_rpbit_l33_w4000_noseed"], dict(primary, seed=False))
-        self.assertEqual(methods["a5_rpbit_l33_w4000_eager"], dict(primary, seed=False, lazy_refine=False))
-        self.assertEqual(methods["a5_rpbit_l33_w4000_batchonly"], dict(primary, seed=False, lazy_refine=False, fast_validity=False))
-        self.assertEqual({name for name, method in methods.items() if method["kind"] == protocol.A5}, set(A5_ARMS))
-        self.assertEqual(set(self.config["phases"]), {"smoke_a5", "probe_a5", "dev_a5"})
+        self.assertEqual(methods["rpbit_fast_l33_w4000_noseed"], dict(primary, seed=False))
+        self.assertEqual(methods["rpbit_fast_l33_w4000_eager"], dict(primary, seed=False, lazy_refine=False))
+        self.assertEqual(methods["rpbit_fast_l33_w4000_batchonly"], dict(primary, seed=False, lazy_refine=False, fast_validity=False))
+        self.assertEqual({name for name, method in methods.items() if method["kind"] == protocol.FAST}, set(FAST_ARMS))
+        self.assertEqual(set(self.config["phases"]), {"smoke_fast", "probe_fast", "dev_fast"})
         for name, phase in self.config["phases"].items():
-            self.assertEqual((phase["methods"], phase["primary_method"]), (list(methods), "a5_rpbit_l33_w4000"), name)
-        dev, probe = self.config["phases"]["dev_a5"], self.config["phases"]["probe_a5"]
+            self.assertEqual((phase["methods"], phase["primary_method"]), (list(methods), "rpbit_fast_l33_w4000"), name)
+        dev, probe = self.config["phases"]["dev_fast"], self.config["phases"]["probe_fast"]
         self.assertEqual((dev["maps"], dev["map_seeds"], dev["planning_budget_s"]), ("dev", [41001, 41002, 41003], 20.))
         self.assertEqual((probe["maps"], probe["map_seeds"], probe["planner_seeds"]), ("dev", dev["map_seeds"], dev["planner_seeds"][:1]))
-        self.assertEqual((len(protocol.inventory(self.config, "dev_a5")), len(protocol.inventory(self.config, "probe_a5"))), (600, 120))
-        self.assertTrue(all(pair[0] in A5_ARMS for pair in self.config["analysis"]["contrasts"]))
+        self.assertEqual((len(protocol.inventory(self.config, "dev_fast")), len(protocol.inventory(self.config, "probe_fast"))), (600, 120))
+        self.assertTrue(all(pair[0] in FAST_ARMS for pair in self.config["analysis"]["contrasts"]))
 
     def test_requests(self):
         info = dict(map_path=str(ROOT / "tests/fixtures/map.t25d"), cloud_path=str(ROOT / "tests/fixtures/cloud.npy"),
                     cloud_sha256="cloud", map_sha256="map", start=[2., 10.], goal=[18., 10.])
         arguments = dict(field_path=ROOT / "tests/fixtures/planner_field.txt", bridge=ROOT / "tests/fixtures/libbridge.dll",
                          field_metadata=dict(field_sha256="field", cloud_sha256="cloud", builder_source_sha256="builder"))
-        entries = {entry["method"]: entry for entry in protocol.inventory(self.config, "probe_a5")[:8]}
-        a4 = protocol.request_for(entries["a4_rpbit_l33_m20"], info, self.config, **arguments)
-        self.assertNotIn("rp_bit_a5", a4)
-        strip = lambda r: {k: v for k, v in r.items() if k not in ("rp_bit", "rp_bit_a5", "batch_after_first_solution", "variant_id")}
-        for name in A5_ARMS:
+        entries = {entry["method"]: entry for entry in protocol.inventory(self.config, "probe_fast")[:8]}
+        base = protocol.request_for(entries["rpbit_base_l33_m20"], info, self.config, **arguments)
+        self.assertNotIn("rp_bit_fast", base)
+        strip = lambda r: {k: v for k, v in r.items() if k not in ("rp_bit", "rp_bit_fast", "batch_after_first_solution", "variant_id")}
+        for name in FAST_ARMS:
             method = self.config["methods"][name]
             request = protocol.request_for(entries[name], info, self.config, **arguments)
-            self.assertEqual(request["rp_bit_a5"], {k: v for k, v in method.items() if k not in ("kind", "lambda")})
+            self.assertEqual(request["rp_bit_fast"], {k: v for k, v in method.items() if k not in ("kind", "lambda")})
             self.assertEqual((request["samples_per_batch"], request["batch_after_first_solution"]), (100, method["batch_min"]))
-            # Apart from its own block, the batch size after the first solution and its name, it is the A4 request.
-            self.assertEqual(strip(request), strip(a4))
+            # Apart from its own block, the batch size after the first solution and its name, it is the base request.
+            self.assertEqual(strip(request), strip(base))
             self.assertEqual(request["variant_id"], name)
             self.assertNotIn("rp_bit", request)
 
-    def test_invalid_a5_methods(self):
+    def test_invalid_fast_methods(self):
         changes = [dict(refine=False), dict(refine=False, seed=False), dict(refine=False, lazy_refine=False), dict(window_samples=-1),
                    dict(window_samples=4000.), dict(batch_min=0), dict(batch_growth=1), dict(extra=1), {"lambda": 33},
                    dict(stop_batches=20), dict(engine="cpp"), dict(convergence_stop=STOP)]
-        changes += [{key: None} for key in ("window_samples", "batch_min", *protocol.A5_SWITCHES)]
+        changes += [{key: None} for key in ("window_samples", "batch_min", *protocol.FAST_SWITCHES)]
         for change in changes:
             config = copy.deepcopy(self.config)
-            method = config["methods"]["a5_rpbit_l33_w4000"]
+            method = config["methods"]["rpbit_fast_l33_w4000"]
             for key, value in change.items():
                 if value is None:
                     del method[key]
@@ -844,8 +844,8 @@ class A5ConfigTests(unittest.TestCase):
                 with self.assertRaises(ValueError, msg=str(change)):
                     protocol.load_config(path)
 
-    def test_runner_sends_a5_to_the_cpp_worker(self):
-        import rp_bit_a5_field
+    def test_runner_sends_fast_to_the_cpp_worker(self):
+        import rp_bit_fast_field
         seen, exchange = {}, {}
 
         def collect(task, *, request_builder, is_native, field_exchange):
@@ -854,15 +854,15 @@ class A5ConfigTests(unittest.TestCase):
         with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.config))
         self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.config["methods"]})
-        # Only A5 receives the binary container; SEM-RRT* has no field file and A4 keeps the text exchange.
-        binary = (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
-        self.assertEqual(exchange, {name: binary if name in A5_ARMS else None for name in self.config["methods"]})
+        # Only rp_bit_fast receives the binary container; SEM-RRT* has no field file and the base keeps the text exchange.
+        binary = (rp_bit_fast_field.FILE_NAME, rp_bit_fast_field.build_field_file)
+        self.assertEqual(exchange, {name: binary if name in FAST_ARMS else None for name in self.config["methods"]})
 
     def test_binary_field_holds_the_cells_of_the_text_exchange(self):
         import hashlib
         import struct
         import numpy as np
-        import rp_bit_a5_field
+        import rp_bit_fast_field
         import safe_length_field
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
@@ -874,13 +874,13 @@ class A5ConfigTests(unittest.TestCase):
             np.save(cloud, np.column_stack((x, y, z))[keep], allow_pickle=False)
             terrain.write_text("test fixture: only hashed\n", encoding="ascii")
             text = safe_length_field.build_field_file(cloud, terrain, bounds, folder / "planner_sem_field.txt")
-            target = folder / rp_bit_a5_field.FILE_NAME
-            binary = rp_bit_a5_field.build_field_file(cloud, terrain, bounds, target)
+            target = folder / rp_bit_fast_field.FILE_NAME
+            binary = rp_bit_fast_field.build_field_file(cloud, terrain, bounds, target)
             for key in ("version", "cloud_sha256", "map_sha256", "builder_source_sha256", "supported_cells",
                         "observed_cells", "input_points", "shape_yx"):
                 self.assertEqual(binary[key], text[key], key)
             data = target.read_bytes()
-            self.assertEqual((binary["field_sha256"], data[:8]), (hashlib.sha256(data).hexdigest(), rp_bit_a5_field.MAGIC))
+            self.assertEqual((binary["field_sha256"], data[:8]), (hashlib.sha256(data).hexdigest(), rp_bit_fast_field.MAGIC))
             lines = (folder / "planner_sem_field.txt").read_text(encoding="ascii").split("\n")
             nx, ny, *grid = struct.unpack_from("<2i5d", data, 8)
             self.assertEqual([nx, ny, *grid], [float(value) for value in lines[1].split()])
@@ -893,87 +893,87 @@ class A5ConfigTests(unittest.TestCase):
             self.assertTrue(np.array_equal(risk.view(np.uint64), np.ascontiguousarray(cells[:, 1]).view(np.uint64)))
             self.assertTrue(len(set(risk.tolist())) > 100)
             with self.assertRaises(FileExistsError):
-                rp_bit_a5_field.build_field_file(cloud, terrain, bounds, target)
+                rp_bit_fast_field.build_field_file(cloud, terrain, bounds, target)
 
     def test_scorer_restates_the_batch_schedule(self):
-        from rp_bit_validation import a5_next_batch
+        from rp_bit_validation import fast_next_batch
 
         def sizes(options):
             out, stale, drawn = [], 0, options["batch_min"]
             while True:
                 out.append(drawn)
-                following = a5_next_batch(stale, drawn, options)
+                following = fast_next_batch(stale, drawn, options)
                 stale += drawn
                 if stale >= options["window_samples"]:
                     return out
                 drawn = following
-        primary = self.config["methods"]["a5_rpbit_l33_w4000"]
+        primary = self.config["methods"]["rpbit_fast_l33_w4000"]
         self.assertEqual(sizes(primary), [500, 500, 1000, 2000])
-        self.assertEqual(sizes(self.config["methods"]["a5_rpbit_l33_w1000"]), [500, 500])
+        self.assertEqual(sizes(self.config["methods"]["rpbit_fast_l33_w1000"]), [500, 500])
         self.assertEqual(sizes(dict(primary, batch_growth=False, batch_min=200)), [200] * 20)
 
 
-class A5KaggleConfigTests(unittest.TestCase):
-    """A5 held-out on Kaggle: four dev arms unchanged, 20 s cap, one timed lane, fresh seeds, validation on 4 cores."""
-    ARMS = ["sem_native", "a4_rpbit_l33_m20", "a5_rpbit_l33_w4000", "a5_rpbit_l33_w4000_eager"]
+class FastKaggleConfigTests(unittest.TestCase):
+    """RP-BIT* held-out on Kaggle: four dev arms unchanged, 20 s cap, one timed lane, fresh seeds, validation on 4 cores."""
+    ARMS = ["sem_native", "rpbit_base_l33_m20", "rpbit_fast_l33_w4000", "rpbit_fast_l33_w4000_eager"]
 
     def setUp(self):
-        self.config = protocol.load_config(protocol.A5_KAGGLE_CONFIG)
+        self.config = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)
 
     def test_dev_arms_budget_and_fresh_seeds(self):
-        dev = protocol.load_config(protocol.A5_DEV_CONFIG)
+        dev = protocol.load_config(protocol.FAST_DEV_CONFIG)
         self.assertEqual(self.config["methods"], {name: dev["methods"][name] for name in self.ARMS})
         for key in ("protocol_id", "schema_version", "safety"):
             self.assertEqual(self.config[key], dev[key], key)
-        contrasts = [["a5_rpbit_l33_w4000", "a4_rpbit_l33_m20"], ["a5_rpbit_l33_w4000", "a5_rpbit_l33_w4000_eager"],
-                     ["a5_rpbit_l33_w4000_eager", "a4_rpbit_l33_m20"]]
+        contrasts = [["rpbit_fast_l33_w4000", "rpbit_base_l33_m20"], ["rpbit_fast_l33_w4000", "rpbit_fast_l33_w4000_eager"],
+                     ["rpbit_fast_l33_w4000_eager", "rpbit_base_l33_m20"]]
         self.assertEqual(self.config["analysis"], dict(dev["analysis"], contrasts=contrasts))
         self.assertEqual(self.config["execution"], protocol.load_config(protocol.PUTN_KAGGLE_CONFIG)["execution"])
         phases = self.config["phases"]
-        self.assertEqual(list(phases), ["smoke_a5_kaggle", "gate_a5_kaggle", "heldout_a5_kaggle"])
+        self.assertEqual(list(phases), ["smoke_fast_kaggle", "gate_fast_kaggle", "heldout_fast_kaggle"])
         for name, phase in phases.items():
-            self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, "a5_rpbit_l33_w4000"), name)
+            self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, "rpbit_fast_l33_w4000"), name)
         without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
-        self.assertEqual(without(phases["smoke_a5_kaggle"]), without(dev["phases"]["smoke_a5"]))
-        gate, held = phases["gate_a5_kaggle"], phases["heldout_a5_kaggle"]
+        self.assertEqual(without(phases["smoke_fast_kaggle"]), without(dev["phases"]["smoke_fast"]))
+        gate, held = phases["gate_fast_kaggle"], phases["heldout_fast_kaggle"]
         self.assertEqual((gate["maps"], gate["map_seeds"], gate["planner_seeds"], gate["planning_budget_s"]),
                          ("generate", [51001], [516001], 20.))
         self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(111001, 111011)) | set(range(1116001, 1116006)))
         self.assertEqual([len(protocol.inventory(self.config, name)) for name in phases], [28, 20, 1000])
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
-                if (path, name) != (protocol.A5_KAGGLE_CONFIG, "heldout_a5_kaggle"):
+                if (path, name) != (protocol.FAST_KAGGLE_CONFIG, "heldout_fast_kaggle"):
                     self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
 
     def test_held_out_needs_the_flag(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(SystemExit, "held-out requires"):
-                runner.run(Path(folder) / "out", "heldout_a5_kaggle", "missing", "missing", config_path=protocol.A5_KAGGLE_CONFIG)
+                runner.run(Path(folder) / "out", "heldout_fast_kaggle", "missing", "missing", config_path=protocol.FAST_KAGGLE_CONFIG)
             self.assertFalse((Path(folder) / "out").exists())
 
 
-class A5VerdictTests(unittest.TestCase):
-    """tools/analyze_rp_bit_a5.py applies the registered thresholds of the A5 plan to the verdicts and the report."""
-    ARMS = ("sem_native", "a4_rpbit_l33_m20", "a5_rpbit_l33_w4000")
+class FastVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_fast.py applies the registered thresholds of its plan to the verdicts and the report."""
+    ARMS = ("sem_native", "rpbit_base_l33_m20", "rpbit_fast_l33_w4000")
 
     def setUp(self):
-        import analyze_rp_bit_a5
-        self.tool = analyze_rp_bit_a5
+        import analyze_rp_bit_fast
+        self.tool = analyze_rp_bit_fast
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
 
-    def verdict(self, sem, a5, *, unsafe=(), sem_unsafe=(), strict=True, upper=1e-3, checks=True, sources=None):
-        """Slot i: SEM-RRT* takes sem[i] s and A5 a5[i] s; A5 (SEM-RRT*) is unsafe in the slots of `unsafe`
+    def verdict(self, sem, rpbit, *, unsafe=(), sem_unsafe=(), strict=True, upper=1e-3, checks=True, sources=None):
+        """Slot i: SEM-RRT* takes sem[i] s and RP-BIT* rpbit[i] s; RP-BIT* (SEM-RRT*) is unsafe in the slots of `unsafe`
         (`sem_unsafe`). Slot 0 is the only slot of its family."""
         phase = Path(self.folder.name) / f"phase{len(list(Path(self.folder.name).iterdir()))}"
         phase.mkdir()
-        config = protocol.load_config(protocol.A5_KAGGLE_CONFIG)
-        config["phases"] = dict(p=dict(config["phases"]["gate_a5_kaggle"], methods=list(self.ARMS)))
+        config = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)
+        config["phases"] = dict(p=dict(config["phases"]["gate_fast_kaggle"], methods=list(self.ARMS)))
         entries, fast, full = [], [], []
-        for slot, times in enumerate(zip(sem, [1.] * len(sem), a5)):
+        for slot, times in enumerate(zip(sem, [1.] * len(sem), rpbit)):
             for method, time in zip(self.ARMS, times):
                 trial = f"m{slot}__s1__{method}"
                 entries.append(dict(trial_id=trial, map_id=f"m{slot}", family="flat" if slot == 0 else "ridge_pass",
@@ -1005,7 +1005,7 @@ class A5VerdictTests(unittest.TestCase):
         self.assertTrue(all(passed.values()) and out["all_pass"], passed)
         self.assertEqual(out["criteria"]["3_speed_vs_sem"]["ratio_of_means"], 5.)
         self.assertFalse(self.verdict([5.] * 10, [1.000001] * 10)[0]["3_speed_vs_sem"])
-        self.assertFalse(self.verdict([5.] * 10, [1.] * 10, upper=1.0001e-3)[0]["2b_j30_vs_a4"])
+        self.assertFalse(self.verdict([5.] * 10, [1.] * 10, upper=1.0001e-3)[0]["2b_j30_vs_base"])
         self.assertFalse(self.verdict([5.] * 10, [1.] * 10, checks=False)[0]["2a_ten_checks_vs_sem"])
         # Before-solve time is reported beside the solve time only: (5 + .3) / (1 + .3).
         self.assertAlmostEqual(out["methods"][self.ARMS[2]]["speed_vs_sem"]["with_before_solve"]["ratio_of_means"], 5.3 / 1.3)
@@ -1018,7 +1018,7 @@ class A5VerdictTests(unittest.TestCase):
 
     def test_correctness_needs_strict_validation_not_every_slot_safe(self):
         self.assertFalse(self.verdict([5.] * 10, [1.] * 10, strict=False)[0]["1_correctness"])
-        # An unsafe A5 slot is judged by the PSR checks of 2a, not by criterion 1; speed pairs leave it out.
+        # An unsafe RP-BIT* slot is judged by the PSR checks of 2a, not by criterion 1; speed pairs leave it out.
         passed, out = self.verdict([5.] * 10, [1.] * 10, unsafe=(3,))
         self.assertTrue(passed["1_correctness"])
         self.assertEqual((out["criteria"]["1_correctness"]["primary_safe"], out["criteria"]["3_speed_vs_sem"]["pairs"]), (9, 9))
@@ -1041,73 +1041,73 @@ class A5VerdictTests(unittest.TestCase):
                                                              verdicts="summary.json+summary_full.json")])
 
 
-class A5TenSecondConfigTests(unittest.TestCase):
-    """A5 against SEM-RRT* only on Kaggle: the two arms of the 20 s held-out unchanged, 10 s cap, fresh seeds."""
-    ARMS = ["sem_native", "a5_rpbit_l33_w4000"]
-    PATH = ROOT / "configs/a4_rpbitstar_v1_a5_10s_kaggle.json"
+class FastTenSecondConfigTests(unittest.TestCase):
+    """RP-BIT* against SEM-RRT* only on Kaggle: the two arms of the 20 s held-out unchanged, 10 s cap, fresh seeds."""
+    ARMS = ["sem_native", "rpbit_fast_l33_w4000"]
+    PATH = ROOT / "configs/rpbitstar_v1_fast_10s_kaggle.json"
 
     def setUp(self):
         self.config = protocol.load_config(self.PATH)
 
     def test_arms_budget_and_fresh_seeds(self):
-        earlier = protocol.load_config(protocol.A5_KAGGLE_CONFIG)
+        earlier = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)
         self.assertEqual(self.config["methods"], {name: earlier["methods"][name] for name in self.ARMS})
         for key in ("protocol_id", "schema_version", "safety", "execution"):
             self.assertEqual(self.config[key], earlier[key], key)
-        # No contrast: A4 and the C1 + C2 arm are not run; the anytime checkpoints stop at the 10 s cap.
+        # No contrast: the base and the C1 + C2 arm are not run; the anytime checkpoints stop at the 10 s cap.
         analysis_10s = {key: value for key, value in earlier["analysis"].items() if key != "contrasts"}
         self.assertEqual(self.config["analysis"], dict(analysis_10s, checkpoints_s=[.1, .25, .5, 1., 2., 5., 10.]))
         phases = self.config["phases"]
-        self.assertEqual(list(phases), ["smoke_a5_10s", "gate_a5_10s", "heldout_a5_10s"])
+        self.assertEqual(list(phases), ["smoke_fast_10s", "gate_fast_10s", "heldout_fast_10s"])
         for name, phase in phases.items():
-            self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, "a5_rpbit_l33_w4000"), name)
+            self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, "rpbit_fast_l33_w4000"), name)
         without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
-        self.assertEqual(without(phases["smoke_a5_10s"]), without(earlier["phases"]["smoke_a5_kaggle"]))
-        gate, held = phases["gate_a5_10s"], phases["heldout_a5_10s"]
+        self.assertEqual(without(phases["smoke_fast_10s"]), without(earlier["phases"]["smoke_fast_kaggle"]))
+        gate, held = phases["gate_fast_10s"], phases["heldout_fast_10s"]
         self.assertEqual((gate["maps"], gate["map_seeds"], gate["planner_seeds"], gate["planning_budget_s"]),
                          ("generate", [51001], [516001], 10.))
         self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 10.))
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(121001, 121011)) | set(range(1216001, 1216006)))
         self.assertEqual([len(protocol.inventory(self.config, name)) for name in phases], [14, 10, 500])
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
-                if (path, name) != (self.PATH, "heldout_a5_10s"):
+                if (path, name) != (self.PATH, "heldout_fast_10s"):
                     self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
 
     def test_held_out_needs_the_flag(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(SystemExit, "held-out requires"):
-                runner.run(Path(folder) / "out", "heldout_a5_10s", "missing", "missing", config_path=self.PATH)
+                runner.run(Path(folder) / "out", "heldout_fast_10s", "missing", "missing", config_path=self.PATH)
             self.assertFalse((Path(folder) / "out").exists())
 
 
-class A5SemVerdictTests(unittest.TestCase):
-    """tools/analyze_rp_bit_a5_sem.py: criteria 1, 2a and 3 of the A5 plan when only SEM-RRT* runs beside A5."""
-    ARMS = ("sem_native", "a5_rpbit_l33_w4000")
+class FastSemVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_fast_sem.py: criteria 1, 2a and 3 of the plan when only SEM-RRT* runs beside RP-BIT*."""
+    ARMS = ("sem_native", "rpbit_fast_l33_w4000")
 
     def setUp(self):
-        import analyze_rp_bit_a5_sem
-        self.tool = analyze_rp_bit_a5_sem
+        import analyze_rp_bit_fast_sem
+        self.tool = analyze_rp_bit_fast_sem
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
 
-    def verdict(self, sem, a5, *, unsafe=(), strict=True, checks=True, arms=ARMS):
-        """Slot i: SEM-RRT* takes sem[i] s and A5 a5[i] s; A5 is unsafe in the slots of `unsafe`."""
+    def verdict(self, sem, rpbit, *, unsafe=(), strict=True, checks=True, arms=ARMS):
+        """Slot i: SEM-RRT* takes sem[i] s and RP-BIT* rpbit[i] s; RP-BIT* is unsafe in the slots of `unsafe`."""
         phase = Path(self.folder.name) / f"phase{len(list(Path(self.folder.name).iterdir()))}"
         phase.mkdir()
-        config = protocol.load_config(A5TenSecondConfigTests.PATH)
-        config["methods"]["a4_rpbit_l33_m20"] = protocol.load_config(protocol.A5_KAGGLE_CONFIG)["methods"]["a4_rpbit_l33_m20"]
-        config["phases"] = dict(p=dict(config["phases"]["gate_a5_10s"], methods=list(arms)))
-        primary = "a5_rpbit_l33_w4000"
+        config = protocol.load_config(FastTenSecondConfigTests.PATH)
+        config["methods"]["rpbit_base_l33_m20"] = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)["methods"]["rpbit_base_l33_m20"]
+        config["phases"] = dict(p=dict(config["phases"]["gate_fast_10s"], methods=list(arms)))
+        primary = "rpbit_fast_l33_w4000"
         entries, fast, full = [], [], []
-        for slot, (sem_time, a5_time) in enumerate(zip(sem, a5)):
+        for slot, (sem_time, rpbit_time) in enumerate(zip(sem, rpbit)):
             for method in arms:
                 trial = f"m{slot}__s1__{method}"
                 entries.append(dict(trial_id=trial, map_id=f"m{slot}", family="ridge_pass", planner_seed=1, method=method))
                 row = dict(trial_id=trial, success=not (method == primary and slot in unsafe),
-                           solve_time_s=a5_time if method == primary else sem_time if method == arms[0] else 1.,
+                           solve_time_s=rpbit_time if method == primary else sem_time if method == arms[0] else 1.,
                            preprocessing_s=.1, field_build_s=.2, final_j_sem=100., termination_reason="CONVERGED_NO_IMPROVEMENT",
                            full_validation=False)
                 fast.append(row)
@@ -1128,7 +1128,7 @@ class A5SemVerdictTests(unittest.TestCase):
         passed, out = self.verdict([5.] * 10, [1.] * 10)
         self.assertEqual(set(passed), {"1_correctness", "2a_ten_checks_vs_sem", "3_speed_vs_sem"})
         self.assertTrue(all(passed.values()) and out["all_pass"], passed)
-        self.assertIn("2b_j30_vs_a4", out["not_judged"])
+        self.assertIn("2b_j30_vs_base", out["not_judged"])
         self.assertFalse(self.verdict([5.] * 10, [1.000001] * 10)[0]["3_speed_vs_sem"])
         self.assertFalse(self.verdict([6.25] * 8 + [.5] * 2, [1.] * 10)[0]["3_speed_vs_sem"])   # ratio 5.1, 8/10 faster
         self.assertTrue(self.verdict([5.5] * 9 + [.5], [1.] * 10)[0]["3_speed_vs_sem"])        # ratio 5, 9/10 faster
@@ -1136,100 +1136,100 @@ class A5SemVerdictTests(unittest.TestCase):
         self.assertFalse(self.verdict([5.] * 10, [1.] * 10, strict=False)[0]["1_correctness"])
         passed, out = self.verdict([5.] * 10, [1.] * 10, unsafe=(3,))
         self.assertEqual((passed["1_correctness"], out["criteria"]["3_speed_vs_sem"]["pairs"]), (True, 9))
-        self.assertAlmostEqual(out["methods"]["a5_rpbit_l33_w4000"]["speed_vs_sem"]["with_before_solve"]["ratio_of_means"], 5.3 / 1.3)
+        self.assertAlmostEqual(out["methods"]["rpbit_fast_l33_w4000"]["speed_vs_sem"]["with_before_solve"]["ratio_of_means"], 5.3 / 1.3)
         text = self.tool.markdown(out)
         self.assertIn("Cả ba:", text)
-        self.assertIn("không chấm vì pha này không chạy A4", text)
+        self.assertIn("không chấm vì pha này không chạy RP-BIT* base", text)
 
-    def test_only_sem_and_a5(self):
-        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\* and an A5 primary arm"):
-            self.verdict([5.] * 10, [1.] * 10, arms=("sem_native", "a4_rpbit_l33_m20", "a5_rpbit_l33_w4000"))
+    def test_only_sem_and_fast(self):
+        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\* and an rp_bit_fast primary arm"):
+            self.verdict([5.] * 10, [1.] * 10, arms=("sem_native", "rpbit_base_l33_m20", "rpbit_fast_l33_w4000"))
 
 
-class A5AblationConfigTests(unittest.TestCase):
-    """A5 ablation on Kaggle: the 2^4 factorial of C1-C4 beside SEM-RRT*, 20 s cap, fresh seeds; A4 only in the gate."""
-    PATH = ROOT / "configs/a4_rpbitstar_v1_a5_ablation_kaggle.json"
+class FastAblationConfigTests(unittest.TestCase):
+    """RP-BIT* ablation on Kaggle: the 2^4 factorial of C1-C4 beside SEM-RRT*, 20 s cap, fresh seeds; the base only in the gate."""
+    PATH = ROOT / "configs/rpbitstar_v1_fast_ablation_kaggle.json"
 
     def setUp(self):
         self.config = protocol.load_config(self.PATH)
 
     def test_factorial_cells(self):
-        import analyze_rp_bit_a5_ablation as tool
-        earlier = protocol.load_config(protocol.A5_KAGGLE_CONFIG)["methods"]
+        import analyze_rp_bit_fast_ablation as tool
+        earlier = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)["methods"]
         methods = self.config["methods"]
         cell = tool.cells(methods)
-        primary = earlier["a5_rpbit_l33_w4000"]
-        self.assertEqual((cell[tool.FULL], methods[cell[tool.FULL]]), ("a5_rpbit_l33_w4000", primary))
-        self.assertEqual(methods[cell[1, 1, 0, 0]], earlier["a5_rpbit_l33_w4000_eager"])
+        primary = earlier["rpbit_fast_l33_w4000"]
+        self.assertEqual((cell[tool.FULL], methods[cell[tool.FULL]]), ("rpbit_fast_l33_w4000", primary))
+        self.assertEqual(methods[cell[1, 1, 0, 0]], earlier["rpbit_fast_l33_w4000_eager"])
         for bits, name in cell.items():
             spec = methods[name]
             self.assertEqual(spec, dict(primary, batch_min=500 if bits[0] else 200, batch_growth=bool(bits[0]),
                                         fast_validity=bool(bits[1]), lazy_refine=bool(bits[2]), seed=bool(bits[3])), name)
-        # Cell 0000 is the A4 batch window: 20 batches of 200 samples, every A5 switch off.
+        # Cell 0000 is the base batch window: 20 batches of 200 samples, every switch off.
         self.assertEqual(4000, methods[cell[tool.NONE]]["window_samples"])
-        self.assertEqual(200 * earlier["a4_rpbit_l33_m20"]["stop_batches"], methods[cell[tool.NONE]]["window_samples"])
-        for name in ("sem_native", "a4_rpbit_l33_m20"):
+        self.assertEqual(200 * earlier["rpbit_base_l33_m20"]["stop_batches"], methods[cell[tool.NONE]]["window_samples"])
+        for name in ("sem_native", "rpbit_base_l33_m20"):
             self.assertEqual(methods[name], earlier[name])
-        self.assertEqual(set(methods), {"sem_native", "a4_rpbit_l33_m20", *cell.values()})
+        self.assertEqual(set(methods), {"sem_native", "rpbit_base_l33_m20", *cell.values()})
 
     def test_phases_budget_and_fresh_seeds(self):
-        earlier = protocol.load_config(protocol.A5_KAGGLE_CONFIG)
+        earlier = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)
         for key in ("protocol_id", "schema_version", "safety", "execution"):
             self.assertEqual(self.config[key], earlier[key], key)
         self.assertEqual(self.config["analysis"], {k: v for k, v in earlier["analysis"].items() if k != "contrasts"})
         phases = self.config["phases"]
-        self.assertEqual(list(phases), ["smoke_a5_abl", "gate_a5_abl", "heldout_a5_abl"])
-        arms = [name for name in self.config["methods"] if name != "a4_rpbit_l33_m20"]
-        self.assertEqual(phases["smoke_a5_abl"]["methods"], arms)
-        self.assertEqual(phases["heldout_a5_abl"]["methods"], arms)
-        self.assertEqual(phases["gate_a5_abl"]["methods"], ["sem_native", "a4_rpbit_l33_m20", *arms[1:]])
-        self.assertEqual({phase["primary_method"] for phase in phases.values()}, {"a5_rpbit_l33_w4000"})
+        self.assertEqual(list(phases), ["smoke_fast_abl", "gate_fast_abl", "heldout_fast_abl"])
+        arms = [name for name in self.config["methods"] if name != "rpbit_base_l33_m20"]
+        self.assertEqual(phases["smoke_fast_abl"]["methods"], arms)
+        self.assertEqual(phases["heldout_fast_abl"]["methods"], arms)
+        self.assertEqual(phases["gate_fast_abl"]["methods"], ["sem_native", "rpbit_base_l33_m20", *arms[1:]])
+        self.assertEqual({phase["primary_method"] for phase in phases.values()}, {"rpbit_fast_l33_w4000"})
         without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
-        self.assertEqual(without(phases["smoke_a5_abl"]), without(earlier["phases"]["smoke_a5_kaggle"]))
-        self.assertEqual(without(phases["gate_a5_abl"]), without(earlier["phases"]["gate_a5_kaggle"]))
-        held = phases["heldout_a5_abl"]
+        self.assertEqual(without(phases["smoke_fast_abl"]), without(earlier["phases"]["smoke_fast_kaggle"]))
+        self.assertEqual(without(phases["gate_fast_abl"]), without(earlier["phases"]["gate_fast_kaggle"]))
+        held = phases["heldout_fast_abl"]
         self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(131001, 131011)) | set(range(1316001, 1316004)))
         self.assertEqual([len(protocol.inventory(self.config, name)) for name in phases], [119, 90, 2550])
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
-                if (path, name) != (self.PATH, "heldout_a5_abl"):
+                if (path, name) != (self.PATH, "heldout_fast_abl"):
                     self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
 
     def test_held_out_needs_the_flag(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(SystemExit, "held-out requires"):
-                runner.run(Path(folder) / "out", "heldout_a5_abl", "missing", "missing", config_path=self.PATH)
+                runner.run(Path(folder) / "out", "heldout_fast_abl", "missing", "missing", config_path=self.PATH)
             self.assertFalse((Path(folder) / "out").exists())
 
 
-class A5AblationAnalysisTests(unittest.TestCase):
-    """tools/analyze_rp_bit_a5_ablation.py: factorial effects, Shapley shares and the final-path identity checks."""
+class FastAblationAnalysisTests(unittest.TestCase):
+    """tools/analyze_rp_bit_fast_ablation.py: factorial effects, Shapley shares and the final-path identity checks."""
     STEP = (-1., -.3, -.01, -.05)  # seconds each mechanism removes on its own
     C1_C3 = .2                      # C3 saves 0.2 s less once C1 is on
 
     def setUp(self):
-        import analyze_rp_bit_a5_ablation
-        self.tool = analyze_rp_bit_a5_ablation
+        import analyze_rp_bit_fast_ablation
+        self.tool = analyze_rp_bit_fast_ablation
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
-        self.config = protocol.load_config(A5AblationConfigTests.PATH)
+        self.config = protocol.load_config(FastAblationConfigTests.PATH)
         self.cell = self.tool.cells(self.config["methods"])
 
     def time(self, bits, slot):
         return 3. + .1 * slot + sum(s * b for s, b in zip(self.STEP, bits)) + self.C1_C3 * bits[0] * bits[2]
 
-    def phase(self, *, maps=4, seeds=2, change=None, with_a4=False, drop=None):
+    def phase(self, *, maps=4, seeds=2, change=None, with_base=False, drop=None):
         """Every slot follows the additive model above; C4 raises J by 0.05%, nothing else changes the path."""
         phase = Path(self.folder.name) / f"phase{len(list(Path(self.folder.name).iterdir()))}"
         phase.mkdir()
-        names = ["sem_native"] + (["a4_rpbit_l33_m20"] if with_a4 else []) + [self.cell[b] for b in self.tool.BITS]
+        names = ["sem_native"] + (["rpbit_base_l33_m20"] if with_base else []) + [self.cell[b] for b in self.tool.BITS]
         names = [n for n in names if n != drop]
         config = copy.deepcopy(self.config)
         config["analysis"]["bootstrap_replicates"] = 2000
-        config["phases"] = dict(p=dict(config["phases"]["gate_a5_abl"], methods=names))
+        config["phases"] = dict(p=dict(config["phases"]["gate_fast_abl"], methods=names))
         bits_of = {name: bits for bits, name in self.cell.items()}
         entries, rows = [], []
         for m in range(maps):
@@ -1276,7 +1276,7 @@ class A5AblationAnalysisTests(unittest.TestCase):
         self.assertEqual(out["reading"]["C1"], dict(reduces_time=True, costs_no_quality=True))
         self.assertEqual((out["usable_slots"], out["cells"]["1111"]["vs_sem"]["faster_pairs"]), (8, 8))
         self.assertEqual(out["identity"]["c2_pairs"], dict(checked=64, skipped=0, differing=[]))
-        self.assertNotIn("cell_0000_vs_a4", out["identity"])
+        self.assertNotIn("cell_0000_vs_base", out["identity"])
         text = self.tool.markdown(out)
         self.assertIn("| C3 × C4 |", text)
         self.assertIn("| 0000 |", text)
@@ -1285,93 +1285,93 @@ class A5AblationAnalysisTests(unittest.TestCase):
         cell = self.cell
         change = {f"m0__s1__{cell[1, 1, 0, 1]}": dict(final_length_xy_m=29.5),
                   f"m1__s2__{cell[0, 1, 1, 0]}": dict(termination_reason="TIME_BUDGET"),
-                  "m2__s1__a4_rpbit_l33_m20": dict(final_pri=1.5)}
-        checks = self.tool.identity_checks(self.phase(change=change, with_a4=True))
+                  "m2__s1__rpbit_base_l33_m20": dict(final_pri=1.5)}
+        checks = self.tool.identity_checks(self.phase(change=change, with_base=True))
         self.assertEqual(checks["c2_pairs"]["differing"], [f"m0__s1: {cell[1, 0, 0, 1]} vs {cell[1, 1, 0, 1]}"])
         self.assertEqual((checks["c2_pairs"]["checked"], checks["c2_pairs"]["skipped"]), (63, 1))
-        self.assertEqual(checks["cell_0000_vs_a4"]["differing"], [f"m2__s1: {cell[0, 0, 0, 0]} vs a4_rpbit_l33_m20"])
+        self.assertEqual(checks["cell_0000_vs_base"]["differing"], [f"m2__s1: {cell[0, 0, 0, 0]} vs rpbit_base_l33_m20"])
         self.assertEqual(checks["basis"], "verdict final-path fields")
 
     def test_refuses_anything_but_the_factorial(self):
         with self.assertRaisesRegex(ValueError, "all 16 cells"):
-            self.build(self.phase(drop="a5_abl_0110"))
+            self.build(self.phase(drop="rpbit_abl_0110"))
         changed = copy.deepcopy(self.config["methods"])
-        changed["a5_abl_1000"]["batch_min"] = 200
-        with self.assertRaisesRegex(ValueError, "not the registered A5 factorial"):
+        changed["rpbit_abl_1000"]["batch_min"] = 200
+        with self.assertRaisesRegex(ValueError, "not the registered RP-BIT\\* factorial"):
             self.tool.cells(changed)
 
 
-class A5PutnConfigTests(unittest.TestCase):
-    """A5 against SEM-RRT* and PUTN on Kaggle: arms of the earlier held-outs unchanged, 20 s cap, fresh seeds."""
-    PRIMARY = "a5_rpbit_l33_w4000"
+class FastPutnConfigTests(unittest.TestCase):
+    """RP-BIT* against SEM-RRT* and PUTN on Kaggle: arms of the earlier held-outs unchanged, 20 s cap, fresh seeds."""
+    PRIMARY = "rpbit_fast_l33_w4000"
     ARMS = ["sem_native", PRIMARY, "putn_slope35", "putn_source"]
-    PATH = ROOT / "configs/a4_rpbitstar_v1_a5_putn_kaggle.json"
+    PATH = ROOT / "configs/rpbitstar_v1_fast_putn_kaggle.json"
 
     def setUp(self):
         self.config = protocol.load_config(self.PATH)
 
     def test_arms_budget_and_fresh_seeds(self):
-        a5, putn = protocol.load_config(protocol.A5_KAGGLE_CONFIG), protocol.load_config(protocol.PUTN_KAGGLE_CONFIG)
-        self.assertEqual(self.config["methods"], {name: (a5 if name in a5["methods"] else putn)["methods"][name]
+        rpbit, putn = protocol.load_config(protocol.FAST_KAGGLE_CONFIG), protocol.load_config(protocol.PUTN_KAGGLE_CONFIG)
+        self.assertEqual(self.config["methods"], {name: (rpbit if name in rpbit["methods"] else putn)["methods"][name]
                                                   for name in self.ARMS})
-        self.assertEqual(a5["methods"]["sem_native"], putn["methods"]["sem_native"])
+        self.assertEqual(rpbit["methods"]["sem_native"], putn["methods"]["sem_native"])
         for key in ("protocol_id", "schema_version", "safety", "execution"):
-            self.assertEqual(self.config[key], a5[key], key)
+            self.assertEqual(self.config[key], rpbit[key], key)
         contrasts = [[self.PRIMARY, "putn_slope35"], [self.PRIMARY, "putn_source"], ["putn_slope35", "putn_source"]]
-        self.assertEqual(self.config["analysis"], dict(a5["analysis"], contrasts=contrasts))
+        self.assertEqual(self.config["analysis"], dict(rpbit["analysis"], contrasts=contrasts))
         phases = self.config["phases"]
-        self.assertEqual(list(phases), ["smoke_a5_putn", "gate_a5_putn", "heldout_a5_putn"])
+        self.assertEqual(list(phases), ["smoke_fast_putn", "gate_fast_putn", "heldout_fast_putn"])
         for name, phase in phases.items():
             self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, self.PRIMARY), name)
         without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
-        self.assertEqual(without(phases["smoke_a5_putn"]), without(a5["phases"]["smoke_a5_kaggle"]))
-        gate, held = phases["gate_a5_putn"], phases["heldout_a5_putn"]
+        self.assertEqual(without(phases["smoke_fast_putn"]), without(rpbit["phases"]["smoke_fast_kaggle"]))
+        gate, held = phases["gate_fast_putn"], phases["heldout_fast_putn"]
         self.assertEqual((gate["maps"], gate["map_seeds"], gate["planner_seeds"], gate["planning_budget_s"]),
                          ("generate", [51001], [516001], 20.))
         self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(141001, 141011)) | set(range(1416001, 1416006)))
         self.assertEqual([len(protocol.inventory(self.config, name)) for name in phases], [28, 20, 1000])
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
-                if (path, name) != (self.PATH, "heldout_a5_putn"):
+                if (path, name) != (self.PATH, "heldout_fast_putn"):
                     self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
 
     def test_held_out_needs_the_flag(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(SystemExit, "held-out requires"):
-                runner.run(Path(folder) / "out", "heldout_a5_putn", "missing", "missing", config_path=self.PATH)
+                runner.run(Path(folder) / "out", "heldout_fast_putn", "missing", "missing", config_path=self.PATH)
             self.assertFalse((Path(folder) / "out").exists())
 
 
-class A5PutnVerdictTests(unittest.TestCase):
-    """tools/analyze_rp_bit_a5_putn.py: criteria 1, 2a and 3 against SEM-RRT*, the ten checks against each PUTN arm."""
-    PRIMARY = A5PutnConfigTests.PRIMARY
+class FastPutnVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_fast_putn.py: criteria 1, 2a and 3 against SEM-RRT*, the ten checks against each PUTN arm."""
+    PRIMARY = FastPutnConfigTests.PRIMARY
     PUTN = ("putn_slope35", "putn_source")
 
     def setUp(self):
-        import analyze_rp_bit_a5_putn
-        self.tool = analyze_rp_bit_a5_putn
+        import analyze_rp_bit_fast_putn
+        self.tool = analyze_rp_bit_fast_putn
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
 
-    def verdict(self, sem, a5, *, putn_unsafe=(), strict=True, checks=True, arms=None, contrasts=PUTN):
-        """Slot i: SEM-RRT* takes sem[i] s, A5 a5[i] s and PUTN 20 s; putn_source is unsafe in the slots of putn_unsafe."""
+    def verdict(self, sem, rpbit, *, putn_unsafe=(), strict=True, checks=True, arms=None, contrasts=PUTN):
+        """Slot i: SEM-RRT* takes sem[i] s, RP-BIT* rpbit[i] s and PUTN 20 s; putn_source is unsafe in the slots of putn_unsafe."""
         arms = arms or ("sem_native", self.PRIMARY, *self.PUTN)
         phase = Path(self.folder.name) / f"phase{len(list(Path(self.folder.name).iterdir()))}"
         phase.mkdir()
-        config = protocol.load_config(A5PutnConfigTests.PATH)
-        config["methods"]["a4_rpbit_l33_m20"] = protocol.load_config(protocol.A5_KAGGLE_CONFIG)["methods"]["a4_rpbit_l33_m20"]
-        config["phases"] = dict(p=dict(config["phases"]["gate_a5_putn"], methods=list(arms)))
+        config = protocol.load_config(FastPutnConfigTests.PATH)
+        config["methods"]["rpbit_base_l33_m20"] = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)["methods"]["rpbit_base_l33_m20"]
+        config["phases"] = dict(p=dict(config["phases"]["gate_fast_putn"], methods=list(arms)))
         entries, fast, full = [], [], []
-        for slot, (sem_time, a5_time) in enumerate(zip(sem, a5)):
+        for slot, (sem_time, rpbit_time) in enumerate(zip(sem, rpbit)):
             for method in arms:
                 trial = f"m{slot}__s1__{method}"
                 entries.append(dict(trial_id=trial, map_id=f"m{slot}", family="ridge_pass" if slot % 2 else "narrow_passage",
                                     planner_seed=1, method=method))
                 row = dict(trial_id=trial, success=not (method == "putn_source" and slot in putn_unsafe),
-                           solve_time_s={"sem_native": sem_time, self.PRIMARY: a5_time}.get(method, 20.),
+                           solve_time_s={"sem_native": sem_time, self.PRIMARY: rpbit_time}.get(method, 20.),
                            preprocessing_s=.1, field_build_s=.2, final_j_sem=100., full_validation=False,
                            termination_reason="TIME_BUDGET" if method.startswith("putn") else "CONVERGED_NO_IMPROVEMENT")
                 fast.append(row)
@@ -1400,7 +1400,7 @@ class A5PutnVerdictTests(unittest.TestCase):
         passed, out = self.verdict([5.] * 10, [1.] * 10)
         self.assertEqual(set(passed), {"1_correctness", "2a_ten_checks_vs_sem", "3_speed_vs_sem"})
         self.assertTrue(all(passed.values()) and out["all_pass"], passed)
-        self.assertIn("2b_j30_vs_a4", out["not_judged"])
+        self.assertIn("2b_j30_vs_base", out["not_judged"])
         self.assertFalse(self.verdict([5.] * 10, [1.000001] * 10)[0]["3_speed_vs_sem"])
         self.assertTrue(self.verdict([5.5] * 9 + [.5], [1.] * 10)[0]["3_speed_vs_sem"])        # ratio 5, 9/10 faster
         self.assertFalse(self.verdict([5.] * 10, [1.] * 10, checks=False)[0]["2a_ten_checks_vs_sem"])
@@ -1408,7 +1408,7 @@ class A5PutnVerdictTests(unittest.TestCase):
 
     def test_ten_checks_against_each_putn_arm_are_reported_not_judged(self):
         passed, out = self.verdict([5.] * 10, [1.] * 10, putn_unsafe=(2, 3))
-        self.assertTrue(out["all_pass"])          # PUTN failures and failed PUTN checks do not enter the A5 verdict
+        self.assertTrue(out["all_pass"])          # PUTN failures and failed PUTN checks do not enter the RP-BIT* verdict
         self.assertEqual(set(out["vs_putn"]), set(self.PUTN))
         source = out["vs_putn"]["putn_source"]
         self.assertEqual((source["passed"], source["safe_pairs"], source["apl_relative_upper95"]), (8, 8, .08))
@@ -1423,24 +1423,24 @@ class A5PutnVerdictTests(unittest.TestCase):
             self.assertIn(line, text)
 
     def test_refuses_other_arms_or_a_missing_contrast(self):
-        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\*, an A5 primary arm and PUTN arms"):
+        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\*, an rp_bit_fast primary arm and PUTN arms"):
             self.verdict([5.] * 4, [1.] * 4, arms=("sem_native", self.PRIMARY))
-        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\*, an A5 primary arm and PUTN arms"):
-            self.verdict([5.] * 4, [1.] * 4, arms=("sem_native", "a4_rpbit_l33_m20", self.PRIMARY, "putn_source"))
-        with self.assertRaisesRegex(ValueError, "no registered contrast a5_rpbit_l33_w4000 - putn_source"):
+        with self.assertRaisesRegex(ValueError, "exactly SEM-RRT\\*, an rp_bit_fast primary arm and PUTN arms"):
+            self.verdict([5.] * 4, [1.] * 4, arms=("sem_native", "rpbit_base_l33_m20", self.PRIMARY, "putn_source"))
+        with self.assertRaisesRegex(ValueError, "no registered contrast rpbit_fast_l33_w4000 - putn_source"):
             self.verdict([5.] * 4, [1.] * 4, contrasts=("putn_slope35",))
 
 
 class LatticeConfigTests(unittest.TestCase):
     """Lattice + rpRefine baseline beside RP-BIT* and SEM-RRT*: dev on seen maps, Kaggle held-out on fresh seeds."""
-    PRIMARY = "a5_rpbit_l33_w4000"
+    PRIMARY = "rpbit_fast_l33_w4000"
     ARMS = ["sem_native", PRIMARY, "lattice_c4_l33", "lattice_safe_l33"]
-    DEV = ROOT / "configs/a4_rpbitstar_v1_lattice_dev.json"
-    KAGGLE = ROOT / "configs/a4_rpbitstar_v1_lattice_kaggle.json"
+    DEV = ROOT / "configs/rpbitstar_v1_lattice_dev.json"
+    KAGGLE = ROOT / "configs/rpbitstar_v1_lattice_kaggle.json"
 
     def setUp(self):
         self.dev, self.kaggle = protocol.load_config(self.DEV), protocol.load_config(self.KAGGLE)
-        self.a5 = protocol.load_config(protocol.A5_KAGGLE_CONFIG)
+        self.rpbit = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)
 
     def test_arms_and_phases(self):
         contrasts = [[self.PRIMARY, "lattice_c4_l33"], [self.PRIMARY, "lattice_safe_l33"], ["lattice_safe_l33", "lattice_c4_l33"]]
@@ -1448,15 +1448,15 @@ class LatticeConfigTests(unittest.TestCase):
             methods = config["methods"]
             self.assertEqual(list(methods), self.ARMS)
             for name in ("sem_native", self.PRIMARY):
-                self.assertEqual(methods[name], self.a5["methods"][name], name)
+                self.assertEqual(methods[name], self.rpbit["methods"][name], name)
             # Same lambda as RP-BIT*; the two variants differ only in the step check.
             self.assertEqual(methods["lattice_c4_l33"],
                              dict(kind=protocol.LATTICE, variant="c4", **{"lambda": methods[self.PRIMARY]["lambda"]}))
             self.assertEqual(methods["lattice_safe_l33"], dict(methods["lattice_c4_l33"], variant="safe"))
-            self.assertEqual(config["analysis"], dict(self.a5["analysis"], contrasts=contrasts))
+            self.assertEqual(config["analysis"], dict(self.rpbit["analysis"], contrasts=contrasts))
             for name, phase in config["phases"].items():
                 self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, self.PRIMARY), name)
-        self.assertEqual(self.kaggle["execution"], self.a5["execution"])
+        self.assertEqual(self.kaggle["execution"], self.rpbit["execution"])
         dev = self.dev["phases"]["dev_lattice"]
         self.assertEqual((dev["maps"], dev["map_seeds"], dev["planner_seeds"], dev["planning_budget_s"]),
                          ("dev", [41001, 41002, 41003], list(range(416001, 416006)), 20.))
@@ -1464,14 +1464,14 @@ class LatticeConfigTests(unittest.TestCase):
         phases = self.kaggle["phases"]
         self.assertEqual(list(phases), ["smoke_lattice", "gate_lattice", "heldout_lattice"])
         without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
-        self.assertEqual(without(phases["smoke_lattice"]), without(self.a5["phases"]["smoke_a5_kaggle"]))
-        self.assertEqual(without(phases["gate_lattice"]), without(self.a5["phases"]["gate_a5_kaggle"]))
+        self.assertEqual(without(phases["smoke_lattice"]), without(self.rpbit["phases"]["smoke_fast_kaggle"]))
+        self.assertEqual(without(phases["gate_lattice"]), without(self.rpbit["phases"]["gate_fast_kaggle"]))
         held = phases["heldout_lattice"]
         self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(151001, 151011)) | set(range(1516001, 1516006)))
         self.assertEqual([len(protocol.inventory(self.kaggle, name)) for name in phases], [28, 20, 1000])
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
                 if (path, name) != (self.KAGGLE, "heldout_lattice"):
@@ -1483,7 +1483,7 @@ class LatticeConfigTests(unittest.TestCase):
         arguments = dict(field_path=ROOT / "tests/fixtures/planner_field.txt", bridge=ROOT / "tests/fixtures/libbridge.dll",
                          field_metadata=dict(field_sha256="field", cloud_sha256="cloud", builder_source_sha256="builder"))
         entries = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "gate_lattice")[:4]}
-        a5 = protocol.request_for(entries[self.PRIMARY], info, self.kaggle, **arguments)
+        rpbit = protocol.request_for(entries[self.PRIMARY], info, self.kaggle, **arguments)
         for variant in ("c4", "safe"):
             name = f"lattice_{variant}_l33"
             request = protocol.request_for(entries[name], info, self.kaggle, **arguments)
@@ -1493,7 +1493,7 @@ class LatticeConfigTests(unittest.TestCase):
                                             "safe_length", "rp_lattice"})
             self.assertEqual((request["planner_id"], request["variant_id"], request["rp_lattice"]), ("rp_lattice", name, {"variant": variant}))
             for key in ("map_path", "start", "goal", "planning_budget_s", "safe_length", "sem_exposure", "planner_seed", "objective_type"):
-                self.assertEqual(request[key], a5[key], key)
+                self.assertEqual(request[key], rpbit[key], key)
 
     def test_invalid_lattice_methods(self):
         for change in (dict(variant="fast"), dict(variant=None), {"lambda": 33}, {"lambda": -1.}, dict(seed=True)):
@@ -1507,7 +1507,7 @@ class LatticeConfigTests(unittest.TestCase):
                     protocol.load_config(path)
 
     def test_runner_sends_lattice_to_the_cpp_worker_with_the_binary_field(self):
-        import rp_bit_a5_field
+        import rp_bit_fast_field
         seen, exchange = {}, {}
 
         def collect(task, *, request_builder, is_native, field_exchange):
@@ -1516,7 +1516,7 @@ class LatticeConfigTests(unittest.TestCase):
         with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.kaggle))
         self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.ARMS})
-        binary = (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
+        binary = (rp_bit_fast_field.FILE_NAME, rp_bit_fast_field.build_field_file)
         self.assertEqual(exchange, {name: None if name == protocol.NATIVE else binary for name in self.ARMS})
 
     def test_held_out_needs_the_flag(self):
@@ -1585,7 +1585,7 @@ class LatticeVerdictTests(unittest.TestCase):
         phase.mkdir()
         config = protocol.load_config(LatticeConfigTests.KAGGLE)
         config["phases"] = dict(p=dict(config["phases"]["gate_lattice"], methods=list(arms)))
-        config["methods"]["a4_rpbit_l33_m20"] = protocol.load_config(protocol.A5_KAGGLE_CONFIG)["methods"]["a4_rpbit_l33_m20"]
+        config["methods"]["rpbit_base_l33_m20"] = protocol.load_config(protocol.FAST_KAGGLE_CONFIG)["methods"]["rpbit_base_l33_m20"]
         entries, fast, full = [], [], []
         for slot in range(maps):
             for method in arms:
@@ -1636,18 +1636,18 @@ class LatticeVerdictTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "the c4 and safe lattice arms"):
             self.verdict(arms=("sem_native", self.PRIMARY, self.SAFE))
         with self.assertRaisesRegex(ValueError, "the c4 and safe lattice arms"):
-            self.verdict(arms=("sem_native", "a4_rpbit_l33_m20", self.PRIMARY, self.C4, self.SAFE))
+            self.verdict(arms=("sem_native", "rpbit_base_l33_m20", self.PRIMARY, self.C4, self.SAFE))
 
 
 class OmplConfigTests(unittest.TestCase):
     """OMPL baselines on RP-BIT*'s J (raw and + rpRefine) and SEM-RRT* + rpRefine: dev on seen maps, Kaggle on fresh seeds."""
-    PRIMARY = "a5_rpbit_l33_w4000"
+    PRIMARY = "rpbit_fast_l33_w4000"
     PLANNERS = dict(bit="bitstar", abit="abitstar", ait="aitstar", irrt="informed_rrtstar")
     RAW = [f"ompl_{short}_l33" for short in PLANNERS]
     REFINED = [name + "_refine" for name in RAW]
     ARMS = ["sem_native", "sem_refine_l33", PRIMARY, "lattice_safe_l33", *RAW, *REFINED]
-    DEV = ROOT / "configs/a4_rpbitstar_v1_ompl_dev.json"
-    KAGGLE = ROOT / "configs/a4_rpbitstar_v1_ompl_kaggle.json"
+    DEV = ROOT / "configs/rpbitstar_v1_ompl_dev.json"
+    KAGGLE = ROOT / "configs/rpbitstar_v1_ompl_kaggle.json"
 
     def setUp(self):
         self.dev, self.kaggle = protocol.load_config(self.DEV), protocol.load_config(self.KAGGLE)
@@ -1687,7 +1687,7 @@ class OmplConfigTests(unittest.TestCase):
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(161001, 161011)) | set(range(1616001, 1616004)))
         self.assertEqual([len(protocol.inventory(self.kaggle, name)) for name in phases], [84, 60, 1800])
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
                 if (path, name) != (self.KAGGLE, "heldout_ompl"):
@@ -1708,7 +1708,7 @@ class OmplConfigTests(unittest.TestCase):
         arguments = dict(field_path=ROOT / "tests/fixtures/planner_field.txt", bridge=ROOT / "tests/fixtures/libbridge.dll",
                          field_metadata=dict(field_sha256="field", cloud_sha256="cloud", builder_source_sha256="builder"))
         entries = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "gate_ompl")[:12]}
-        a5 = protocol.request_for(entries[self.PRIMARY], info, self.kaggle, **arguments)
+        rpbit = protocol.request_for(entries[self.PRIMARY], info, self.kaggle, **arguments)
         for name in (*self.RAW, *self.REFINED):
             request, method = protocol.request_for(entries[name], info, self.kaggle, **arguments), self.kaggle["methods"][name]
             # Exactly the fields the worker accepts (apps/RpOmplWorker.inc).
@@ -1718,7 +1718,7 @@ class OmplConfigTests(unittest.TestCase):
             self.assertEqual((request["planner_id"], request["variant_id"], request["rp_ompl"]),
                              ("rp_ompl", name, {key: method[key] for key in ("planner", "refine", "window_samples")}))
             for key in ("map_path", "start", "goal", "planning_budget_s", "safe_length", "sem_exposure", "planner_seed", "objective_type"):
-                self.assertEqual(request[key], a5[key], key)
+                self.assertEqual(request[key], rpbit[key], key)
 
     def test_invalid_ompl_methods(self):
         for change in (dict(planner="eitstar"), dict(planner=None), dict(refine=1), dict(refine=None), dict(window_samples=150),
@@ -1734,7 +1734,7 @@ class OmplConfigTests(unittest.TestCase):
                     protocol.load_config(path)
 
     def test_runner_sends_the_baselines_to_the_cpp_worker_with_the_binary_field(self):
-        import rp_bit_a5_field
+        import rp_bit_fast_field
         seen, exchange = {}, {}
 
         def collect(task, *, request_builder, is_native, field_exchange):
@@ -1743,7 +1743,7 @@ class OmplConfigTests(unittest.TestCase):
         with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.kaggle))
         self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.ARMS})
-        binary = (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
+        binary = (rp_bit_fast_field.FILE_NAME, rp_bit_fast_field.build_field_file)
         # The replay arm keeps the text exchange of the factorial.
         self.assertEqual(exchange, {name: None if name in (protocol.NATIVE, "sem_refine_l33") else binary for name in self.ARMS})
 
@@ -1990,21 +1990,21 @@ class OmplVerdictTests(unittest.TestCase):
         self.assertIsNone(self.verdict()["hardware"])
 
 
-class A5PotentialConfigTests(unittest.TestCase):
+class FastPotentialConfigTests(unittest.TestCase):
     """The risk potential turned off on RP-BIT* and on the base configuration: dev on seen maps, Kaggle on fresh seeds."""
-    PRIMARY = "a5_rpbit_l33_w4000"
-    ARMS = ["sem_native", PRIMARY, "a5_rpbit_l33_w4000_noseed", "a5_rpbit_l33_w4000_nopot",
-            "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_nopotential", "a4_rpbit_l33_m20_norefine"]
-    CONTRASTS = [["a5_rpbit_l33_w4000_noseed", "a5_rpbit_l33_w4000_nopot"], [PRIMARY, "a5_rpbit_l33_w4000_nopot"],
-                 ["a4_rpbit_l33_m20", "a4_rpbit_l33_m20_nopotential"], ["a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine"]]
-    DEV = ROOT / "configs/a4_rpbitstar_v1_a5_potential_dev.json"
-    KAGGLE = ROOT / "configs/a4_rpbitstar_v1_a5_potential_kaggle.json"
+    PRIMARY = "rpbit_fast_l33_w4000"
+    ARMS = ["sem_native", PRIMARY, "rpbit_fast_l33_w4000_noseed", "rpbit_fast_l33_w4000_nopot",
+            "rpbit_base_l33_m20", "rpbit_base_l33_m20_nopotential", "rpbit_base_l33_m20_norefine"]
+    CONTRASTS = [["rpbit_fast_l33_w4000_noseed", "rpbit_fast_l33_w4000_nopot"], [PRIMARY, "rpbit_fast_l33_w4000_nopot"],
+                 ["rpbit_base_l33_m20", "rpbit_base_l33_m20_nopotential"], ["rpbit_base_l33_m20", "rpbit_base_l33_m20_norefine"]]
+    DEV = ROOT / "configs/rpbitstar_v1_fast_potential_dev.json"
+    KAGGLE = ROOT / "configs/rpbitstar_v1_fast_potential_kaggle.json"
 
     def setUp(self):
         self.dev, self.kaggle = protocol.load_config(self.DEV), protocol.load_config(self.KAGGLE)
 
     def test_arms_and_phases(self):
-        a5, factorial = protocol.load_config(protocol.A5_DEV_CONFIG), protocol.load_config(protocol.FACTORIAL_DEV_CONFIG)
+        rpbit, factorial = protocol.load_config(protocol.FAST_DEV_CONFIG), protocol.load_config(protocol.FACTORIAL_DEV_CONFIG)
         ompl = protocol.load_config(OmplConfigTests.KAGGLE)
         for config in (self.dev, self.kaggle):
             methods = config["methods"]
@@ -2012,33 +2012,33 @@ class A5PotentialConfigTests(unittest.TestCase):
             # Every existing arm is the arm of its earlier runs, unchanged; the new arm differs from the no-seed arm
             # only in the potential.
             self.assertEqual(methods["sem_native"], ompl["methods"]["sem_native"])
-            for name in (self.PRIMARY, "a5_rpbit_l33_w4000_noseed"):
-                self.assertEqual(methods[name], a5["methods"][name], name)
-            for name in ("a4_rpbit_l33_m20", "a4_rpbit_l33_m20_nopotential", "a4_rpbit_l33_m20_norefine"):
+            for name in (self.PRIMARY, "rpbit_fast_l33_w4000_noseed"):
+                self.assertEqual(methods[name], rpbit["methods"][name], name)
+            for name in ("rpbit_base_l33_m20", "rpbit_base_l33_m20_nopotential", "rpbit_base_l33_m20_norefine"):
                 self.assertEqual(methods[name], factorial["methods"][name], name)
-            self.assertEqual(methods["a5_rpbit_l33_w4000_nopot"], dict(methods["a5_rpbit_l33_w4000_noseed"], potential=False))
+            self.assertEqual(methods["rpbit_fast_l33_w4000_nopot"], dict(methods["rpbit_fast_l33_w4000_noseed"], potential=False))
             self.assertEqual(config["analysis"], dict(ompl["analysis"], contrasts=self.CONTRASTS))
             for name, phase in config["phases"].items():
                 self.assertEqual((phase["methods"], phase["primary_method"]), (self.ARMS, self.PRIMARY), name)
         self.assertEqual(self.kaggle["execution"], ompl["execution"])
-        dev = self.dev["phases"]["dev_a5_pot"]
+        dev = self.dev["phases"]["dev_fast_pot"]
         self.assertEqual((dev["maps"], dev["map_seeds"], dev["planner_seeds"], dev["planning_budget_s"]),
                          ("dev", [41001, 41002, 41003], list(range(416001, 416006)), 20.))
         self.assertEqual([len(protocol.inventory(self.dev, name)) for name in self.dev["phases"]], [49, 525])
         phases = self.kaggle["phases"]
-        self.assertEqual(list(phases), ["smoke_a5_pot", "gate_a5_pot", "heldout_a5_pot"])
+        self.assertEqual(list(phases), ["smoke_fast_pot", "gate_fast_pot", "heldout_fast_pot"])
         without = lambda phase: {key: value for key, value in phase.items() if key != "methods"}
-        self.assertEqual(without(phases["smoke_a5_pot"]), without(ompl["phases"]["smoke_ompl"]))
-        self.assertEqual(without(phases["gate_a5_pot"]), without(ompl["phases"]["gate_ompl"]))
-        held = phases["heldout_a5_pot"]
+        self.assertEqual(without(phases["smoke_fast_pot"]), without(ompl["phases"]["smoke_ompl"]))
+        self.assertEqual(without(phases["gate_fast_pot"]), without(ompl["phases"]["gate_ompl"]))
+        held = phases["heldout_fast_pot"]
         self.assertEqual((held["maps"], held["planning_budget_s"]), ("generate", 20.))
         fresh = set(held["map_seeds"]) | set(held["planner_seeds"])
         self.assertEqual(fresh, set(range(171001, 171011)) | set(range(1716001, 1716004)))
         self.assertEqual([len(protocol.inventory(self.kaggle, name)) for name in phases], [49, 35, 1050])
-        for path in sorted((ROOT / "configs").glob("a4_rpbitstar_v1*.json")):
+        for path in sorted((ROOT / "configs").glob("rpbitstar_v1*.json")):
             config = protocol.load_config(path)
             for name, phase in config["phases"].items():
-                if (path, name) != (self.KAGGLE, "heldout_a5_pot"):
+                if (path, name) != (self.KAGGLE, "heldout_fast_pot"):
                     self.assertFalse(fresh & (set(phase["map_seeds"]) | set(phase["planner_seeds"])), (path.name, name))
 
     def test_only_the_new_arm_requests_the_potential_off(self):
@@ -2046,26 +2046,26 @@ class A5PotentialConfigTests(unittest.TestCase):
                     cloud_sha256="cloud", map_sha256="map", start=[2., 10.], goal=[18., 10.])
         arguments = dict(field_path=ROOT / "tests/fixtures/planner_field.txt", bridge=ROOT / "tests/fixtures/libbridge.dll",
                          field_metadata=dict(field_sha256="field", cloud_sha256="cloud", builder_source_sha256="builder"))
-        entries = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "gate_a5_pot")[:7]}
+        entries = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "gate_fast_pot")[:7]}
         requests = {name: protocol.request_for(entries[name], info, self.kaggle, **arguments) for name in self.ARMS[1:]}
-        self.assertEqual({name: "potential" in request.get("rp_bit_a5", request.get("rp_bit")) for name, request in requests.items()},
-                         {name: name in ("a5_rpbit_l33_w4000_nopot", "a4_rpbit_l33_m20_nopotential") for name in self.ARMS[1:]})
-        self.assertIs(requests["a5_rpbit_l33_w4000_nopot"]["rp_bit_a5"]["potential"], False)
+        self.assertEqual({name: "potential" in request.get("rp_bit_fast", request.get("rp_bit")) for name, request in requests.items()},
+                         {name: name in ("rpbit_fast_l33_w4000_nopot", "rpbit_base_l33_m20_nopotential") for name in self.ARMS[1:]})
+        self.assertIs(requests["rpbit_fast_l33_w4000_nopot"]["rp_bit_fast"]["potential"], False)
 
     def test_the_potential_key_is_only_false_and_only_without_the_seed(self):
         for change in (dict(potential=True), dict(potential=0), dict(seed=True)):
             config = copy.deepcopy(self.dev)
-            config["methods"]["a5_rpbit_l33_w4000_nopot"] = dict(config["methods"]["a5_rpbit_l33_w4000_nopot"], **change)
+            config["methods"]["rpbit_fast_l33_w4000_nopot"] = dict(config["methods"]["rpbit_fast_l33_w4000_nopot"], **change)
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / "config.json"
                 path.write_text(json.dumps(config), encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, "invalid A5 method", msg=str(change)):
+                with self.assertRaisesRegex(ValueError, "invalid rp_bit_fast method", msg=str(change)):
                     protocol.load_config(path)
 
     def test_held_out_needs_the_flag(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(SystemExit, "held-out requires"):
-                runner.run(Path(folder) / "out", "heldout_a5_pot", "missing", "missing", config_path=self.KAGGLE)
+                runner.run(Path(folder) / "out", "heldout_fast_pot", "missing", "missing", config_path=self.KAGGLE)
             self.assertFalse((Path(folder) / "out").exists())
 
 
@@ -2091,12 +2091,12 @@ class ValidationPotentialTests(unittest.TestCase):
         self.assertEqual(self.check(dict(potential=False), True, (0, 0, 0)), bad)
         self.assertEqual(self.check({}, True, (0, 0, 0), termination="INVALID_QUERY"), [])
 
-    def test_a5_records_carry_the_field_only_when_registered(self):
+    def test_fast_records_carry_the_field_only_when_registered(self):
         def errors(options, effective, counters):
-            worker = dict(requested_rp_bit_a5=options, effective_rp_bit_a5=dict(effective, stop_relative_eps=1e-3),
+            worker = dict(requested_rp_bit_fast=options, effective_rp_bit_fast=dict(effective, stop_relative_eps=1e-3),
                           rp_counters=dict(potential_evaluations=counters, box_bound_calls=0, sampler_cell_draws=0,
                                            heuristic_violations=0), termination_reason="TIME_BUDGET", batch_log=[])
-            return self.validation._a5_checks(dict(rp_bit_a5=options), worker, [])
+            return self.validation._fast_checks(dict(rp_bit_fast=options), worker, [])
         options = dict(refine=True, window_samples=4000, batch_min=500, batch_growth=True, fast_validity=True,
                        lazy_refine=True, seed=False)
         self.assertNotIn("potential_switch_inconsistent", errors(options, options, 5))
@@ -2107,16 +2107,16 @@ class ValidationPotentialTests(unittest.TestCase):
         self.assertIn("potential_switch_inconsistent", errors(off, off, 7))
 
 
-class A5PotentialVerdictTests(unittest.TestCase):
-    """tools/analyze_rp_bit_a5_potential.py: the registered H / N / U reading on J30 and J33, the equal-time wording limit."""
-    ARMS = A5PotentialConfigTests.ARMS
+class FastPotentialVerdictTests(unittest.TestCase):
+    """tools/analyze_rp_bit_fast_potential.py: the registered H / N / U reading on J30 and J33, the equal-time wording limit."""
+    ARMS = FastPotentialConfigTests.ARMS
     STRICT = ARMS[1:4]
-    FAST = dict(a5_rpbit_l33_w4000=.5, a5_rpbit_l33_w4000_noseed=.8, a5_rpbit_l33_w4000_nopot=2., a4_rpbit_l33_m20=1.5,
-                a4_rpbit_l33_m20_nopotential=4., a4_rpbit_l33_m20_norefine=1.2, sem_native=3.)
+    FAST = dict(rpbit_fast_l33_w4000=.5, rpbit_fast_l33_w4000_noseed=.8, rpbit_fast_l33_w4000_nopot=2., rpbit_base_l33_m20=1.5,
+                rpbit_base_l33_m20_nopotential=4., rpbit_base_l33_m20_norefine=1.2, sem_native=3.)
 
     def setUp(self):
-        import analyze_rp_bit_a5_potential
-        self.tool = analyze_rp_bit_a5_potential
+        import analyze_rp_bit_fast_potential
+        self.tool = analyze_rp_bit_fast_potential
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
 
@@ -2127,8 +2127,8 @@ class A5PotentialVerdictTests(unittest.TestCase):
         checkpoints = checkpoints or {}
         phase = Path(self.folder.name) / f"campaign{len(list(Path(self.folder.name).iterdir()))}" / "results/p"
         phase.mkdir(parents=True)
-        config = protocol.load_config(A5PotentialConfigTests.KAGGLE)
-        config["phases"] = dict(p=dict(config["phases"]["gate_a5_pot"], methods=list(arms)))
+        config = protocol.load_config(FastPotentialConfigTests.KAGGLE)
+        config["phases"] = dict(p=dict(config["phases"]["gate_fast_pot"], methods=list(arms)))
         entries, fast, full = [], [], []
         for slot in range(maps):
             for method in arms:
@@ -2155,13 +2155,13 @@ class A5PotentialVerdictTests(unittest.TestCase):
         return self.tool.build(phase, report)
 
     def test_the_potential_helps_everywhere(self):
-        out = self.verdict(j30={"a4_rpbit_l33_m20_norefine": 1.003})
+        out = self.verdict(j30={"rpbit_base_l33_m20_norefine": 1.003})
         self.assertTrue(out["criteria"]["1_integrity"]["pass"])
         self.assertEqual(list(out["decision"]), ["K_acc", "K_full", "K_base", "R_base"])
         self.assertEqual({k: out["decision"][k]["outcome"] for k in ("K_acc", "K_full", "K_base")}, dict.fromkeys(("K_acc", "K_full", "K_base"), "H"))
         self.assertEqual(out["claim"], dict(main="potential_shortens_stop_time", base_replicated=True))
         row = out["decision"]["K_acc"]
-        self.assertEqual((row["a"], row["b"]), ("a5_rpbit_l33_w4000_noseed", "a5_rpbit_l33_w4000_nopot"))
+        self.assertEqual((row["a"], row["b"]), ("rpbit_fast_l33_w4000_noseed", "rpbit_fast_l33_w4000_nopot"))
         self.assertAlmostEqual(row["rp_minus_baseline_s"], -1.2)
         self.assertAlmostEqual(row["baseline_over_rp"]["geometric_mean"], 2.5)
         # Without checkpoints the equal-time table has no pairs: it contradicts neither arm.
@@ -2170,28 +2170,28 @@ class A5PotentialVerdictTests(unittest.TestCase):
         self.assertAlmostEqual(out["interaction"]["base_over_acc"], (4. / 1.5) / 2.5)
         self.assertNotIn("outcome", out["described"]["sem_native"])
         text = self.tool.markdown(out)
-        for line in ("**Claim:** `potential_shortens_stop_time`", "| K_acc | `a5_rpbit_l33_w4000_noseed` / `a5_rpbit_l33_w4000_nopot` |",
-                     "**H** | `stops_sooner_and_same_quality_sooner` |", "**R_base** (`a4_rpbit_l33_m20` − `a4_rpbit_l33_m20_norefine`)"):
+        for line in ("**Claim:** `potential_shortens_stop_time`", "| K_acc | `rpbit_fast_l33_w4000_noseed` / `rpbit_fast_l33_w4000_nopot` |",
+                     "**H** | `stops_sooner_and_same_quality_sooner` |", "**R_base** (`rpbit_base_l33_m20` − `rpbit_base_l33_m20_norefine`)"):
             self.assertIn(line, text)
 
     def test_quality_is_judged_on_j33_as_well(self):
         # Same J30, but the no-potential arm is better on J33 by 0.5%: H needs both, so K_acc and K_full become U.
-        out = self.verdict(j33={"a5_rpbit_l33_w4000_nopot": .995})
+        out = self.verdict(j33={"rpbit_fast_l33_w4000_nopot": .995})
         self.assertEqual([out["decision"][k]["outcome"] for k in ("K_acc", "K_full", "K_base")], ["U", "U", "H"])
         self.assertEqual(out["claim"], dict(main="no_potential_claim", base_replicated=True))
         # Better on J33 only, by RP-Refine: not enough to say it lowers J.
-        out = self.verdict(j33={"a4_rpbit_l33_m20_norefine": 1.003})
+        out = self.verdict(j33={"rpbit_base_l33_m20_norefine": 1.003})
         self.assertFalse(out["decision"]["R_base"]["refine_lowers_j"])
 
     def test_n_is_stated_only_where_the_equal_time_table_agrees(self):
-        quick = dict(a5_rpbit_l33_w4000_nopot=.3)
+        quick = dict(rpbit_fast_l33_w4000_nopot=.3)
         out = self.verdict(seconds=quick)
         self.assertEqual([out["decision"][k]["outcome"] for k in ("K_acc", "K_full")], ["N", "N"])
         self.assertEqual(out["decision"]["K_acc"]["wording"], "n_stated")
         self.assertEqual(out["claim"]["main"], "potential_not_needed_in_a_configuration")
         # The arm without the potential stops sooner, but at 1 s the arm with it is 0.5% better: N is not stated.
-        early = {"a5_rpbit_l33_w4000_noseed": {.25: 1.01, 1.: 1.}, self.ARMS[1]: {.25: 1.01, 1.: 1.},
-                 "a5_rpbit_l33_w4000_nopot": {.25: 1.01, 1.: 1.005}}
+        early = {"rpbit_fast_l33_w4000_noseed": {.25: 1.01, 1.: 1.}, self.ARMS[1]: {.25: 1.01, 1.: 1.},
+                 "rpbit_fast_l33_w4000_nopot": {.25: 1.01, 1.: 1.005}}
         out = self.verdict(seconds=quick, checkpoints=early)
         row = out["decision"]["K_acc"]
         self.assertEqual((row["outcome"], row["wording"]), ("N", "n_not_stated_equal_time_disagrees"))
@@ -2199,18 +2199,18 @@ class A5PotentialVerdictTests(unittest.TestCase):
         self.assertAlmostEqual(row["equal_time"]["table"][2]["d30"], 1 / 1.005 - 1)
         self.assertEqual(out["claim"]["main"], "no_potential_claim")
         # A path that only one arm has by T counts against "same quality sooner" for the other.
-        late = {"a5_rpbit_l33_w4000_noseed": {1.: 1.}, "a5_rpbit_l33_w4000_nopot": {.5: 1., 1.: 1.}}
+        late = {"rpbit_fast_l33_w4000_noseed": {1.: 1.}, "rpbit_fast_l33_w4000_nopot": {.5: 1., 1.: 1.}}
         out = self.verdict(checkpoints=late)
         row = out["decision"]["K_acc"]
         self.assertEqual((row["outcome"], row["wording"]), ("H", "stops_sooner_only"))
         self.assertEqual((row["equal_time"]["table"][1]["paths_a"], row["equal_time"]["table"][1]["paths_b"]), (0, 10))
 
     def test_integrity_and_arm_set(self):
-        out = self.verdict(not_strict=("a5_rpbit_l33_w4000_nopot",))
+        out = self.verdict(not_strict=("rpbit_fast_l33_w4000_nopot",))
         self.assertFalse(out["criteria"]["1_integrity"]["pass"])
         self.assertEqual(out["claim"]["main"], "no_claim_integrity_failed")
         with self.assertRaisesRegex(ValueError, "the phase needs exactly"):
-            self.verdict(arms=[name for name in self.ARMS if name != "a4_rpbit_l33_m20_norefine"])
+            self.verdict(arms=[name for name in self.ARMS if name != "rpbit_base_l33_m20_norefine"])
 
 
 class AnalysisTests(unittest.TestCase):
@@ -2221,13 +2221,13 @@ class AnalysisTests(unittest.TestCase):
             report = analysis.build_report([directory])
             self.assertTrue(report["complete"])
             table = {(row["scope"], row["method"]): row for row in report["tables"]}
-            sem, a4 = table["all", "sem_native"], table["all", "a4"]
+            sem, base = table["all", "sem_native"], table["all", "base"]
             # A failed attempt stays in the PSR denominator and leaves the quality means.
-            self.assertEqual((sem["success"], sem["attempted"], a4["success"], a4["attempted"]), (7, 8, 8, 8))
+            self.assertEqual((sem["success"], sem["attempted"], base["success"], base["attempted"]), (7, 8, 8, 8))
             self.assertAlmostEqual(sem["psr"], 7 / 8)
             self.assertAlmostEqual(sem["apl"], sum(range(11, 18)) / 7)
             self.assertAlmostEqual(sem["sti"], 7 / sum(range(11, 18)))
-            self.assertEqual((a4["sti"], a4["time"]), (0., 2.))
+            self.assertEqual((base["sti"], base["time"]), (0., 2.))
             pooled = next(row for row in report["paired_comparisons"] if row["scope"] == "all")
             self.assertEqual((pooled["safe_pairs"], pooled["planned_pairs"], pooled["safe_maps"]), (7, 8, 4))
             metrics = pooled["metrics"]
@@ -2244,23 +2244,23 @@ class AnalysisTests(unittest.TestCase):
             self.assertNotIn("difference_bootstrap", family["metrics"]["apl"])
             # Anytime rows use the checkpoint paths, never the final ones.
             early = {row["method"]: row for row in report["anytime"] if row["checkpoint_s"] == 1.}
-            self.assertEqual((early["sem_native"]["success"], early["a4"]["safe_pairs"]), (8, 8))
-            self.assertAlmostEqual(early["a4"]["difference"]["j_sem"], -6.5)
+            self.assertEqual((early["sem_native"]["success"], early["base"]["safe_pairs"]), (8, 8))
+            self.assertAlmostEqual(early["base"]["difference"]["j_sem"], -6.5)
             # Equal-time differences carry the same hierarchical bootstrap bound as the final comparison.
-            self.assertAlmostEqual(early["a4"]["difference_upper95"]["j_sem"], -6.5)
-            self.assertIsNone(early["a4"]["time"])
+            self.assertAlmostEqual(early["base"]["difference_upper95"]["j_sem"], -6.5)
+            self.assertIsNone(early["base"]["time"])
             late = {row["method"]: row for row in report["anytime"] if row["checkpoint_s"] == 20.}
-            self.assertEqual((late["sem_native"]["success"], late["a4"]["safe_pairs"]), (7, 7))
-            # A4 traces: J_sem - .1 is first reached at 0.8 s (cost + .9 <= SEM final = cost + 1).
-            quality = {row["tolerance"]: row for row in report["time_to_quality"]["a4"]}
+            self.assertEqual((late["sem_native"]["success"], late["base"]["safe_pairs"]), (7, 7))
+            # RP-BIT* base traces: J_sem - .1 is first reached at 0.8 s (cost + .9 <= SEM final = cost + 1).
+            quality = {row["tolerance"]: row for row in report["time_to_quality"]["base"]}
             self.assertEqual((quality[0.]["pairs"], quality[0.]["reached"], quality[0.]["median_s"]), (7, 7, .8))
             checks = report["criteria"][0]
             self.assertFalse([key for key, value in checks.items() if key != "method" and value is not True])
             self.assertEqual([row["trial_id"] for row in report["failures"]], ["hill_1__s11__sem_native"])
             text = analysis.markdown(report, "SYNTHETIC TEST FIXTURE")
             self.assertIn("SYNTHETIC TEST FIXTURE", text)
-            self.assertIn("| all | a4 | 8/8 |", text)
-            self.assertIn("| a4 **(cấu hình chính đã đăng ký)** | đạt |", text)
+            self.assertIn("| all | base | 8/8 |", text)
+            self.assertIn("| base **(cấu hình chính đã đăng ký)** | đạt |", text)
             self.assertEqual(analysis.main(["--input", str(directory), "--output", str(Path(folder) / "report"),
                                             "--title", "SYNTHETIC TEST FIXTURE"]), 0)
             self.assertTrue((Path(folder) / "report" / "REPORT.md").is_file())
@@ -2284,7 +2284,7 @@ class AnalysisTests(unittest.TestCase):
         contrast = report["contrasts"][0]
         pooled = contrast["comparisons"][0]
         self.assertEqual((contrast["method"], contrast["baseline"], pooled["scope"], pooled["sign"]),
-                         ("a4", "sem_refine", "all", "method_minus_baseline"))
+                         ("base", "sem_refine", "all", "method_minus_baseline"))
         self.assertAlmostEqual(pooled["metrics"]["j_sem"]["mean_difference"], .5)
         self.assertIn("mean_baseline", pooled["metrics"]["j_sem"])
         self.assertEqual([row["checkpoint_s"] for row in contrast["anytime"]], [1., 20.])
@@ -2295,7 +2295,7 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(report["replay"]["sem_refine"]["refinements"], 16)
         self.assertIn("## 9. Replay SEM-RRT* + rpRefine", text)
         # Every arm is still compared with SEM by default, including the replay.
-        self.assertEqual({c["method"] for c in report["paired_comparisons"]}, {"sem_refine", "a4"})
+        self.assertEqual({c["method"] for c in report["paired_comparisons"]}, {"sem_refine", "base"})
         # Reports of phases without contrasts gain nothing.
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder) / "synthetic"
@@ -2334,7 +2334,7 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual([row["trial_id"] for row in merged["failures"]], [strict["trial_id"]])
             self.assertEqual(sum(row["attempted"] for row in merged["trials"]), 14)
             table = {(row["scope"], row["method"]): row for row in report["tables"]}
-            self.assertEqual((table["all", "a4"]["planned"], table["all", "a4"]["attempted"]), (8, 7))
+            self.assertEqual((table["all", "base"]["planned"], table["all", "base"]["attempted"]), (8, 7))
             pooled = next(row for row in report["paired_comparisons"] if row["scope"] == "all")
             self.assertEqual(pooled["safe_pairs"], 7)
 

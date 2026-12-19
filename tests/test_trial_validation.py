@@ -61,8 +61,8 @@ class ObjectiveTrialTests(unittest.TestCase):
         if detour:
             field.risk[12:14, 10:20] = 20.
         oracle = NativePaperOracle(terrain)
-        policy = dict(policy_id="a3t_safe_length_v1", risk_cap=40., slope_cap_deg=35., atlas_sampling=True)
-        request = dict(start=[.7, 1.25], goal=[2.2, 1.25], planning_budget_s=2., planner_id="bitstar_a3",
+        policy = dict(policy_id="safe_length_v1", risk_cap=40., slope_cap_deg=35., atlas_sampling=True)
+        request = dict(start=[.7, 1.25], goal=[2.2, 1.25], planning_budget_s=2., planner_id="bitstar",
                        samples_per_batch=100, batch_after_first_solution=200, safe_length=policy,
                        objective_type=OBJECTIVE, sem_exposure=dict(lambda_=weight, risk_scale=40.))
         request["sem_exposure"]["lambda"] = request["sem_exposure"].pop("lambda_")
@@ -373,7 +373,7 @@ class NativeTrialTests(unittest.TestCase):
         np.save(cloud, np.zeros((1, 3)), allow_pickle=False)
         info = dict(map_path=str(terrain), map_sha256=file_hash(terrain), cloud_path=str(cloud), cloud_sha256=file_hash(cloud))
         field = synthetic_field(np.full((30, 30), risk))
-        request = dict(start=[.7, 1.25], goal=[2.2, 1.25], planning_budget_s=2., algorithm_budget_policy="pri_portfolio_v1")
+        request = dict(start=[.7, 1.25], goal=[2.2, 1.25], planning_budget_s=2., algorithm_budget_policy="algorithm_clock_v1")
         paths = [[request["start"], [1.5, 1.75], request["goal"]], [request["start"], request["goal"]]]
         oracle, snapshots = NativePaperOracle(terrain), []
         for i, path in enumerate(paths):
@@ -383,7 +383,7 @@ class NativeTrialTests(unittest.TestCase):
                                   cost_terrain_m=length, path_xy=path))
         write_path(directory/"path_xy.csv", paths[-1])
         worker = dict(planner_status="EXACT_SOLUTION", snapshots=snapshots, solve_started_utc="2026-01-01T00:00:03+00:00",
-                      algorithm_budget_policy="pri_portfolio_v1", planner_construction_in_algorithm_budget=True)
+                      algorithm_budget_policy="algorithm_clock_v1", planner_construction_in_algorithm_budget=True)
         execution = dict(status="COMPLETED", started_utc="2026-01-01T00:00:00+00:00", launch_utc="2026-01-01T00:00:01+00:00")
         return request, info, worker, execution, oracle, field
 

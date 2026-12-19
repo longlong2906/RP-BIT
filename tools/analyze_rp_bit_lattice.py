@@ -1,4 +1,4 @@
-"""Verdict of a phase that runs SEM-RRT*, RP-BIT* (the A5 primary arm) and the lattice + rpRefine baseline arms.
+"""Verdict of a phase that runs SEM-RRT*, RP-BIT* (the primary arm) and the lattice + rpRefine baseline arms.
 
 Registered reading: for each lattice arm L, paired over the slots of the phase, with the
 map -> seed bootstrap of tools/analyze_rp_bit.py (replicates and seed of the config, one-sided 95% bounds):
@@ -26,8 +26,8 @@ from statistics import fmean
 import numpy as np
 
 from analyze_rp_bit import bootstrap, load
-from analyze_rp_bit_a5 import CHECKS, before_solve, solve, speed, spread, whole, worker_detail
-from rp_bit_protocol import A5, LATTICE, NATIVE
+from analyze_rp_bit_fast import CHECKS, before_solve, solve, speed, spread, whole, worker_detail
+from rp_bit_protocol import FAST, LATTICE, NATIVE
 from trial_execution import atomic_json as dump, read
 
 J30_MARGIN, PSR_MARGIN = 1e-3, .01
@@ -121,7 +121,7 @@ def seed_identity(trials, rows, primary, arm, slots):
         same = SEED_STATUS.get(theirs["lattice_status"]) == mine["seed_status"]
         if same and theirs["lattice_status"] == "published":
             first = json.loads((a / "progress.jsonl").read_text(encoding="utf-8").splitlines()[0])
-            same = (first["event_origin"] == "a5_lattice_seed_refined"
+            same = (first["event_origin"] == "lattice_seed_refined"
                     and (a / "snapshots" / first["snapshot_id"] / "path_xy.csv").read_bytes()
                     == (b / "snapshots" / "snapshot_0" / "path_xy.csv").read_bytes())
         if not same:
@@ -147,8 +147,8 @@ def build(phase, report):
     manifest = read(phase / "manifest.json")
     primary = manifest["config"]["phases"][manifest["phase"]]["primary_method"]
     arms = {methods[name]["variant"]: name for name in methods if methods[name]["kind"] == LATTICE}
-    if methods.get(primary, {}).get("kind") != A5 or set(arms) != {"c4", "safe"} or set(methods) != {NATIVE, primary, *arms.values()}:
-        raise ValueError("the phase needs exactly SEM-RRT*, an A5 primary arm and the c4 and safe lattice arms")
+    if methods.get(primary, {}).get("kind") != FAST or set(arms) != {"c4", "safe"} or set(methods) != {NATIVE, primary, *arms.values()}:
+        raise ValueError("the phase needs exactly SEM-RRT*, an rp_bit_fast primary arm and the c4 and safe lattice arms")
     rows = None if any(item["verdict"] is None for item in items.values()) else \
         {key: dict(item["verdict"], trial_id=item["trial_id"]) for key, item in items.items()}
     slots = sorted({key[1:] for key in items})

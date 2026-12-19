@@ -39,14 +39,14 @@ def run(worker, directory):
     write_exchange(exchange, field.valid, field.risk)
     info = dict(map_path=str(terrain), map_sha256=file_hash(terrain), cloud_path=str(cloud),
                 cloud_sha256=file_hash(cloud), bounds=[0., 0., 6., 6.])
-    base = dict(map_path=str(terrain), planner_id="bitstar_a3", variant_id="synthetic_rp_bit",
+    base = dict(map_path=str(terrain), planner_id="bitstar", variant_id="synthetic_rp_bit",
                 planner_seed=771, start=[.8, 3.], goal=[5.2, 3.], planning_budget_s=60.,
                 samples_per_batch=100, batch_after_first_solution=200, rewire_factor=1.1,
                 sample_attempts=100, state_cache=True, scalar_cost=True, collision_index=True,
                 sampler_query_cache=True, exact_flat_certificate=False, test_only_fixed_work=True,
                 objective_type=OBJECTIVE, sem_exposure={"lambda": 30., "risk_scale": 40.},
                 rp_bit=dict(refine=True, stop_batches=0, test_max_iterations=WORK),
-                safe_length=dict(policy_id="a3t_safe_length_v1", field_path=str(exchange),
+                safe_length=dict(policy_id="safe_length_v1", field_path=str(exchange),
                     field_sha256=file_hash(exchange), cloud_sha256=file_hash(cloud),
                     builder_source_sha256="labeled_synthetic_exchange_from_independent_test_field",
                     risk_cap=40., slope_cap_deg=35., atlas_sampling=True))
@@ -79,7 +79,7 @@ def run(worker, directory):
         checked = validate_trial(out, request, info, dict(status="COMPLETED", field_build_s=0.), oracle=oracle, field=field)
         dump(out/"validation.json", checked)
         assert checked["success"] and not checked["correctness_errors"], (name, checked["correctness_errors"])
-        # The A4 scorer agrees and reads the same final path.
+        # The campaign scorer agrees and reads the same final path.
         dump(out/"execution.json", dict(status="COMPLETED", launched=True, field_build_s=0.))
         scored = score_trial(out, entry, info, config, oracle=oracle, field=field, full=True)
         assert scored["success"] and not scored["correctness_errors"], (name, scored["correctness_errors"])
@@ -131,7 +131,7 @@ def run(worker, directory):
     request = copy.deepcopy(base); del request["test_only_fixed_work"]; invalid.append(("unlabeled_work_limit", request))
     request = copy.deepcopy(base); request["work_iterations"] = 800; invalid.append(("legacy_work_limit", request))
     request = copy.deepcopy(base); request["objective_type"] = "surface_length"; invalid.append(("objective_mismatch", request))
-    request = copy.deepcopy(base); request["variant_id"] = "bitstar_a3"; invalid.append(("no_variant", request))
+    request = copy.deepcopy(base); request["variant_id"] = "bitstar"; invalid.append(("no_variant", request))
     request = copy.deepcopy(base); request["samples_per_batch"] = 50; invalid.append(("batch_drift", request))
     request = copy.deepcopy(base); request["sem_exposure"]["risk_scale"] = 20.; invalid.append(("wrong_scale", request))
     request = copy.deepcopy(base); request["safe_length"]["risk_cap"] = 60.; invalid.append(("wrong_cap", request))

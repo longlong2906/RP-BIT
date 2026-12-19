@@ -1,5 +1,5 @@
 #pragma once
-#include "terrain25d/RpBitA5.hpp"
+#include "terrain25d/RpBitFast.hpp"
 #include <functional>
 #include <map>
 
@@ -43,7 +43,7 @@ struct RpOmplUnit {
 };
 struct RpOmplRunResult {
     RpRunResult run;       // run.batches: units seen by the stop rule
-    RpA5Counters slope;    // slope_certified, slope_exact and refine_deferred are used
+    RpFastCounters slope;    // slope_certified, slope_exact and refine_deferred are used
     RpOmplDraws draws;
     std::uint64_t late_incumbents=0,cost_mismatches=0;
     double policy_s=0.,problem_s=0.,envelope_s=0.,planner_s=0.;

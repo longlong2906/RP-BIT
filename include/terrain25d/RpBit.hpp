@@ -2,9 +2,9 @@
 #include "terrain25d/OmplIntegration.hpp"
 #include <functional>
 
-// A4 / RP-BIT*: real OMPL BIT* minimising J = L_H + lambda * E / 40 with a
+// RP-BIT* base: real OMPL BIT* minimising J = L_H + lambda * E / 40 with a
 // risk-potential lower bound, a risk-aware informed sampler, a fast edge
-// integral and a declared J-aware path refinement. Existing variants are untouched.
+// integral and a declared J-aware path refinement. RpBitFast.hpp adds the four speed-ups.
 namespace terrain25d {
 
 struct RpEdgeCost {

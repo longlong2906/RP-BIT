@@ -350,8 +350,8 @@ def validate_trial(directory, request, info, execution, *, oracle=None, field=No
     ompl = "rp_ompl" in request
     if (request.get("objective_type") != OBJECTIVE
             or request.get("planner_id") != ("rp_refine_replay" if replay else "rp_lattice" if lattice
-                                             else "rp_ompl" if ompl else "bitstar_a3")
-            or policy.get("policy_id") != "a3t_safe_length_v1"
+                                             else "rp_ompl" if ompl else "bitstar")
+            or policy.get("policy_id") != "safe_length_v1"
             or policy.get("risk_cap") != 40. or policy.get("slope_cap_deg") != 35.
             or policy.get("atlas_sampling") is not True):
         raise ValueError("unregistered SEM exposure safety domain")
@@ -381,7 +381,7 @@ def validate_trial(directory, request, info, execution, *, oracle=None, field=No
             errors.append("effective_objective_mismatch:"+key)
     if worker.get("requested_safe_length") != policy:
         errors.append("requested_safety_policy_mismatch")
-    for key, expected in (("policy_id", "a3t_safe_length_v1"), ("risk_cap", 40.),
+    for key, expected in (("policy_id", "safe_length_v1"), ("risk_cap", 40.),
                           ("slope_cap_deg", 35.), ("atlas_sampling", True),
                           ("thresholds_immutable_during_solve", True)):
         if worker.get("effective_safe_length", {}).get(key) != expected:
@@ -527,8 +527,8 @@ def validate_native_trial(directory, request, info, execution, *, oracle, field)
             errors.append("final_path_not_last_published_incumbent")
     elif planner_status == "EXACT_SOLUTION":
         errors.append("exact_solution_without_in_budget_snapshot")
-    if (request.get("algorithm_budget_policy") == "pri_portfolio_v1" and worker.get("solve_started_utc")
-            and (worker.get("algorithm_budget_policy") != "pri_portfolio_v1"
+    if (request.get("algorithm_budget_policy") == "algorithm_clock_v1" and worker.get("solve_started_utc")
+            and (worker.get("algorithm_budget_policy") != "algorithm_clock_v1"
                  or worker.get("planner_construction_in_algorithm_budget") is not True)):
         errors.append("native_algorithm_budget_policy_mismatch")
     row["success"] = bool(selected and selected[1] and execution["status"] == "COMPLETED"

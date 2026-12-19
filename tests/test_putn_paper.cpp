@@ -46,7 +46,7 @@ int main(){try{
     check(s.solve({4,4},{5,4},11,.1,true,1,{})==-2,"native endpoint rejection missing");
     bool denied=false;try{p.solve({2,2},{3,2},1,.1,false,1,{});}catch(const std::invalid_argument &){denied=true;}
     check(denied,"paper model accepted common-cost label");
-    // A4 options. Slope cap 10 deg is the source weight bit for bit; 35 deg admits the 16.7 deg plane.
+    // Comparison options. Slope cap 10 deg is the source weight bit for bit; 35 deg admits the 16.7 deg plane.
     PutnStatic ten(steep,cloud(.3),true,10.),cap35(steep,cloud(.3),true,35.);
     for(Point q:{Point{4,4},Point{2.3,5.1}}){auto x=s.fitPlane(q),y=ten.fitPlane(q);
         check(x.available==y.available&&x.traversability==y.traversability&&x.slope_deg==y.slope_deg,"cap 10 is not the source");}
@@ -79,6 +79,6 @@ int main(){try{
     stopping.setConvergenceStop(0.,0);
     check(stopping.solve({1,1},{7,7},5,1,true,500,{})==1&&!stopping.convergence().converged,"stop not cleared");
     std::cout<<"PASS paper PUTN Eq1/8, dense occupancy, singular guard, native endpoint and COM informed hook;"
-               " A4 slope cap and convergence stop\n";
+               " slope cap and convergence stop\n";
     return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
