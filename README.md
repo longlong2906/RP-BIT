@@ -95,6 +95,10 @@ trung bình nhân của từng cặp (S1–S4, S7). Ở S6, nó dừng sớm hơ
 Không có trong repo: dependency (tải bằng script bên dưới), bản đồ dev, kết quả thô và báo cáo đầy đủ của các
 bộ đánh giá. Vì vậy các pha `dev_*` không chạy được từ bản clone. Pha `smoke` và các pha đánh giá tự sinh bản đồ từ seed.
 
+Công cụ, cấu hình và test của các thực nghiệm trước RP-BIT* (A3, G5, Cloud, native-paper) đã được bỏ khỏi nhánh
+`main`. Bản đầy đủ cuối cùng là commit `32df201`. Một số mô-đun mang tên cũ như `corridor_*`, `pri_*`,
+`sem_exposure_*`, `terrain_compare_*` vẫn còn vì mã của RP-BIT* dùng lại chúng.
+
 ## Build trên Linux x86_64
 
 Đây là cách build đã chạy trên Kaggle (Linux x86_64). Cần `g++`, `gcc`, `cmake`, `ninja`, `bash` và Python 3.12

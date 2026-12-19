@@ -695,9 +695,6 @@ def source_files(profile=PROFILES['heldout']):
     files.update((ROOT / 'tests/unit').glob('*.cpp'))
     files.update((ROOT / 'tests/integration').glob('*.cpp'))
     files.update(p for p in (ROOT / 'tests/fixtures').iterdir() if p.is_file())
-    # Explicit static fixture allowlist; never snapshot temporary test outputs.
-    for directory in ('g5_taxonomy', 'native_paper', 'native_paper_v4_endpoint_roundoff'):
-        files.update(p for p in (ROOT / 'tests/fixtures' / directory).rglob('*') if p.is_file())
     for name in ('AGENTS.md', 'CMakeLists.txt', 'README.md', 'docs/EXPERIMENT_SPEC.md', 'docs/IMPLEMENTATION_PLAN.md',
                  'docs/A4_RP_BITSTAR.md', 'logs/a4_rpbit_20261116/lock_manifest.json', *profile['extra_files']):
         files.add(ROOT / name)

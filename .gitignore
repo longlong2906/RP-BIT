@@ -7,7 +7,7 @@
 !/README.md
 !/AGENTS.md
 !/CMakeLists.txt
-!/requirements-*.txt
+!/requirements-native-paper-v4.txt
 !/apps/
 !/cmake/
 !/configs/
@@ -81,15 +81,7 @@
 
 # test fixtures used by the A4 CTest set; the rest belong to closed lines
 /tests/fixtures/*
-!/tests/fixtures/a3_sem_common_analysis_cases.json
-!/tests/fixtures/analysis_cases.json
-!/tests/fixtures/bitstar_counter_logs.json
-!/tests/fixtures/cloud_analysis_cases.json
-!/tests/fixtures/g5_taxonomy/
-!/tests/fixtures/native_paper/
-!/tests/fixtures/native_paper_v4_endpoint_roundoff/
 !/tests/fixtures/safe_length_v2_analysis_cases.json
-!/tests/fixtures/status_cases.json
 !/tests/fixtures/terrain_compare_fake_worker.py
 
 __pycache__/

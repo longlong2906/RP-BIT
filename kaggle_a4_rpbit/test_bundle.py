@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tools')]
@@ -314,7 +313,7 @@ class ControllerTests(unittest.TestCase):
     def test_a_spent_registration_is_never_run_again(self):
         import argparse
         spent = sorted(name for name, experiment in fairtime.EXPERIMENTS.items() if experiment.get('spent'))
-        self.assertEqual(spent, ['a5', 'a5_10s', 'a5_ablation', 'a5_putn', 'lattice', 'ompl'])
+        self.assertEqual(spent, ['a5', 'a5_10s', 'a5_ablation', 'a5_potential', 'a5_putn', 'lattice', 'ompl'])
         for name in spent:
             with self.assertRaisesRegex(ValueError, 'spent registration'):
                 fairtime.pipeline(argparse.Namespace(experiment=name), *[None] * 7)
@@ -965,7 +964,7 @@ class A5PotentialControllerTests(unittest.TestCase):
         self.assertFalse(set(ompl) - set(registered['source_sha256']))
         self.assertEqual((self.experiment['a5_verdict'], self.experiment['strict'], self.experiment['all_completed']),
                          ('tools/analyze_rp_bit_a5_potential.py', self.STRICT, True))
-        self.assertFalse(self.experiment.get('spent') or self.experiment.get('seed_identity') or self.experiment.get('path_identity'))
+        self.assertFalse(self.experiment.get('seed_identity') or self.experiment.get('path_identity'))
         gate, heldout = self.experiment['identity_gate'], self.experiment['heldout']
         self.assertEqual({k: v for k, v in gate.items() if k != 'phase'}, {k: v for k, v in fairtime.IDENTITY_GATE.items() if k != 'phase'})
         self.assertIn(gate['phase'], self.experiment['gates'])
@@ -986,11 +985,10 @@ class A5PotentialControllerTests(unittest.TestCase):
             path.write_text(json.dumps(changed), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'differs from the registration'):
                 fairtime.check_registration(path, changed, self.experiment)
-        real = fairtime.file_hash
-        for path in ('apps/RpBitA5Worker.inc', 'tools/rp_bit_validation.py', 'tools/analyze_rp_bit_a5_potential.py'):
-            with mock.patch.object(fairtime, 'file_hash', lambda p, name=Path(path).name: '0' * 64 if Path(p).name == name else real(p)):
-                with self.assertRaisesRegex(ValueError, 'source differs from the registration: ' + path):
-                    fairtime.check_registration(self.experiment['config'], self.config, self.experiment)
+        check_spent(self, self.experiment)
+        # Were it not spent, the sources edited since would be refused.
+        with self.assertRaisesRegex(ValueError, 'source differs from the registration: CMakeLists.txt$'):
+            fairtime.check_registration(self.experiment['config'], self.config, dict(self.experiment, spent=None))
 
     def test_gate_rules(self):
         entries = protocol.inventory(self.config, 'gate_a5_pot')

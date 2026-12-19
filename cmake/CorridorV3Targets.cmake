@@ -5,7 +5,7 @@ add_executable(corridor_tests tests/unit/corridor_tests.cpp)
 target_link_libraries(corridor_tests PRIVATE terrain25d)
 add_test(NAME corridor_v3_core COMMAND corridor_tests)
 set_tests_properties(corridor_v3_core PROPERTIES LABELS corridor_v3)
-foreach(component protocol runner validation analysis)
+foreach(component protocol validation analysis)
   add_test(NAME corridor_v3_${component} COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_SOURCE_DIR}/tests/test_corridor_v3_${component}.py)
   set_tests_properties(corridor_v3_${component} PROPERTIES LABELS corridor_v3)

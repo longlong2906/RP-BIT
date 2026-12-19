@@ -132,7 +132,7 @@ EXPERIMENTS = dict(
                       identity_gate=dict(IDENTITY_GATE, phase='gate_a5_pot'), record='a5_rpbit_potential_heldout_record_v1',
                       module='kaggle_a4_rpbit.a5_potential',
                       ctest=REQUIRED_CTEST + ('rp_bit_a5_core', 'rp_bit_a5_worker', 'terrain_unit'),
-                      a5_verdict='tools/analyze_rp_bit_a5_potential.py', all_completed=True,
+                      a5_verdict='tools/analyze_rp_bit_a5_potential.py', all_completed=True, spent='e4cc58e',
                       strict=('a5_rpbit_l33_w4000', 'a5_rpbit_l33_w4000_noseed', 'a5_rpbit_l33_w4000_nopot'),
                       title='Tắt risk potential trên RP-BIT* và trên cấu hình nền, trần 20 s, Kaggle `heldout_a5_pot`'))
 
