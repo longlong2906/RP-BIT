@@ -1,0 +1,20 @@
+# Layout of the C++ files: clang-format -i FILES (written with version 23).
+# The Python files in tools/ and tests/ follow: black -l 100 tools tests
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++17
+ColumnLimit: 100
+IndentWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+DerivePointerAlignment: false
+PointerAlignment: Right
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+BreakStringLiterals: false
+ReflowComments: false
+SeparateDefinitionBlocks: Leave
+SortIncludes: Never
+IncludeBlocks: Preserve

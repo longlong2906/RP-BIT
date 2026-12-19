@@ -1,4 +1,5 @@
 #include "terrain25d/Safety.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -7,54 +8,79 @@
 
 namespace terrain25d {
 namespace {
-bool finite(Point p) { return std::isfinite(p.x) && std::isfinite(p.y); }
+
+bool finite(Point p) {
+    return std::isfinite(p.x) && std::isfinite(p.y);
+}
+
 double number(std::istream &stream) {
     std::string token;
-    if (!(stream >> token)) throw std::runtime_error("truncated safety field");
+    if (!(stream >> token))
+        throw std::runtime_error("truncated safety field");
+
     std::size_t used = 0;
     const double value = std::stod(token, &used);
     if (used != token.size() || !std::isfinite(value))
         throw std::runtime_error("invalid safety field number");
     return value;
 }
+
 int integer(std::istream &stream) {
     const double value = number(stream);
     if (value != std::floor(value) || value < 0 || value > 100000000)
         throw std::runtime_error("invalid safety field integer");
     return static_cast<int>(value);
 }
+
 long double boundaryPad(long double coordinate) {
     const double magnitude = std::max(1., std::abs(static_cast<double>(coordinate)));
     return 16.L * (std::nextafter(magnitude, std::numeric_limits<double>::infinity()) - magnitude);
 }
+
 // Slab clipping is deliberately different from the oracle's sorted crossing
 // parameters and midpoint enumeration. Expanded slabs preserve boundary ties.
 bool clip(long double origin, long double delta, long double low, long double high,
           long double &enter, long double &leave) {
-    if (delta == 0) return origin >= low && origin <= high;
-    long double a = (low-origin)/delta, b = (high-origin)/delta;
-    if (a > b) std::swap(a,b);
-    enter = std::max(enter,a); leave = std::min(leave,b);
+    if (delta == 0)
+        return origin >= low && origin <= high;
+
+    long double a = (low - origin) / delta, b = (high - origin) / delta;
+    if (a > b)
+        std::swap(a, b);
+    enter = std::max(enter, a);
+    leave = std::min(leave, b);
+
     return enter <= leave;
 }
-bool unit(double value) { return std::isfinite(value) && value >= 0 && value < 1; }
+
+bool unit(double value) {
+    return std::isfinite(value) && value >= 0 && value < 1;
 }
 
-SafetyField::SafetyField(int nx, int ny, double x0, double y0, double resolution,
-                         double xmax, double ymax, std::vector<int> support,
-                         std::vector<double> risk)
-    : nx_(nx), ny_(ny), x0_(x0), y0_(y0), resolution_(resolution), xmax_(xmax), ymax_(ymax),
-      support_(std::move(support)), risk_(std::move(risk)) {
+}  // namespace
+
+SafetyField::SafetyField(int nx, int ny, double x0, double y0, double resolution, double xmax,
+                         double ymax, std::vector<int> support, std::vector<double> risk)
+    : nx_(nx),
+      ny_(ny),
+      x0_(x0),
+      y0_(y0),
+      resolution_(resolution),
+      xmax_(xmax),
+      ymax_(ymax),
+      support_(std::move(support)),
+      risk_(std::move(risk)) {
     if (nx <= 0 || ny <= 0 || nx > 100000 || ny > 100000 ||
-        static_cast<long long>(nx)*ny > 100000000 ||
-        support_.size() != static_cast<std::size_t>(nx)*ny || risk_.size() != support_.size() ||
+        static_cast<long long>(nx) * ny > 100000000 ||
+        support_.size() != static_cast<std::size_t>(nx) * ny || risk_.size() != support_.size() ||
         !std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(resolution) || resolution <= 0 ||
-        !std::isfinite(xmax) || !std::isfinite(ymax) ||
-        !std::isfinite(x0+nx*resolution) || !std::isfinite(y0+ny*resolution) ||
-        xmax <= x0+(nx-1)*resolution || ymax <= y0+(ny-1)*resolution ||
-        xmax > x0+nx*resolution || ymax > y0+ny*resolution)
+        !std::isfinite(xmax) || !std::isfinite(ymax) || !std::isfinite(x0 + nx * resolution) ||
+        !std::isfinite(y0 + ny * resolution) || xmax <= x0 + (nx - 1) * resolution ||
+        ymax <= y0 + (ny - 1) * resolution || xmax > x0 + nx * resolution ||
+        ymax > y0 + ny * resolution)
         throw std::runtime_error("invalid safety field dimensions/bounds");
-    for (std::size_t k=0; k<support_.size(); ++k) {
+
+    for (std::size_t k = 0; k < support_.size(); ++k) {
         if ((support_[k] != 0 && support_[k] != 1) || !std::isfinite(risk_[k]) || risk_[k] < 0 ||
             (!support_[k] && risk_[k] != 0))
             throw std::runtime_error("invalid safety field support/risk");
@@ -65,156 +91,235 @@ SafetyField SafetyField::load(const std::string &path) {
     std::ifstream stream(path);
     std::string magic;
     if (!stream || !(stream >> magic) || magic != "SAFE_SEM_FIELD_V1")
-        throw std::runtime_error("invalid safety field header: "+path);
-    const int nx=integer(stream), ny=integer(stream);
-    if (nx<=0 || ny<=0 || nx>100000 || ny>100000 || static_cast<long long>(nx)*ny>100000000)
+        throw std::runtime_error("invalid safety field header: " + path);
+
+    const int nx = integer(stream), ny = integer(stream);
+    if (nx <= 0 || ny <= 0 || nx > 100000 || ny > 100000 ||
+        static_cast<long long>(nx) * ny > 100000000)
         throw std::runtime_error("invalid safety field dimensions");
-    const double x0=number(stream), y0=number(stream), resolution=number(stream),
-        xmax=number(stream), ymax=number(stream);
-    std::vector<int> support(static_cast<std::size_t>(nx)*ny);
+
+    const double x0 = number(stream), y0 = number(stream), resolution = number(stream),
+                 xmax = number(stream), ymax = number(stream);
+    std::vector<int> support(static_cast<std::size_t>(nx) * ny);
     std::vector<double> risk(support.size());
-    for (std::size_t k=0; k<support.size(); ++k) { support[k]=integer(stream); risk[k]=number(stream); }
-    if (stream >> magic) throw std::runtime_error("trailing safety field data");
-    return SafetyField(nx,ny,x0,y0,resolution,xmax,ymax,std::move(support),std::move(risk));
+    for (std::size_t k = 0; k < support.size(); ++k) {
+        support[k] = integer(stream);
+        risk[k] = number(stream);
+    }
+
+    if (stream >> magic)
+        throw std::runtime_error("trailing safety field data");
+    return SafetyField(nx, ny, x0, y0, resolution, xmax, ymax, std::move(support), std::move(risk));
 }
-std::size_t SafetyField::index(int i,int j) const {
-    if (i<0 || j<0 || i>=nx_ || j>=ny_) throw std::out_of_range("safety cell outside field");
-    return static_cast<std::size_t>(j)*nx_+i;
+
+std::size_t SafetyField::index(int i, int j) const {
+    if (i < 0 || j < 0 || i >= nx_ || j >= ny_)
+        throw std::out_of_range("safety cell outside field");
+    return static_cast<std::size_t>(j) * nx_ + i;
 }
-bool SafetyField::supported(int i,int j) const { return support_[index(i,j)] != 0; }
-double SafetyField::risk(int i,int j) const { return risk_[index(i,j)]; }
-Rect SafetyField::cellBounds(int i,int j) const {
-    index(i,j);
-    return {x0_+i*resolution_,y0_+j*resolution_,
-            std::min(xmax_,x0_+(i+1)*resolution_),std::min(ymax_,y0_+(j+1)*resolution_)};
+
+bool SafetyField::supported(int i, int j) const {
+    return support_[index(i, j)] != 0;
 }
-std::string SafetyField::edgeRejectionReason(Point a,Point b,double riskCap) const {
-    if (!std::isfinite(riskCap) || riskCap<0 || riskCap>40) throw std::invalid_argument("invalid risk cap");
-    if (!finite(a) || !finite(b) || std::min(a.x,b.x)<x0_ || std::max(a.x,b.x)>xmax_ ||
-        std::min(a.y,b.y)<y0_ || std::max(a.y,b.y)>ymax_)
+
+double SafetyField::risk(int i, int j) const {
+    return risk_[index(i, j)];
+}
+
+Rect SafetyField::cellBounds(int i, int j) const {
+    index(i, j);
+    return {x0_ + i * resolution_, y0_ + j * resolution_,
+            std::min(xmax_, x0_ + (i + 1) * resolution_),
+            std::min(ymax_, y0_ + (j + 1) * resolution_)};
+}
+
+std::string SafetyField::edgeRejectionReason(Point a, Point b, double riskCap) const {
+    if (!std::isfinite(riskCap) || riskCap < 0 || riskCap > 40)
+        throw std::invalid_argument("invalid risk cap");
+    if (!finite(a) || !finite(b) || std::min(a.x, b.x) < x0_ || std::max(a.x, b.x) > xmax_ ||
+        std::min(a.y, b.y) < y0_ || std::max(a.y, b.y) > ymax_)
         return "invalid_geometry";
+
     // Convert using binary64, as specified by the field raster convention.
-    const long double ax=(a.x-x0_)/resolution_, ay=(a.y-y0_)/resolution_,
-        bx=(b.x-x0_)/resolution_, by=(b.y-y0_)/resolution_;
-    const long double dx=bx-ax, dy=by-ay;
-    const int firstRow=std::max(0,static_cast<int>(std::floor(std::min(ay,by)))-1);
-    const int lastRow=std::min(ny_-1,static_cast<int>(std::floor(std::max(ay,by)))+1);
-    bool touched=false;
-    for (int j=firstRow; j<=lastRow; ++j) {
-        long double enter=0,leave=1;
-        const long double low=j-boundaryPad(j), high=j+1+boundaryPad(j+1);
-        if (!clip(ay,dy,low,high,enter,leave)) continue;
-        const long double x1=ax+enter*dx, x2=ax+leave*dx;
-        const int firstColumn=std::max(0,static_cast<int>(std::floor(std::min(x1,x2)))-1);
-        const int lastColumn=std::min(nx_-1,static_cast<int>(std::floor(std::max(x1,x2)))+1);
-        for (int i=firstColumn; i<=lastColumn; ++i) {
-            long double entry=enter,exit=leave;
-            if (!clip(ax,dx,i-boundaryPad(i),i+1+boundaryPad(i+1),entry,exit)) continue;
-            touched=true;
-            const auto k=static_cast<std::size_t>(j)*nx_+i;
-            if (!support_[k]) return "missing_sem_support";
-            if (risk_[k]>riskCap) return "sem_risk_above_cap";
+    const long double ax = (a.x - x0_) / resolution_, ay = (a.y - y0_) / resolution_,
+                      bx = (b.x - x0_) / resolution_, by = (b.y - y0_) / resolution_;
+    const long double dx = bx - ax, dy = by - ay;
+
+    const int firstRow = std::max(0, static_cast<int>(std::floor(std::min(ay, by))) - 1);
+    const int lastRow = std::min(ny_ - 1, static_cast<int>(std::floor(std::max(ay, by))) + 1);
+    bool touched = false;
+    for (int j = firstRow; j <= lastRow; ++j) {
+        long double enter = 0, leave = 1;
+        const long double low = j - boundaryPad(j), high = j + 1 + boundaryPad(j + 1);
+        if (!clip(ay, dy, low, high, enter, leave))
+            continue;
+
+        const long double x1 = ax + enter * dx, x2 = ax + leave * dx;
+        const int firstColumn = std::max(0, static_cast<int>(std::floor(std::min(x1, x2))) - 1);
+        const int lastColumn =
+            std::min(nx_ - 1, static_cast<int>(std::floor(std::max(x1, x2))) + 1);
+
+        for (int i = firstColumn; i <= lastColumn; ++i) {
+            long double entry = enter, exit = leave;
+            if (!clip(ax, dx, i - boundaryPad(i), i + 1 + boundaryPad(i + 1), entry, exit))
+                continue;
+
+            touched = true;
+            const auto k = static_cast<std::size_t>(j) * nx_ + i;
+            if (!support_[k])
+                return "missing_sem_support";
+            if (risk_[k] > riskCap)
+                return "sem_risk_above_cap";
         }
     }
+
     return touched ? std::string{} : "missing_sem_support";
 }
 
-SafetyEdgeSummary SafetyField::edgeSummary(Point a,Point b) const {
+SafetyEdgeSummary SafetyField::edgeSummary(Point a, Point b) const {
     SafetyEdgeSummary result;
-    if (!finite(a) || !finite(b) || std::min(a.x,b.x)<x0_ || std::max(a.x,b.x)>xmax_ ||
-        std::min(a.y,b.y)<y0_ || std::max(a.y,b.y)>ymax_) {
-        result.reason="invalid_geometry";
+    if (!finite(a) || !finite(b) || std::min(a.x, b.x) < x0_ || std::max(a.x, b.x) > xmax_ ||
+        std::min(a.y, b.y) < y0_ || std::max(a.y, b.y) > ymax_) {
+        result.reason = "invalid_geometry";
         return result;
     }
-    const long double ax=(a.x-x0_)/resolution_, ay=(a.y-y0_)/resolution_,
-        bx=(b.x-x0_)/resolution_, by=(b.y-y0_)/resolution_;
-    const long double dx=bx-ax, dy=by-ay;
-    const int firstRow=std::max(0,static_cast<int>(std::floor(std::min(ay,by)))-1);
-    const int lastRow=std::min(ny_-1,static_cast<int>(std::floor(std::max(ay,by)))+1);
-    bool missing=false;
-    double maximum=0.;
-    for (int j=firstRow; j<=lastRow; ++j) {
-        long double enter=0,leave=1;
-        if (!clip(ay,dy,j-boundaryPad(j),j+1+boundaryPad(j+1),enter,leave)) continue;
-        const long double x1=ax+enter*dx, x2=ax+leave*dx;
-        const int firstColumn=std::max(0,static_cast<int>(std::floor(std::min(x1,x2)))-1);
-        const int lastColumn=std::min(nx_-1,static_cast<int>(std::floor(std::max(x1,x2)))+1);
-        for (int i=firstColumn; i<=lastColumn; ++i) {
-            long double entry=enter,exit=leave;
-            if (!clip(ax,dx,i-boundaryPad(i),i+1+boundaryPad(i+1),entry,exit)) continue;
+
+    const long double ax = (a.x - x0_) / resolution_, ay = (a.y - y0_) / resolution_,
+                      bx = (b.x - x0_) / resolution_, by = (b.y - y0_) / resolution_;
+    const long double dx = bx - ax, dy = by - ay;
+
+    const int firstRow = std::max(0, static_cast<int>(std::floor(std::min(ay, by))) - 1);
+    const int lastRow = std::min(ny_ - 1, static_cast<int>(std::floor(std::max(ay, by))) + 1);
+    bool missing = false;
+    double maximum = 0.;
+    for (int j = firstRow; j <= lastRow; ++j) {
+        long double enter = 0, leave = 1;
+        if (!clip(ay, dy, j - boundaryPad(j), j + 1 + boundaryPad(j + 1), enter, leave))
+            continue;
+
+        const long double x1 = ax + enter * dx, x2 = ax + leave * dx;
+        const int firstColumn = std::max(0, static_cast<int>(std::floor(std::min(x1, x2))) - 1);
+        const int lastColumn =
+            std::min(nx_ - 1, static_cast<int>(std::floor(std::max(x1, x2))) + 1);
+
+        for (int i = firstColumn; i <= lastColumn; ++i) {
+            long double entry = enter, exit = leave;
+            if (!clip(ax, dx, i - boundaryPad(i), i + 1 + boundaryPad(i + 1), entry, exit))
+                continue;
+
             ++result.touched_cells;
-            const auto k=static_cast<std::size_t>(j)*nx_+i;
-            if (!support_[k]) missing=true;
-            else maximum=std::max(maximum,risk_[k]);
+            const auto k = static_cast<std::size_t>(j) * nx_ + i;
+            if (!support_[k])
+                missing = true;
+            else
+                maximum = std::max(maximum, risk_[k]);
         }
     }
-    result.supported=result.touched_cells>0 && !missing;
-    if (result.supported) result.maximum_risk=maximum;
-    else result.reason="missing_sem_support";
+
+    result.supported = result.touched_cells > 0 && !missing;
+    if (result.supported)
+        result.maximum_risk = maximum;
+    else
+        result.reason = "missing_sem_support";
+
     return result;
 }
 
-std::vector<std::size_t> SafetyField::touchedCells(Point a,Point b) const {
+std::vector<std::size_t> SafetyField::touchedCells(Point a, Point b) const {
     std::vector<std::size_t> result;
-    if (!finite(a) || !finite(b) || std::min(a.x,b.x)<x0_ || std::max(a.x,b.x)>xmax_ ||
-        std::min(a.y,b.y)<y0_ || std::max(a.y,b.y)>ymax_) return result;
-    const long double ax=(a.x-x0_)/resolution_,ay=(a.y-y0_)/resolution_,
-        bx=(b.x-x0_)/resolution_,by=(b.y-y0_)/resolution_;
-    const long double dx=bx-ax,dy=by-ay;
-    const int firstRow=std::max(0,static_cast<int>(std::floor(std::min(ay,by)))-1);
-    const int lastRow=std::min(ny_-1,static_cast<int>(std::floor(std::max(ay,by)))+1);
-    for (int j=firstRow;j<=lastRow;++j) {
-        long double enter=0,leave=1;
-        if (!clip(ay,dy,j-boundaryPad(j),j+1+boundaryPad(j+1),enter,leave)) continue;
-        const auto x1=ax+enter*dx,x2=ax+leave*dx;
-        const int first=std::max(0,static_cast<int>(std::floor(std::min(x1,x2)))-1);
-        const int last=std::min(nx_-1,static_cast<int>(std::floor(std::max(x1,x2)))+1);
-        for (int i=first;i<=last;++i) {
-            auto entry=enter,exit=leave;
-            if (clip(ax,dx,i-boundaryPad(i),i+1+boundaryPad(i+1),entry,exit))
-                result.push_back(static_cast<std::size_t>(j)*nx_+i);
+    if (!finite(a) || !finite(b) || std::min(a.x, b.x) < x0_ || std::max(a.x, b.x) > xmax_ ||
+        std::min(a.y, b.y) < y0_ || std::max(a.y, b.y) > ymax_)
+        return result;
+
+    const long double ax = (a.x - x0_) / resolution_, ay = (a.y - y0_) / resolution_,
+                      bx = (b.x - x0_) / resolution_, by = (b.y - y0_) / resolution_;
+    const long double dx = bx - ax, dy = by - ay;
+
+    const int firstRow = std::max(0, static_cast<int>(std::floor(std::min(ay, by))) - 1);
+    const int lastRow = std::min(ny_ - 1, static_cast<int>(std::floor(std::max(ay, by))) + 1);
+    for (int j = firstRow; j <= lastRow; ++j) {
+        long double enter = 0, leave = 1;
+        if (!clip(ay, dy, j - boundaryPad(j), j + 1 + boundaryPad(j + 1), enter, leave))
+            continue;
+
+        const auto x1 = ax + enter * dx, x2 = ax + leave * dx;
+        const int first = std::max(0, static_cast<int>(std::floor(std::min(x1, x2))) - 1);
+        const int last = std::min(nx_ - 1, static_cast<int>(std::floor(std::max(x1, x2))) + 1);
+        for (int i = first; i <= last; ++i) {
+            auto entry = enter, exit = leave;
+            if (clip(ax, dx, i - boundaryPad(i), i + 1 + boundaryPad(i + 1), entry, exit))
+                result.push_back(static_cast<std::size_t>(j) * nx_ + i);
         }
     }
+
     return result;
 }
 
-SafetyPolicy::SafetyPolicy(const Terrain &terrain,std::shared_ptr<const SafetyField> field,
-                           double riskCap,double slopeCap)
-    : terrain_(terrain),field_(std::move(field)),risk_cap_(riskCap),slope_cap_(slopeCap) {
-    if (!field_ || !std::isfinite(riskCap) || riskCap<0 || riskCap>40 ||
-        !std::isfinite(slopeCap) || slopeCap<0 || slopeCap>35)
+SafetyPolicy::SafetyPolicy(const Terrain &terrain, std::shared_ptr<const SafetyField> field,
+                           double riskCap, double slopeCap)
+    : terrain_(terrain), field_(std::move(field)), risk_cap_(riskCap), slope_cap_(slopeCap) {
+    if (!field_ || !std::isfinite(riskCap) || riskCap < 0 || riskCap > 40 ||
+        !std::isfinite(slopeCap) || slopeCap < 0 || slopeCap > 35)
         throw std::invalid_argument("invalid safety policy");
-    const auto a=terrain.bounds(),b=field_->bounds();
-    if (a.xmin!=b.xmin || a.ymin!=b.ymin || a.xmax!=b.xmax || a.ymax!=b.ymax)
+
+    const auto a = terrain.bounds(), b = field_->bounds();
+    if (a.xmin != b.xmin || a.ymin != b.ymin || a.xmax != b.xmax || a.ymax != b.ymax)
         throw std::invalid_argument("safety field/terrain bounds mismatch");
-    for (int j=0; j<field_->ny(); ++j) for (int i=0; i<field_->nx(); ++i) {
-        if (!field_->supported(i,j) || field_->risk(i,j)>riskCap) continue;
-        const auto box=field_->cellBounds(i,j);
-        const double area=(box.xmax-box.xmin)*(box.ymax-box.ymin);
-        atlas_area_+=area;
-        if (!std::isfinite(atlas_area_) || area<=0) throw std::runtime_error("invalid safety atlas area");
-        atlas_cells_.push_back(static_cast<std::size_t>(j)*field_->nx()+i);
-        atlas_cumulative_area_.push_back(atlas_area_);
-    }
+
+    for (int j = 0; j < field_->ny(); ++j)
+        for (int i = 0; i < field_->nx(); ++i) {
+            if (!field_->supported(i, j) || field_->risk(i, j) > riskCap)
+                continue;
+
+            const auto box = field_->cellBounds(i, j);
+            const double area = (box.xmax - box.xmin) * (box.ymax - box.ymin);
+            atlas_area_ += area;
+            if (!std::isfinite(atlas_area_) || area <= 0)
+                throw std::runtime_error("invalid safety atlas area");
+
+            atlas_cells_.push_back(static_cast<std::size_t>(j) * field_->nx() + i);
+            atlas_cumulative_area_.push_back(atlas_area_);
+        }
 }
-std::string SafetyPolicy::rejectionReason(Point a,Point b) const {
-    auto reason=field_->edgeRejectionReason(a,b,risk_cap_);
-    if (!reason.empty()) return reason;
-    const bool geometry=a.x==b.x && a.y==b.y ? terrain_.validState(a) : terrain_.validMotion(a,b);
-    if (!geometry) return "invalid_geometry";
-    const double slope=terrain_.maximumSweptSlope(a,b);
-    if (!std::isfinite(slope)) return "invalid_geometry";
-    return slope>slope_cap_ ? "swept_slope_above_cap" : std::string{};
+
+std::string SafetyPolicy::rejectionReason(Point a, Point b) const {
+    auto reason = field_->edgeRejectionReason(a, b, risk_cap_);
+    if (!reason.empty())
+        return reason;
+
+    const bool geometry =
+        a.x == b.x && a.y == b.y ? terrain_.validState(a) : terrain_.validMotion(a, b);
+    if (!geometry)
+        return "invalid_geometry";
+
+    const double slope = terrain_.maximumSweptSlope(a, b);
+    if (!std::isfinite(slope))
+        return "invalid_geometry";
+    return slope > slope_cap_ ? "swept_slope_above_cap" : std::string{};
 }
-bool SafetyPolicy::validState(Point p) const { return rejectionReason(p,p).empty(); }
-bool SafetyPolicy::validMotion(Point a,Point b) const { return rejectionReason(a,b).empty(); }
-Point SafetyPolicy::sampleAtlas(double areaUnit,double xUnit,double yUnit) const {
-    if (!unit(areaUnit) || !unit(xUnit) || !unit(yUnit)) throw std::invalid_argument("atlas random values must be in [0,1)");
-    if (atlas_cells_.empty()) throw std::runtime_error("empty safety atlas");
-    const double target=std::min(areaUnit*atlas_area_,std::nextafter(atlas_area_,0.));
-    const auto it=std::upper_bound(atlas_cumulative_area_.begin(),atlas_cumulative_area_.end(),target);
-    const auto k=atlas_cells_.at(static_cast<std::size_t>(it-atlas_cumulative_area_.begin()));
-    const auto box=field_->cellBounds(static_cast<int>(k%field_->nx()),static_cast<int>(k/field_->nx()));
-    return {box.xmin+xUnit*(box.xmax-box.xmin),box.ymin+yUnit*(box.ymax-box.ymin)};
+
+bool SafetyPolicy::validState(Point p) const {
+    return rejectionReason(p, p).empty();
 }
-} // namespace terrain25d
+
+bool SafetyPolicy::validMotion(Point a, Point b) const {
+    return rejectionReason(a, b).empty();
+}
+
+Point SafetyPolicy::sampleAtlas(double areaUnit, double xUnit, double yUnit) const {
+    if (!unit(areaUnit) || !unit(xUnit) || !unit(yUnit))
+        throw std::invalid_argument("atlas random values must be in [0,1)");
+    if (atlas_cells_.empty())
+        throw std::runtime_error("empty safety atlas");
+
+    const double target = std::min(areaUnit * atlas_area_, std::nextafter(atlas_area_, 0.));
+    const auto it =
+        std::upper_bound(atlas_cumulative_area_.begin(), atlas_cumulative_area_.end(), target);
+    const auto k = atlas_cells_.at(static_cast<std::size_t>(it - atlas_cumulative_area_.begin()));
+    const auto box =
+        field_->cellBounds(static_cast<int>(k % field_->nx()), static_cast<int>(k / field_->nx()));
+
+    return {box.xmin + xUnit * (box.xmax - box.xmin), box.ymin + yUnit * (box.ymax - box.ymin)};
+}
+
+}  // namespace terrain25d

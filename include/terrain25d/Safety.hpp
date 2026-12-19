@@ -1,5 +1,7 @@
 #pragma once
+
 #include "terrain25d/Terrain.hpp"
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,6 +11,7 @@ namespace terrain25d {
 
 struct SafetyEdgeSummary {
     bool supported = false;
+
     // Unavailable, never zero-filled, if any touched cell has no SEM support.
     std::optional<double> maximum_risk;
     std::string reason;
@@ -19,9 +22,8 @@ struct SafetyEdgeSummary {
 // Python posthoc oracle; unavailable cells carry an explicit support mask.
 class SafetyField {
 public:
-    SafetyField(int nx, int ny, double x0, double y0, double resolution,
-                double xmax, double ymax, std::vector<int> support,
-                std::vector<double> risk);
+    SafetyField(int nx, int ny, double x0, double y0, double resolution, double xmax, double ymax,
+                std::vector<int> support, std::vector<double> risk);
     static SafetyField load(const std::string &path);
     int nx() const { return nx_; }
     int ny() const { return ny_; }
@@ -30,14 +32,18 @@ public:
     bool supported(int i, int j) const;
     double risk(int i, int j) const;
     Rect cellBounds(int i, int j) const;
+
     // Every closed cell touched by the complete segment is considered, with
     // conservative 16-ulp boundary ties in raster coordinates.
     std::string edgeRejectionReason(Point a, Point b, double riskCap) const;
+
     // Complete risk summary; geometry/footprint checks remain separate.
     SafetyEdgeSummary edgeSummary(Point a, Point b) const;
+
     // Unique row-major closed-cell IDs, including zero-length boundary contacts.
     // Empty means invalid/outside geometry. This is not a footprint traversal.
     std::vector<std::size_t> touchedCells(Point a, Point b) const;
+
 private:
     std::size_t index(int i, int j) const;
     int nx_, ny_;
@@ -59,6 +65,7 @@ public:
     double slopeCap() const { return slope_cap_; }
     bool appliesTo(const Terrain &terrain) const { return &terrain_ == &terrain; }
     const std::shared_ptr<const SafetyField> &field() const { return field_; }
+
 private:
     const Terrain &terrain_;
     std::shared_ptr<const SafetyField> field_;
@@ -67,4 +74,4 @@ private:
     std::vector<double> atlas_cumulative_area_;
 };
 
-} // namespace terrain25d
+}  // namespace terrain25d
