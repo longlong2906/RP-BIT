@@ -14,15 +14,16 @@
 extern "C" {
 #endif
 /* Handles are process-local, not thread-safe. Errors never cross this C ABI. */
-TC_API void *tc_create(const char *map_path, int enable_risk);
+TC_API void *tc_create(const char *map_path);
 TC_API void tc_destroy(void *terrain);
 TC_API const char *tc_error(void);
 TC_API int tc_valid_motion(void *terrain, double ax, double ay, double bx, double by);
-TC_API int tc_edge_cost(void *terrain, double ax, double ay, double bx, double by, double out5[5]);
+/* Returns 1 and the lifted length of the edge, or 0 without terrain data. */
+TC_API int tc_edge_cost(void *terrain, double ax, double ay, double bx, double by, double *length);
 TC_API int tc_height(void *terrain, double x, double y, double *z);
 TC_API int tc_bounds(void *terrain, double out4[4]);
-/* Disjoint wall seconds: load including core preprocessing, risk, collision index. */
-TC_API int tc_timings(void *terrain, double out3[3]);
+/* Disjoint wall seconds: load including core preprocessing, collision index. */
+TC_API int tc_timings(void *terrain, double out2[2]);
 /* Model conversion/voxel creation occurs here, before the solve timer. */
 TC_API void *tc_putn_create(void *terrain);
 TC_API void *tc_putn_create_paper(void *terrain, const double *cloud_xyz, size_t point_count);

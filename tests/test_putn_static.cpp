@@ -11,7 +11,7 @@ void near(double a,double b,double e=1e-8){require(std::isfinite(a)&&std::isfini
 Terrain make(std::function<double(double,double)> f,std::vector<Rect> rect={}) {
     std::vector<double> h;for(int j=0;j<=40;++j)for(int i=0;i<=40;++i)h.push_back(f(i*.2,j*.2));
     Terrain t(41,41,0,0,.2,.2,h,std::vector<int>(1600),rect,.3,.1,35);
-    TraversabilityConfig c;c.lambda=1;t.enableTraversability(c,TraversabilityBuildPolicy::SkipDominated);t.enableCollisionIndex();return t;
+    t.enableCollisionIndex();return t;
 }
 int main(){try{
     auto flat=make([](double,double){return 0.;});PutnStatic model(flat);
@@ -21,8 +21,8 @@ int main(){try{
     near(model.nativeCost(a,b),.6*(1+.1*(1/(1.0001-a.traversability)+1/(1.0001-b.traversability))));
     auto tilted=make([](double x,double){return .1*x;});PutnStatic tilted_model(tilted);
     auto p=tilted_model.fitPlane({4.137,4.249});require(p.available&&p.normal.z>0&&p.normal.x<-.01&&p.slope_deg>1,"slope model inactive");
-    // Common cost exact plane oracle: slope envelope is constant on a planar map.
-    double alpha=std::atan(.1),expected=std::sqrt(.6*.6+.06*.06)*(1+.5*std::pow(alpha/(35*3.14159265358979323846/180),2));
+    // Common cost exact plane oracle: the lifted length of the straight edge.
+    const double expected=std::sqrt(.6*.6+.06*.06);
     std::vector<PutnSnapshot> common,own;
     require(tilted_model.solve({2.137,3.249},{2.737,3.249},11,.2,false,20,[&](auto s){common.push_back(s);})==1,"common goal failed");
     near(common.front().planner_objective,expected);

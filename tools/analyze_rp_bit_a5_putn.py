@@ -18,8 +18,8 @@ from statistics import fmean
 from analyze_rp_bit import load
 from analyze_rp_bit_a5 import CHECKS, FASTER_SHARE, SPEED_RATIO, before_solve, solve, speed, spread, whole, worker_detail
 from analyze_rp_bit_a5_sem import markdown as sem_markdown
-from corridor_v4_execution import atomic_json as dump, read
 from rp_bit_protocol import A5, NATIVE, PUTN
+from trial_execution import atomic_json as dump, read
 
 
 def against(rows, method, baseline, slots):

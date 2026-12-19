@@ -65,9 +65,8 @@ class NativeWorkerTests(unittest.TestCase):
         case = self
         class Terrain:
             bounds = (0.,0.,4.,4.)
-            timings = dict(load_s=0.,risk_preprocessing_s=0.,collision_index_s=0.)
-            def __init__(self, library, map_path, paths, *, risk_enabled):
-                case.assertFalse(risk_enabled)
+            timings = dict(load_s=0.,collision_index_s=0.)
+            def __init__(self, library, map_path, paths):pass
             def evaluate_path(self, path):
                 case.assertFalse(case.active_solve, 'geometry measurement entered timed callback')
                 case.terrain_calls.append([list(p) for p in path])
@@ -149,7 +148,6 @@ class NativeWorkerTests(unittest.TestCase):
     def test_native_artifacts_inventory_hashes_persisted_bytes(self):
         trial,result=self.run_fixture([(.1,10.)])
         metadata=result['native_model']
-        self.assertFalse(metadata['common_a3_risk_field_enabled'])
         self.assertEqual(metadata['artifact_directory'],'native_model')
         self.assertEqual(set(metadata['raster_artifacts']),{'raster.npz','raster.json'})
         for name,checksum in metadata['raster_artifacts'].items():

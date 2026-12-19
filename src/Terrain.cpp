@@ -40,10 +40,6 @@ bool intersects(Point a, Point b, Rect r) {
 bool overlaps(Rect a, Rect b) {
     return a.xmin<=b.xmax && a.xmax>=b.xmin && a.ymin<=b.ymax && a.ymax>=b.ymin;
 }
-double rectangleDistance(Rect a, Rect b) {
-    return std::hypot(std::max({a.xmin-b.xmax,b.xmin-a.xmax,0.}),
-                      std::max({a.ymin-b.ymax,b.ymin-a.ymax,0.}));
-}
 bool pointInTriangle(Point p,const std::array<Point,3> &triangle) {
     bool nonnegative=true,nonpositive=true;
     for (std::size_t k=0;k<3;++k) {
@@ -70,20 +66,6 @@ double segmentTriangleDistance(Point a,Point b,const std::array<Point,3> &triang
                           pointSegment(c,a,b),pointSegment(d,a,b)});
     }
     return minimum;
-}
-double rectangleTriangleDistance(Rect rect,const std::array<Point,3> &triangle) {
-    // Edge distances alone miss a rectangle wholly inside a triangle.
-    for (Point corner:std::array<Point,4>{{{rect.xmin,rect.ymin},{rect.xmax,rect.ymin},
-                                         {rect.xmax,rect.ymax},{rect.xmin,rect.ymax}}})
-        if (pointInTriangle(corner,triangle)) return 0.;
-    return std::min({segmentRectangleDistance(triangle[0],triangle[1],rect),
-                     segmentRectangleDistance(triangle[1],triangle[2],rect),
-                     segmentRectangleDistance(triangle[2],triangle[0],rect)});
-}
-bool sameTraversabilityConfig(const TraversabilityConfig &a,const TraversabilityConfig &b) {
-    return a.lambda==b.lambda && a.slope_weight==b.slope_weight &&
-        a.clearance_weight==b.clearance_weight && a.clearance_comfort_m==b.clearance_comfort_m &&
-        a.feature_version==b.feature_version;
 }
 // Terrain::load takes whitespace-separated tokens from the whole file held in memory: formatted
 // stream extraction of every number was most of its time. The accepted inputs are the former ones.
@@ -146,9 +128,8 @@ double segmentRectangleDistance(Point a, Point b, Rect r) {
 Terrain::Terrain(int nx,int ny,double x0,double y0,double dx,double dy,
                  std::vector<double> heights,std::vector<int> cell_mask,
                  std::vector<Rect> obstacles,double robot_radius,double margin,double slope_deg)
-    : nx_(nx),ny_(ny),x0_(x0),y0_(y0),dx_(dx),dy_(dy),radius_(robot_radius+margin),slope_limit_deg_(slope_deg),
+    : nx_(nx),ny_(ny),x0_(x0),y0_(y0),dx_(dx),dy_(dy),radius_(robot_radius+margin),
       heights_(std::move(heights)),forbidden_(std::move(cell_mask)),obstacles_(std::move(obstacles)) {
-    const auto began=std::chrono::steady_clock::now();
     if (nx<2 || ny<2 || nx>100000 || ny>100000 ||
         heights_.size()!=static_cast<std::size_t>(nx)*ny ||
         forbidden_.size()!=static_cast<std::size_t>(nx-1)*(ny-1) ||
@@ -159,12 +140,7 @@ Terrain::Terrain(int nx,int ny,double x0,double y0,double dx,double dy,
         throw std::runtime_error("invalid terrain dimensions/model");
     auto box=bounds();
     if (!std::isfinite(box.xmax) || !std::isfinite(box.ymax)) throw std::runtime_error("extent overflow");
-    complete_constant_height_=std::isfinite(heights_.front());
-    for (double z:heights_) {
-        if (std::isinf(z)) throw std::runtime_error("infinite height");
-        complete_constant_height_=complete_constant_height_ &&
-            std::isfinite(z) && z==heights_.front();
-    }
+    for (double z:heights_) if (std::isinf(z)) throw std::runtime_error("infinite height");
     for (const auto &r:obstacles_) if (!finite({r.xmin,r.ymin}) || !finite({r.xmax,r.ymax}) ||
         r.xmin>=r.xmax || r.ymin>=r.ymax) throw std::runtime_error("invalid rectangle");
     const double limit=std::tan(slope_deg*std::acos(-1.)/180.);
@@ -177,7 +153,6 @@ Terrain::Terrain(int nx,int ny,double x0,double y0,double dx,double dy,
         double bx=(h(i+1,j+1)-h(i,j+1))/dx, ay=(h(i,j+1)-h(i,j))/dy;
         if (std::hypot(ax,by)>limit || std::hypot(bx,ay)>limit) mask=1;
     }
-    preprocessing_seconds_=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();
 }
 
 Terrain Terrain::load(const std::string &filename) {
@@ -449,208 +424,6 @@ double Terrain::surfaceCost(Point a,Point b) const {
     }
     return cost;
 }
-void Terrain::enableTraversability(const TraversabilityConfig &config,TraversabilityBuildPolicy policy) {
-    if (policy!=TraversabilityBuildPolicy::Legacy && policy!=TraversabilityBuildPolicy::SkipDominated)
-        throw std::invalid_argument("invalid traversability build policy");
-    if (!std::isfinite(config.lambda) || config.lambda<0 ||
-        !std::isfinite(config.slope_weight) || config.slope_weight<0 ||
-        !std::isfinite(config.clearance_weight) || config.clearance_weight<0 ||
-        config.slope_weight+config.clearance_weight!=1. ||
-        !std::isfinite(config.clearance_comfort_m) || config.clearance_comfort_m<=0 ||
-        slope_limit_deg_<=0 || config.feature_version!="cell_envelope_v1")
-        throw std::invalid_argument("invalid traversability configuration");
-    if (traversability_enabled_) {
-        if (!sameTraversabilityConfig(config,traversability_config_) || policy!=traversability_build_policy_)
-            throw std::logic_error("traversability configuration and build policy are immutable");
-        return;
-    }
-    const auto began=std::chrono::steady_clock::now();
-    const bool skip_dominated=policy==TraversabilityBuildPolicy::SkipDominated;
-    TraversabilityBuildStats stats;
-    const std::size_t count=static_cast<std::size_t>(nx_-1)*(ny_-1);
-    std::vector<TraversabilityCell> cells(count);
-    std::vector<std::array<double,2>> slopes(count);
-    std::vector<double> xs,ys;
-    if (skip_dominated) {
-        xs.resize(nx_);ys.resize(ny_);
-        // Preserve the canonical arithmetic used by the legacy builder; do not
-        // replace it with an accumulated coordinate or a local-coordinate stencil.
-        for (int i=0;i<nx_;++i) xs[i]=x0_+i*dx_;
-        for (int j=0;j<ny_;++j) ys[j]=y0_+j*dy_;
-    }
-    for (int j=0;j<ny_-1;++j) for (int i=0;i<nx_-1;++i) {
-        const auto index=static_cast<std::size_t>(j)*(nx_-1)+i;
-        cells[index].available=cellHasData(i,j);
-        if (!cells[index].available) continue;
-        ++stats.available_cells;
-        slopes[index]={{std::atan(std::hypot((h(i+1,j)-h(i,j))/dx_,
-                                            (h(i+1,j+1)-h(i+1,j))/dy_)),
-                        std::atan(std::hypot((h(i+1,j+1)-h(i,j+1))/dx_,
-                                            (h(i,j+1)-h(i,j))/dy_))}};
-    }
-    auto phase=std::chrono::steady_clock::now();
-    stats.slope_extraction_seconds=std::chrono::duration<double>(phase-began).count();
-    const auto map_box=bounds();
-    const double pad=32*std::numeric_limits<double>::epsilon()*std::max({1.,std::abs(map_box.xmin),
-        std::abs(map_box.xmax),std::abs(map_box.ymin),std::abs(map_box.ymax),radius_});
-    const double slope_limit=slope_limit_deg_*std::acos(-1.)/180.;
-    // Clamp in floating point before conversion; even a huge finite footprint
-    // must not overflow an integer candidate-cell index.
-    auto cellIndex=[](double coordinate,double origin,double spacing,int last) {
-        return static_cast<int>(std::clamp(std::floor((coordinate-origin)/spacing),0.,double(last)));
-    };
-    for (int j=0;j<ny_-1;++j) for (int i=0;i<nx_-1;++i) {
-        auto &feature=cells[static_cast<std::size_t>(j)*(nx_-1)+i];
-        if (!feature.available) continue;
-        const Rect cell=skip_dominated ? Rect{xs[i],ys[j],xs[i+1],ys[j+1]} :
-            Rect{x0_+i*dx_,y0_+j*dy_,x0_+(i+1)*dx_,y0_+(j+1)*dy_};
-        const auto index=static_cast<std::size_t>(j)*(nx_-1)+i;
-        // Both own triangles intersect this entire cell. Their known distance
-        // zero permits the seed without any geometric membership approximation.
-        double maximum_slope=skip_dominated ? std::max(slopes[index][0],slopes[index][1]) : 0.;
-        const int imin=cellIndex(cell.xmin-radius_-pad,x0_,dx_,nx_-2);
-        const int imax=cellIndex(cell.xmax+radius_+pad,x0_,dx_,nx_-2);
-        const int jmin=cellIndex(cell.ymin-radius_-pad,y0_,dy_,ny_-2);
-        const int jmax=cellIndex(cell.ymax+radius_+pad,y0_,dy_,ny_-2);
-        for (int tj=jmin;tj<=jmax && !(skip_dominated && maximum_slope>=slope_limit);++tj)
-            for (int ti=imin;ti<=imax && !(skip_dominated && maximum_slope>=slope_limit);++ti) {
-            ++stats.candidate_cells;
-            const auto other=static_cast<std::size_t>(tj)*(nx_-1)+ti;
-            // A triangle in a cell with ANY missing corner is unavailable,
-            // matching the existing whole-cell NoData model.
-            if (!cells[other].available) continue;
-            stats.candidate_triangles+=2;
-            if (skip_dominated && slopes[other][0]<=maximum_slope && slopes[other][1]<=maximum_slope) {
-                ++stats.dominated_cell_skips;stats.dominated_triangle_skips+=2;continue;
-            }
-            const Point sw=skip_dominated ? Point{xs[ti],ys[tj]} : Point{x0_+ti*dx_,y0_+tj*dy_};
-            const Point se{skip_dominated ? xs[ti+1] : x0_+(ti+1)*dx_,sw.y};
-            const Point ne{se.x,skip_dominated ? ys[tj+1] : y0_+(tj+1)*dy_},nw{sw.x,ne.y};
-            const std::array<std::array<Point,3>,2> triangles{{{{sw,se,ne}},{{sw,ne,nw}}}};
-            for (std::size_t k=0;k<2;++k) {
-                if (skip_dominated && maximum_slope>=slope_limit) break;
-                if (skip_dominated && slopes[other][k]<=maximum_slope) {
-                    ++stats.dominated_triangle_skips;continue;
-                }
-                ++stats.slope_distance_calls;
-                if (rectangleTriangleDistance(cell,triangles[k])<=radius_+pad)
-                    maximum_slope=std::max(maximum_slope,slopes[other][k]);
-            }
-        }
-        const double normalized_slope=std::min(1.,maximum_slope/slope_limit);
-        feature.slope_penalty=normalized_slope*normalized_slope;
-        if (skip_dominated && maximum_slope>=slope_limit) ++stats.slope_saturated_cells;
-    }
-    const auto envelope_end=std::chrono::steady_clock::now();
-    stats.slope_envelope_seconds=std::chrono::duration<double>(envelope_end-phase).count();
-    phase=envelope_end;
-    for (int j=0;j<ny_-1;++j) for (int i=0;i<nx_-1;++i) {
-        auto &feature=cells[static_cast<std::size_t>(j)*(nx_-1)+i];
-        if (!feature.available) continue;
-        const Rect cell=skip_dominated ? Rect{xs[i],ys[j],xs[i+1],ys[j+1]} :
-            Rect{x0_+i*dx_,y0_+j*dy_,x0_+(i+1)*dx_,y0_+(j+1)*dy_};
-        // Generic masks, NoData, excessive slope and map boundaries remain hard
-        // constraints, but are not silently relabelled as physical obstacles.
-        double minimum_distance=std::numeric_limits<double>::infinity();
-        for (const Rect &obstacle:obstacles_) {
-            ++stats.obstacle_distance_calls;
-            minimum_distance=std::min(minimum_distance,rectangleDistance(cell,obstacle));
-            // Evaluate exactly the legacy expression. A rearranged threshold
-            // can differ at a floating-point boundary and is not equivalent.
-            if (skip_dominated && std::max(0.,minimum_distance-radius_-pad)==0.) {
-                ++stats.clearance_saturated_cells;break;
-            }
-        }
-        if (!obstacles_.empty()) {
-            const double clearance=std::max(0.,minimum_distance-radius_-pad);
-            const double normalized_penalty=std::max(0.,1.-clearance/config.clearance_comfort_m);
-            feature.clearance_penalty=normalized_penalty*normalized_penalty;
-        }
-    }
-    stats.clearance_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-phase).count();
-    // Commit only after all allocations and preprocessing succeed.
-    traversability_cells_=std::move(cells);
-    traversability_config_=config;
-    traversability_build_policy_=policy;
-    traversability_preprocessing_seconds_=std::chrono::duration<double>(
-        std::chrono::steady_clock::now()-began).count();
-    stats.total_seconds=traversability_preprocessing_seconds_;
-    traversability_build_stats_=stats;
-    traversability_enabled_=true;
-}
-const TraversabilityConfig &Terrain::traversabilityConfig() const {
-    if (!traversability_enabled_) throw std::logic_error("traversability is not enabled");
-    return traversability_config_;
-}
-TraversabilityCell Terrain::featureCell(int i,int j) const {
-    if (!traversability_enabled_) throw std::logic_error("traversability is not enabled");
-    if (i<0 || i>=nx_-1 || j<0 || j>=ny_-1) throw std::out_of_range("feature cell outside map");
-    return traversability_cells_[static_cast<std::size_t>(j)*(nx_-1)+i];
-}
-TraversabilityCell Terrain::intervalFeature(Point a,Point b,Point midpoint) const {
-    auto incident=[](double value,double origin,double spacing,int nodes,bool constant) {
-        const double coordinate=(value-origin)/spacing;
-        const int containing=std::clamp(static_cast<int>(std::floor(coordinate)),0,nodes-2);
-        std::array<int,2> result{{containing,containing}};
-        if (constant) {
-            const double grid=std::round(coordinate);
-            const double grid_value=origin+grid*spacing;
-            // A boundary is the represented grid coordinate, not an epsilon-wide
-            // strip. Comparing the quotient to an integer misses canonical
-            // values such as .2*3 because division need not invert multiplication.
-            if (grid>0 && grid<nodes-1 && value==grid_value)
-                result={{static_cast<int>(grid)-1,static_cast<int>(grid)}};
-        }
-        return result;
-    };
-    const auto columns=incident(midpoint.x,x0_,dx_,nx_,a.x==b.x);
-    const auto rows=incident(midpoint.y,y0_,dy_,ny_,a.y==b.y);
-    TraversabilityCell result;
-    for (int j:rows) for (int i:columns) {
-        const auto &feature=traversability_cells_[static_cast<std::size_t>(j)*(nx_-1)+i];
-        if (!feature.available) continue;
-        result.available=true;
-        result.slope_penalty=std::max(result.slope_penalty,feature.slope_penalty);
-        result.clearance_penalty=std::max(result.clearance_penalty,feature.clearance_penalty);
-    }
-    return result;
-}
-EdgeCostBreakdown Terrain::edgeCostBreakdown(Point a,Point b,std::vector<Point3> *surface_points) const {
-    ++counters_.full_surface_cost_calls;
-    if (surface_points) surface_points->clear();
-    std::vector<double> cuts;
-    std::string reason;
-    if (!surfaceCuts(a,b,cuts,reason)) return {};
-    EdgeCostBreakdown out;
-    out.cost_terrain_m=out.risk_slope_integral_m=out.risk_clearance_integral_m=0.;
-    Point3 previous{};
-    bool has_previous=false;
-    double previous_t=0;
-    for (double t:cuts) {
-        Point p=mix(a,b,t); double z=0;
-        if (!height(p,z)) { if (surface_points) surface_points->clear(); return {}; }
-        if (has_previous) {
-            const double length=std::hypot(distanceXY(p,{previous.x,previous.y}),z-previous.z);
-            out.cost_terrain_m+=length;
-            ++counters_.triangle_visits;
-            if (traversability_enabled_) {
-                const auto feature=intervalFeature(a,b,mix(a,b,(previous_t+t)/2));
-                if (!feature.available) { if (surface_points) surface_points->clear(); return {}; }
-                out.risk_slope_integral_m+=length*feature.slope_penalty;
-                out.risk_clearance_integral_m+=length*feature.clearance_penalty;
-            }
-        }
-        previous={p.x,p.y,z}; has_previous=true; previous_t=t;
-        if (surface_points) surface_points->push_back(previous);
-    }
-    out.risk_integral_m=traversability_enabled_
-        ? traversability_config_.slope_weight*out.risk_slope_integral_m+
-          traversability_config_.clearance_weight*out.risk_clearance_integral_m : 0.;
-    out.objective_value=out.cost_terrain_m+
-        (traversability_enabled_ ? traversability_config_.lambda*out.risk_integral_m : 0.);
-    out.has_data=true;
-    return out;
-}
 EdgeEvaluation Terrain::evaluate(Point a,Point b) const {
     bool valid=validMotion(a,b); auto edge=surfaceEdge(a,b);
     return {valid && edge.has_data, edge.cost,edge.points.empty()?0:edge.points.size()-1,
@@ -662,8 +435,5 @@ double Terrain::lowerBound(Point a,Point b,bool lifted) const {
     double za=0,zb=0;
     if (!height(a,za) || !height(b,zb)) return std::numeric_limits<double>::infinity();
     return std::hypot(distanceXY(a,b),za-zb);
-}
-double Terrain::solutionLowerBound(Point start,Point q,Point goal,bool lifted) const {
-    return lowerBound(start,q,lifted)+lowerBound(q,goal,lifted);
 }
 }

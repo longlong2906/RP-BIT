@@ -20,15 +20,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 sys.path.insert(0, str(ROOT/"tests"))
 
-from corridor_v4_execution import THREAD_ENV
 from native_paper_oracle import NativePaperOracle
 from native_paper_v3_sem_evaluator import SharedSEMField
 import rp_bit_protocol as protocol
 from rp_bit_validation import validate_trial as score_trial
-from run_safe_length import _csv_path, dump
-from safe_length_field import file_hash
-from sem_exposure_validation import OBJECTIVE, validate_trial
 from terrain_io import write_map
+from trial_execution import THREAD_ENV, atomic_json as dump, file_hash
+from trial_validation import OBJECTIVE, _csv_path, validate_trial
 from test_safe_length_oracle import write_exchange
 
 WORK = 2500

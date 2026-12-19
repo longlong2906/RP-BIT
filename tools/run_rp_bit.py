@@ -13,8 +13,8 @@ import platform
 import sys
 import time
 
-from corridor_v4_execution import (atomic_json as dump, digest, file_hash, read, run_spawn_lanes,
-                                   set_thread_limits, utc_now)
+from trial_execution import (atomic_json as dump, collect_trial, digest, file_hash, read, run_spawn_lanes,
+                             set_thread_limits, utc_now)
 
 set_thread_limits()
 import rp_bit_protocol as protocol
@@ -32,15 +32,14 @@ def phase_config(config, phase):
 
 def _collect(task):
     import rp_bit_a5_field
-    from run_sem_exposure import _collect_trial
     methods = task["config"]["methods"]
     # SEM-RRT* and PUTN both run in the native worker, without the planner SEM field file.
     # A5, the lattice and the OMPL baselines receive the same field in the binary container; every other kind keeps
     # the text exchange.
-    return _collect_trial(task, request_builder=protocol.request_for,
-                          is_native=lambda entry: methods[entry["method"]]["kind"] in protocol.NATIVE_KINDS,
-                          field_exchange=lambda entry: (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
-                          if methods[entry["method"]]["kind"] in (protocol.A5, protocol.LATTICE, protocol.OMPL) else None)
+    return collect_trial(task, request_builder=protocol.request_for,
+                         is_native=lambda entry: methods[entry["method"]]["kind"] in protocol.NATIVE_KINDS,
+                         field_exchange=lambda entry: (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
+                         if methods[entry["method"]]["kind"] in (protocol.A5, protocol.LATTICE, protocol.OMPL) else None)
 
 
 def _validate_map(task):
@@ -68,11 +67,8 @@ def _maps(config, phase, directory):
     if kind == "dev":
         known = {item["map_id"]: item for item in read(protocol.DEV_MANIFEST)["maps"]}
         return {name: known[name] for _, _, name in wanted}
-    from run_pri_pathsearch import _prepare_map
-    profile = "smoke" if kind == "smoke" else "generated"
-    settings = dict(profiles={profile: dict(spacing_m=.2)})
-    return {name: _prepare_map(directory, dict(map_id=name, family=family, map_seed=seed, phase=profile), settings)
-            for family, seed, name in wanted}
+    from terrain_maps import prepare_map
+    return {name: prepare_map(directory, name, family, seed, smoke=kind == "smoke") for family, seed, name in wanted}
 
 
 def _lanes(tasks, cores, key):

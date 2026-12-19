@@ -559,13 +559,13 @@ ob::InformedSamplerPtr RpObjective::allocInformedStateSampler(const ob::ProblemD
     ++policy_.sampler_allocations;
     const unsigned limit=std::min(attempts,options_.sample_attempts);
     if(!from_start_)
-        return std::make_shared<TerrainInformedSampler>(p,limit,map_,true,start_,goal_,policy_,false,safety_,true);
+        return std::make_shared<TerrainInformedSampler>(p,limit,map_,start_,goal_,policy_,safety_);
     return std::make_shared<RpInformedSampler>(p,limit,*this,counters_);
 }
 
 RpProblem makeRpProblem(const Terrain &map,std::shared_ptr<const SafetyPolicy> safety,Point start,Point goal,
                         const RpBitOptions &options,PolicyCounters &policy,RpCounters &counters) {
-    if(!safety||!safety->appliesTo(map)||safety->riskCap()!=40.||safety->slopeCap()!=35.||!safety->corridorMask().empty())
+    if(!safety||!safety->appliesTo(map)||safety->riskCap()!=40.||safety->slopeCap()!=35.)
         throw std::runtime_error("RP-BIT* requires the full safe cap40/slope35 domain");
     if(!std::isfinite(options.lambda)||options.lambda<0.||options.samples_per_batch==0||options.sample_attempts==0||
        !std::isfinite(options.rewire_factor)||options.rewire_factor<=1.)throw std::runtime_error("invalid RP-BIT* options");
@@ -578,7 +578,7 @@ RpProblem makeRpProblem(const Terrain &map,std::shared_ptr<const SafetyPolicy> s
     p.si->setStateValidityChecker([safety,&policy](const ob::State *state) {
         ++policy.safety_state_checks;const auto q=point(state);return safety->rejectionReason(q,q).empty();
     });
-    p.si->setMotionValidator(std::make_shared<TerrainMotionValidator>(p.si,map,safety,&policy));p.si->setup();
+    p.si->setMotionValidator(std::make_shared<TerrainMotionValidator>(p.si,safety,policy));p.si->setup();
     p.pdef=std::make_shared<ob::ProblemDefinition>(p.si);
     ob::ScopedState<> s(space),g(space);setPoint(s.get(),start);setPoint(g.get(),goal);
     p.pdef->addStartState(s.get());

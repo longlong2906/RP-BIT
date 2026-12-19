@@ -33,8 +33,8 @@ from pathlib import Path
 from statistics import fmean, pstdev
 
 from analyze_rp_bit import _interval, bootstrap, load
-from corridor_v4_execution import atomic_json as dump, read
 from rp_bit_protocol import A5, NATIVE
+from trial_execution import atomic_json as dump, read
 
 A4 = "a4_rpbit_l33_m20"
 FACTORS = ("C1", "C2", "C3", "C4")

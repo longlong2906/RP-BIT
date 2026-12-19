@@ -1,4 +1,4 @@
-// A5 worker. Included after RpBitWorker.inc; A4 and the legacy workers are unchanged.
+// A5 worker. Included after RpBitWorker.inc; the A4 worker is unchanged.
 // Output follows the A4 / SEM-exposure schema, so the independent validators apply as they are.
 #include "terrain25d/RpBitA5.hpp"
 int runRpBitA5Worker(const bj::object &request,const fs::path &output,bool cloudHandshake) {
@@ -7,7 +7,7 @@ int runRpBitA5Worker(const bj::object &request,const fs::path &output,bool cloud
             throw std::runtime_error(std::string("RP-BIT* A5 requires ")+key+"="+expected);
     };
     requireString("planner_id","bitstar_a3");requireString("objective_type","surface_length_sem_exposure");
-    for(const char *key:{"traversability","pri_portfolio","pri_pathsearch","work_iterations","rp_bit","rp_refine_replay"})
+    for(const char *key:{"work_iterations","rp_bit","rp_refine_replay"})
         if(request.if_contains(key))throw std::runtime_error("RP-BIT* A5 incompatible request field: "+std::string(key));
     for(const char *key:{"state_cache","scalar_cost","sampler_query_cache","collision_index"})
         if(!request.if_contains(key)||!bj::value_to<bool>(request.at(key)))

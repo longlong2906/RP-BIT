@@ -1,7 +1,7 @@
 """Verdict of a phase that runs RP-BIT* (the A5 primary arm) beside the OMPL baselines on the same J, raw and with
 rpRefine, SEM-RRT* with rpRefine, SEM-RRT* and the safe lattice arm.
 
-Registered reading (docs/RP_OMPL_BASELINES.md): RP-BIT* against each judged baseline L (the OMPL arms and SEM-RRT* +
+Registered reading: RP-BIT* against each judged baseline L (the OMPL arms and SEM-RRT* +
 rpRefine), paired over the slots of the phase, with the map -> seed bootstrap of tools/analyze_rp_bit.py (replicates and
 seed of the config, one-sided 95% bounds):
   dPSR = PSR(RP-BIT*) - PSR(L) over every slot;
@@ -31,8 +31,8 @@ from statistics import fmean, median
 from analyze_rp_bit import load
 from analyze_rp_bit_a5 import before_solve, j30_against, solve, spread, whole
 from analyze_rp_bit_lattice import J30_MARGIN, PSR_MARGIN, against
-from corridor_v4_execution import atomic_json as dump, read
 from rp_bit_protocol import A5, DERIVED, LATTICE, NATIVE, OMPL, OMPL_PLANNERS
+from trial_execution import atomic_json as dump, read
 
 LABELS = dict(W="RP-BIT* dừng sớm hơn, chất lượng không kém", L="baseline dừng sớm hơn, chất lượng không kém",
               U="đánh đổi hoặc chưa rõ")

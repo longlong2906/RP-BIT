@@ -1,16 +1,14 @@
 """Analytic SEM and closed-grid traversal controls; no experimental results."""
-import json
 import math
 from pathlib import Path
 import sys
-import tempfile
 import unittest
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
-from native_paper_v3_sem_evaluator import SharedSEMField, ensure_shared_field, file_hash
+from native_paper_v3_sem_evaluator import SharedSEMField
 
 
 def lattice(extent=4., slope=(0., 0.)):
@@ -20,10 +18,6 @@ def lattice(extent=4., slope=(0., 0.)):
 
 
 class SharedSEMTests(unittest.TestCase):
-    def setUp(self):
-        self.fixtures = ROOT/"tests/fixtures/native_paper_v3"
-        self.fixtures.mkdir(parents=True, exist_ok=True)
-
     def test_flat_and_population_variance(self):
         field = SharedSEMField(lattice(), (0., 0., 4., 4.))
         self.assertTrue(field.valid.all())
@@ -113,23 +107,6 @@ class SharedSEMTests(unittest.TestCase):
             self.assertEqual(set(field.path_cells([a, b])), expected, (a, b))
             midpoint = (a+b)/2
             self.assertEqual(set(field.path_cells([a, midpoint, b])), expected, (a, b))
-
-    def test_saved_field_hash_identity_and_readonly(self):
-        with tempfile.TemporaryDirectory(prefix="analytic_shared_sem_", dir=self.fixtures) as directory:
-            directory = Path(directory)
-            cloud = directory/"fixture.cloud.npy"
-            np.save(cloud, lattice(), allow_pickle=False)
-            output = directory/"evaluator"
-            original = ensure_shared_field(output, cloud, file_hash(cloud), (0., 0., 4., 4.), "fixture_map_hash")
-            restored = ensure_shared_field(output, cloud, file_hash(cloud), (0., 0., 4., 4.), "fixture_map_hash")
-            np.testing.assert_array_equal(original.risk, restored.risk)
-            self.assertFalse(restored.risk.flags.writeable)
-            with self.assertRaisesRegex(ValueError, "identity"):
-                ensure_shared_field(output, cloud, file_hash(cloud), (0., 0., 4., 4.), "changed_map_hash")
-            with (output/"field.npz").open("ab") as stream:
-                stream.write(b"tampered_fixture")
-            with self.assertRaisesRegex(ValueError, "hash"):
-                ensure_shared_field(output, cloud, file_hash(cloud), (0., 0., 4., 4.), "fixture_map_hash")
 
 
 if __name__ == "__main__":

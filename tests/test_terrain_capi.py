@@ -18,12 +18,13 @@ def main():
                 dll_dirs.append(os.add_dll_directory(str(directory)))
     lib = C.CDLL(str(args.library.resolve()))
     ptr, d = C.c_void_p, C.c_double
-    lib.tc_create.argtypes, lib.tc_create.restype = [C.c_char_p, C.c_int], ptr
+    lib.tc_create.argtypes, lib.tc_create.restype = [C.c_char_p], ptr
     lib.tc_destroy.argtypes = [ptr]
     lib.tc_error.restype = C.c_char_p
     lib.tc_valid_motion.argtypes = [ptr, d, d, d, d]
     lib.tc_edge_cost.argtypes = [ptr, d, d, d, d, C.POINTER(d)]
     lib.tc_height.argtypes = [ptr, d, d, C.POINTER(d)]
+    lib.tc_timings.argtypes = [ptr, C.POINTER(d)]
     lib.tc_putn_create.argtypes, lib.tc_putn_create.restype = [ptr], ptr
     lib.tc_putn_destroy.argtypes = [ptr]
     lib.tc_putn_stats.argtypes = [ptr, C.POINTER(d)]
@@ -36,16 +37,16 @@ def main():
         text += " ".join(["0"] * (n*n)) + "\nmask\n"
         text += " ".join(["0"] * ((n-1)**2)) + "\nrectangles 0\nend\n"
         path.write_text(text)
-        terrain = lib.tc_create(os.fsencode(path), 1)
+        terrain = lib.tc_create(os.fsencode(path))
         assert terrain, lib.tc_error()
         try:
-            cost = (d * 5)()
+            cost, timings = d(), (d * 2)()
             assert lib.tc_valid_motion(terrain, 1, 1, 7, 7) == 1
             assert lib.tc_valid_motion(terrain, .4, 1, 7, 7) == 0
-            assert lib.tc_edge_cost(terrain, 1, 1, 7, 7, cost) == 1
-            assert math.isclose(cost[0], math.sqrt(72), rel_tol=1e-12)
-            assert list(cost)[1:4] == [0, 0, 0]
-            assert cost[4] == cost[0]
+            assert lib.tc_edge_cost(terrain, 1, 1, 7, 7, C.byref(cost)) == 1
+            assert math.isclose(cost.value, math.sqrt(72), rel_tol=1e-12)
+            assert lib.tc_edge_cost(terrain, 1, 1, 9, 9, C.byref(cost)) == 0
+            assert lib.tc_timings(terrain, timings) == 1 and min(timings) > 0
             assert lib.tc_valid_motion(None, 1, 1, 2, 2) == -1
             assert b"null" in lib.tc_error()
             planner = lib.tc_putn_create(terrain)
@@ -72,7 +73,7 @@ def main():
                 lib.tc_putn_destroy(planner)
         finally:
             lib.tc_destroy(terrain)
-    print("PASS C ABI loader, analytic edge tuple, hard validity, exception boundary, PUTN callback")
+    print("PASS C ABI loader, analytic edge length, hard validity, exception boundary, PUTN callback")
 
 
 if __name__ == "__main__":

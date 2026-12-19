@@ -1,4 +1,4 @@
-"""Opt-in, bounded edge reuse for schema-11 posthoc geometry validation.
+"""Bounded edge reuse for geometry validation after the run.
 
 Every miss executes the existing independent continuous Oracle. Neither planner
 geometry nor native costs are consulted. validate_path and its endpoint, cost,
@@ -154,10 +154,6 @@ class NativePaperOracle(IndependentOracle):
     def _swept_slope(self, a, b):
         return self._memo("swept_slope", a, b, None,
                           lambda: super(NativePaperOracle, self)._swept_slope(a, b))
-
-    def traversability_edge(self, a, b, config):
-        return self._memo("traversability_edge", a, b, config,
-                          lambda: super(NativePaperOracle, self).traversability_edge(a, b, config))
 
     def cache_info(self):
         return dict(version=VERSION, map_sha256=self.map_sha256, **self._counts,

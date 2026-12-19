@@ -38,9 +38,6 @@ public:
     // Unique row-major closed-cell IDs, including zero-length boundary contacts.
     // Empty means invalid/outside geometry. This is not a footprint traversal.
     std::vector<std::size_t> touchedCells(Point a, Point b) const;
-    // Integral of the piecewise-constant SEM risk along the lifted connector.
-    // Grid-line intervals use the maximum risk of incident closed cells.
-    std::optional<double> edgeExposure(const Terrain &terrain, Point a, Point b) const;
 private:
     std::size_t index(int i, int j) const;
     int nx_, ny_;
@@ -52,7 +49,7 @@ private:
 class SafetyPolicy {
 public:
     SafetyPolicy(const Terrain &terrain, std::shared_ptr<const SafetyField> field,
-                 double riskCap = 40., double slopeCap = 35., std::vector<int> corridorMask = {});
+                 double riskCap = 40., double slopeCap = 35.);
     bool validState(Point point) const;
     bool validMotion(Point a, Point b) const;
     std::string rejectionReason(Point a, Point b) const;
@@ -62,14 +59,12 @@ public:
     double slopeCap() const { return slope_cap_; }
     bool appliesTo(const Terrain &terrain) const { return &terrain_ == &terrain; }
     const std::shared_ptr<const SafetyField> &field() const { return field_; }
-    const std::vector<int> &corridorMask() const { return corridor_mask_; }
 private:
     const Terrain &terrain_;
     std::shared_ptr<const SafetyField> field_;
     double risk_cap_, slope_cap_, atlas_area_ = 0.;
     std::vector<std::size_t> atlas_cells_;
     std::vector<double> atlas_cumulative_area_;
-    std::vector<int> corridor_mask_;
 };
 
 } // namespace terrain25d

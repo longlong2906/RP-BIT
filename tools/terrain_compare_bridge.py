@@ -19,7 +19,7 @@ class TerrainBridge:
     CALLBACK = C.CFUNCTYPE(None, C.c_double, C.POINTER(C.c_double),
                           C.POINTER(C.c_double), C.c_size_t, C.c_double, C.c_void_p)
 
-    def __init__(self, library, map_file, library_search_paths=(), *, risk_enabled=True):
+    def __init__(self, library, map_file, library_search_paths=()):
         self.library_path = str(Path(library).resolve())
         self._dll_dirs = []
         if os.name == "nt" and hasattr(os, "add_dll_directory"):
@@ -27,10 +27,7 @@ class TerrainBridge:
                 self._dll_dirs.append(os.add_dll_directory(str(Path(directory).resolve())))
         self.lib = C.CDLL(self.library_path)
         self._declare()
-        if type(risk_enabled) is not bool:
-            raise ValueError("risk_enabled must be bool")
-        self.risk_enabled = risk_enabled
-        self.handle = self.lib.tc_create(os.fsencode(map_file), int(risk_enabled))
+        self.handle = self.lib.tc_create(os.fsencode(map_file))
         if not self.handle:
             raise BridgeError(self.error())
 
@@ -39,7 +36,7 @@ class TerrainBridge:
         d = C.c_double
         p = C.POINTER(d)
         signatures = {
-            "tc_create": ([C.c_char_p, C.c_int], C.c_void_p),
+            "tc_create": ([C.c_char_p], C.c_void_p),
             "tc_destroy": ([C.c_void_p], None),
             "tc_error": ([], C.c_char_p),
             "tc_valid_motion": ([C.c_void_p, d, d, d, d], C.c_int),
@@ -83,16 +80,16 @@ class TerrainBridge:
         return bool(value)
 
     def edge_cost(self, a, b):
-        values = (C.c_double * 5)()
-        result = self.lib.tc_edge_cost(self.handle, *self._point(a), *self._point(b), values)
+        """Lifted length of the straight edge; None without terrain data."""
+        out = C.c_double()
+        result = self.lib.tc_edge_cost(self.handle, *self._point(a), *self._point(b), C.byref(out))
         if result < 0:
             raise BridgeError(self.error())
         if not result:
             return None
-        out = tuple(values)
-        if not all(math.isfinite(x) and x >= 0 for x in out):
-            raise BridgeError("invalid canonical edge-cost tuple")
-        return out
+        if not math.isfinite(out.value) or out.value < 0:
+            raise BridgeError("invalid canonical edge cost")
+        return out.value
 
     def height(self, q):
         out = C.c_double()
@@ -109,28 +106,25 @@ class TerrainBridge:
 
     @property
     def timings(self):
-        out = (C.c_double * 3)()
+        out = (C.c_double * 2)()
         if self.lib.tc_timings(self.handle, out) != 1:
             raise BridgeError(self.error())
-        return dict(zip(("load_s", "risk_preprocessing_s", "collision_index_s"), out))
+        return dict(zip(("load_s", "collision_index_s"), out))
 
     def evaluate_path(self, path):
         path = [self._point(p) for p in path]
         if not path or not self.valid_motion(path[0], path[0]):
             raise BridgeError("invalid empty path/start")
-        sums = [0.] * 5
-        xy = 0.
+        length = xy = 0.
         for a, b in zip(path, path[1:]):
             if not self.valid_motion(a, b):
                 raise BridgeError("adapter supplied hard-invalid incumbent")
             edge = self.edge_cost(a, b)
             if edge is None:
                 raise BridgeError("missing edge objective for valid incumbent")
-            sums = [x + y for x, y in zip(sums, edge)]
+            length += edge
             xy += math.dist(a, b)
-        return dict(zip(("cost_terrain_m", "risk_slope_integral_m",
-                         "risk_clearance_integral_m", "risk_integral_m",
-                         "evaluation_objective_value"), sums), length_xy_m=xy)
+        return dict(cost_terrain_m=length, length_xy_m=xy)
 
 
 class PutnBridge:

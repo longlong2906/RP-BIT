@@ -56,7 +56,6 @@ void recordRejection(PolicyCounters &c,const std::string &reason) {
     if(reason=="missing_sem_support")++c.safety_support_rejections;
     else if(reason=="sem_risk_above_cap")++c.safety_risk_rejections;
     else if(reason=="swept_slope_above_cap")++c.safety_slope_rejections;
-    else if(reason=="outside_corridor")++c.safety_corridor_rejections;
     else ++c.safety_geometry_rejections;
 }
 // The verdicts of TerrainMotionValidator, with RP-BIT*'s slope shortcut (C2) when an envelope is given.
@@ -98,7 +97,7 @@ private:
     std::function<bool(Point,Point)> filter_;
 };
 
-// OMPL's planner with the settings of docs/RP_OMPL_BASELINES.md. Exactly one of the typed pointers is set.
+// OMPL's planner with the settings fixed for the comparison. Exactly one of the typed pointers is set.
 struct Baseline {
     ob::PlannerPtr planner;
     std::shared_ptr<og::BITstar> bit;   // also ABIT*
@@ -142,7 +141,7 @@ Baseline makeBaseline(const RpProblem &problem,const std::string &id,const RpBit
         b.ait->trackApproximateSolutions(false);b.ait->setMaxNumberOfGoals(1u);
     } else if(id=="informed_rrtstar") {
         b.rrt=std::make_shared<ObservedRRTstar<og::InformedRRTstar>>(si);b.planner=b.rrt;b.name="ompl::geometric::InformedRRTstar";
-        // As in makePlannerProblem (src/OmplIntegration.cpp): OMPL's automatic range; J has no closed-form informed measure.
+        // OMPL's automatic range; J has no closed-form informed measure.
         b.rrt->setRange(0.);b.rrt->setGoalBias(.05);b.rrt->setKNearest(true);
         b.rrt->setRewireFactor(common.rewire_factor);b.rrt->setDelayCC(true);
         b.rrt->setNumSamplingAttempts(common.sample_attempts);

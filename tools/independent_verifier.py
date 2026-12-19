@@ -204,117 +204,6 @@ class Oracle:
         signs=[np.cross(triangle[(k+1)%3]-triangle[k],np.asarray(point)-triangle[k]) for k in range(3)]
         return min(signs)>=-1e-13 or max(signs)<=1e-13
 
-    @classmethod
-    def triangle_rect_distance(cls, triangle, rect):
-        corners=[(rect[0],rect[1]),(rect[2],rect[1]),(rect[2],rect[3]),(rect[0],rect[3])]
-        if any(cls._inside_triangle(c,triangle) for c in corners):return 0.
-        return min(cls.segment_rect_distance(triangle[k],triangle[(k+1)%3],rect) for k in range(3))
-
-    @staticmethod
-    def _rect_distance(a,b):
-        return math.hypot(max(a[0]-b[2],b[0]-a[2],0.),max(a[1]-b[3],b[1]-a[3],0.))
-
-    @staticmethod
-    def _triangles_rect_distances(triangles,rect):
-        """Vectorized convex-polygon distance, independent of C++ traversal."""
-        lo=np.asarray(rect[:2]);hi=np.asarray(rect[2:])
-        delta=np.maximum(np.maximum(lo-triangles,triangles-hi),0.)
-        best=np.sqrt(np.sum(delta*delta,axis=2)).min(axis=1)
-        corners=np.asarray([[lo[0],lo[1]],[hi[0],lo[1]],[hi[0],hi[1]],[lo[0],hi[1]]])
-        inside=np.ones((len(triangles),4),dtype=bool)
-        for k in range(3):
-            a=triangles[:,k];d=triangles[:,(k+1)%3]-a
-            offset=corners[None,:,:]-a[:,None,:]
-            inside &= d[:,None,0]*offset[:,:,1]-d[:,None,1]*offset[:,:,0]>=-1e-13
-            length2=np.sum(d*d,axis=1)
-            t=np.clip(np.sum(offset*d[:,None,:],axis=2)/length2[:,None],0.,1.)
-            residual=offset-t[:,:,None]*d[:,None,:]
-            best=np.minimum(best,np.sqrt(np.sum(residual*residual,axis=2)).min(axis=1))
-            lower=np.zeros(len(a));upper=np.ones(len(a));possible=np.ones(len(a),dtype=bool)
-            for axis in (0,1):
-                nonzero=d[:,axis]!=0
-                possible &= nonzero | ((a[:,axis]>=lo[axis]) & (a[:,axis]<=hi[axis]))
-                den=np.where(nonzero,d[:,axis],1.)
-                t0=(lo[axis]-a[:,axis])/den;t1=(hi[axis]-a[:,axis])/den
-                lower=np.maximum(lower,np.where(nonzero,np.minimum(t0,t1),-np.inf))
-                upper=np.minimum(upper,np.where(nonzero,np.maximum(t0,t1),np.inf))
-            best=np.where(possible & (lower<=upper),0.,best)
-        return np.where(inside.any(axis=1),0.,best)
-
-    @staticmethod
-    def _traversability_config(config):
-        keys=("lambda","slope_weight","clearance_weight","clearance_comfort_m")
-        if config.get("feature_version")!="cell_envelope_v1":raise ValueError("unsupported traversability feature version")
-        values=tuple(float(config[k]) for k in keys)
-        if not all(math.isfinite(v) and v>=0 for v in values) or values[3]<=0:
-            raise ValueError("invalid traversability parameters")
-        if values[1]+values[2]!=1.:raise ValueError("risk weights must sum to one")
-        return values
-
-    def traversability_features(self, config):
-        """Reconstruct fixed cell envelopes from raw triangles, never C++ output."""
-        parameters=self._traversability_config(config)
-        cache=getattr(self,"_traversability_cache",{})
-        feature_key=(config["feature_version"],parameters[3])
-        if feature_key in cache:return cache[feature_key]
-        _,_,_,comfort=parameters;r=self.radius+self.margin;cells=[]
-        triangle_slopes=self.triangle_slopes
-        for j in range(self.ny-1):
-            for i in range(self.nx-1):
-                rect=(self.x0+i*self.dx,self.y0+j*self.dy,self.x0+(i+1)*self.dx,self.y0+(j+1)*self.dy)
-                available=bool(np.all(self.cell_triangle_ids[j,i]>=0));alpha=0.
-                i0=max(0,i-math.ceil(r/self.dx)-1);i1=min(self.nx-2,i+math.ceil(r/self.dx)+1)
-                j0=max(0,j-math.ceil(r/self.dy)-1);j1=min(self.ny-2,j+math.ceil(r/self.dy)+1)
-                ids=self.cell_triangle_ids[j0:j1+1,i0:i1+1].reshape(-1)
-                ids=ids[ids>=0]
-                distances=self._triangles_rect_distances(self.vertices[ids],rect) if len(ids) else np.array([])
-                matching=ids[distances<=r+1e-13];found=len(matching)>0
-                if found:alpha=float(triangle_slopes[matching].max())
-                available=available and found
-                slope_penalty=min(1.,max(0.,alpha/self.slope))**2 if self.slope>0 else (1. if alpha>0 else 0.)
-                clearance=min((self._rect_distance(rect,o)-r for o in self.rectangles),default=math.inf)
-                clearance_penalty=max(0.,1.-max(0.,clearance)/comfort)**2
-                cells.append(dict(available=available,slope_penalty=slope_penalty,
-                                  clearance_penalty=clearance_penalty,maximum_slope_deg=alpha))
-        result={"nx_cells":self.nx-1,"ny_cells":self.ny-1,"cells":cells}
-        cache[feature_key]=result;self._traversability_cache=cache
-        return result
-
-    def _point_cells(self,q,boundary_axes=(True,True)):
-        indices=[]
-        for value,origin,spacing,count,constant in zip(q,(self.x0,self.y0),(self.dx,self.dy),(self.nx,self.ny),boundary_axes):
-            u=(value-origin)/spacing;k=math.floor(u)
-            candidates=[k]
-            nearest=int(round(u))
-            if constant and value==origin+nearest*spacing:candidates=[nearest-1,nearest]
-            indices.append([v for v in candidates if 0<=v<count-1])
-        return [(i,j) for j in indices[1] for i in indices[0]]
-
-    def traversability_edge(self,a,b,config):
-        lam,sw,cw,_=self._traversability_config(config)
-        fields=self.traversability_features(config)
-        boundary_axes=(a[0]==b[0],a[1]==b[1])
-        try:
-            length,points=self.surface(a,b)
-            slope_parts=[];clearance_parts=[]
-            for p,q in zip(points,points[1:]):
-                midpoint=(np.asarray(p[:2])+q[:2])/2
-                cells=[fields["cells"][j*(self.nx-1)+i] for i,j in self._point_cells(midpoint,boundary_axes)]
-                cells=[c for c in cells if c["available"]]
-                if not cells:raise ValueError("unavailable_traversability_cell")
-                ell=math.dist(p,q)
-                slope_parts.append(ell*max(c["slope_penalty"] for c in cells))
-                clearance_parts.append(ell*max(c["clearance_penalty"] for c in cells))
-            if not len(points)>1:
-                cells=[fields["cells"][j*(self.nx-1)+i] for i,j in self._point_cells(a)]
-                if not any(c["available"] for c in cells):raise ValueError("unavailable_traversability_cell")
-            rs=math.fsum(slope_parts);rc=math.fsum(clearance_parts);risk=sw*rs+cw*rc
-            return dict(has_data=True,cost_terrain_m=length,risk_slope_integral_m=rs,
-                        risk_clearance_integral_m=rc,risk_integral_m=risk,objective_value=length+lam*risk)
-        except ValueError as error:
-            return dict(has_data=False,reason=str(error),**{k:None for k in
-                ("cost_terrain_m","risk_slope_integral_m","risk_clearance_integral_m","risk_integral_m","objective_value")})
-
     def _swept_slope(self,a,b):
         # Capsule/triangle overlap via endpoint inclusion, edge/segment distances.
         # The radius-zero case uses the same closed-set convention as hard validity.
@@ -346,13 +235,12 @@ class Oracle:
             return float(np.linalg.norm(p-x-t*w))
         return min(point_segment(a,c,d),point_segment(b,c,d),point_segment(c,a,b),point_segment(d,a,b))
 
-    def validate_path(self,xy,start,goal,claimed_cost=None,surface=None,tol=1e-8,*,traversability=None,claimed_metrics=None,
+    def validate_path(self,xy,start,goal,claimed_cost=None,surface=None,tol=1e-8,*,
                       geometric_safety_metrics=False,clearance_metrics=True):
         """Validate the full swept footprint; optional clearance is reporting only.
 
-        Schema 12 disables clearance measurements without weakening valid_edge,
-        swept-slope checks or the independently integrated native A3-T objective.
-        The default preserves the historical verifier output.
+        Disabling the clearance measurements does not weaken valid_edge or the
+        swept-slope check.
         """
         began=time.perf_counter()
         errors=[];cost=0.;xy_length=0.;clearance=math.inf;max_slope=0.
@@ -407,23 +295,12 @@ class Oracle:
                 "validation_wall_s":time.perf_counter()-began,
                 "method":"explicit_triangle_halfplane_clipping_and_quadratic_capsule_distance"}
         if clearance_metrics:result["minimum_footprint_clearance_m"]=clearance
-        if traversability is not None:
-            metrics=[self.traversability_edge(a,b,traversability) for a,b in pairs]
-            if not all(m["has_data"] for m in metrics):errors.append("unavailable_traversability_path")
-            else:
-                for key in ("objective_value","risk_slope_integral_m","risk_clearance_integral_m","risk_integral_m"):
-                    result[key]=math.fsum(m[key] for m in metrics)
-                for key in ("objective_value","cost_terrain_m","risk_slope_integral_m","risk_clearance_integral_m","risk_integral_m","length_xy_m"):
-                    claimed=(claimed_metrics or {}).get(key)
-                    if claimed_metrics is not None and (not isinstance(claimed,(int,float)) or not math.isfinite(claimed) or
-                        abs(result[key]-claimed)>tol+tol*max(abs(result[key]),abs(claimed))):errors.append(key+"_mismatch")
-        if traversability is not None or geometric_safety_metrics:
+        if geometric_safety_metrics:
             if clearance_metrics:
                 obstacle_clearance=min((self.segment_rect_distance(a,b,rect)-self.radius-self.margin
                                        for a,b in pairs for rect in self.rectangles),default=math.inf)
                 result["minimum_obstacle_footprint_clearance_m"]=obstacle_clearance if math.isfinite(obstacle_clearance) else None
                 result["obstacle_clearance_status"]="MEASURED" if self.rectangles else "NO_EXPLICIT_OBSTACLES"
             result["maximum_swept_footprint_slope_deg"]=max(self._swept_slope(a,b) for a,b in pairs)
-            result["valid"]=not errors;result["errors"]=sorted(set(errors))
             result["validation_wall_s"]=time.perf_counter()-began
         return result

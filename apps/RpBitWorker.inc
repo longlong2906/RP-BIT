@@ -1,4 +1,4 @@
-// A4 / RP-BIT* worker. Included after the common worker helpers; legacy workers are unchanged.
+// A4 / RP-BIT* worker. Included after the common worker helpers.
 // Output follows the SEM-exposure schema so the independent validator applies as is.
 int runRpBitWorker(const bj::object &request,const fs::path &output,bool cloudHandshake) {
     const auto requireString=[&](const char *key,const char *expected){
@@ -6,8 +6,7 @@ int runRpBitWorker(const bj::object &request,const fs::path &output,bool cloudHa
             throw std::runtime_error(std::string("RP-BIT* requires ")+key+"="+expected);
     };
     requireString("planner_id","bitstar_a3");requireString("objective_type","surface_length_sem_exposure");
-    for(const char *key:{"traversability","pri_portfolio","pri_pathsearch","work_iterations"})
-        if(request.if_contains(key))throw std::runtime_error("RP-BIT* incompatible request field: "+std::string(key));
+    if(request.if_contains("work_iterations"))throw std::runtime_error("RP-BIT* incompatible request field: work_iterations");
     for(const char *key:{"state_cache","scalar_cost","sampler_query_cache","collision_index"})
         if(!request.if_contains(key)||!bj::value_to<bool>(request.at(key)))
             throw std::runtime_error(std::string("RP-BIT* requires ")+key);

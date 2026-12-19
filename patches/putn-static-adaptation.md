@@ -20,8 +20,8 @@ outside this static global benchmark. No generic RRT* implementation is relabele
 | `fitPlane`: normal and elevated COM | Retained with `COM = (q,H(q)) + 0.7 normal`; canonical output uses `Plane.init_coord` / support-center XY and separately exports raw COM XYZ. |
 | `findNearest`, `steer`, `findNearNeighbors` | Global benchmark contract uses Euclidean XY at support centers. Source Manhattan-COM nearest and COM-distance neighbors are therefore declared adaptations. Fixed radius 1 m and steer step 0.4 m. |
 | `findParent`, `reWire`, `updateChildrenCost`, `closeCheck`, `generatePath` | Same parent-selection / neighbor rewiring / descendant update / goal-neighbor search. Initialized node state, cycle guards, consistent double costs, every improving incumbent callback. Terminal goal connector is fully checked. |
-| `calCostBetweenTwoNode` | Own-cost keeps COM distance × `[1 + 0.1(1/(1.0001-tau_u) + 1/(1.0001-tau_v))]`. Common-cost replaces this at **every** parent/rewire/goal evaluation with the shared exact `L + R` integral. |
-| `sample` / source COM ellipsoid using `path.dis + 1` | Common-cost uses XY ellipse with `J_best`, whose containment follows `d_XY <= L_H <= J`; own-cost uses full-domain uniform proposals after the first solution. Pre-solution goal bias 0.15 retained. No heuristic is added to native cost. |
+| `calCostBetweenTwoNode` | Own-cost keeps COM distance × `[1 + 0.1(1/(1.0001-tau_u) + 1/(1.0001-tau_v))]`. Common-cost replaces this at **every** parent/rewire/goal evaluation with the exact surface length `L_H`. |
+| `sample` / source COM ellipsoid using `path.dis + 1` | Common-cost uses XY ellipse with the best `L_H`, whose containment follows `d_XY <= L_H`; own-cost uses full-domain uniform proposals after the first solution. Pre-solution goal bias 0.15 retained. No heuristic is added to native cost. |
 | `getRandomNum`: new random_device engine on each call | One explicitly seeded `mt19937_64` per solve. |
 | `collisionFree` tangent frame | Fix source projection expression to `diff - dot(diff,normal)*normal`; use an orthogonal vector for identity / vertical difference. Common continuous footprint checker is also mandatory for every accepted edge. |
 
@@ -39,8 +39,8 @@ Time phases: cloud conversion/voxel creation occurs in `tc_putn_create` with
 separate measured counters: `conversion_seconds` includes ground observations
 and explicit-obstacle extrusion points; `preprocessing_seconds` includes their
 voxel insertion. C ABI statistics indices 11 and 8 expose them respectively. Query
-endpoint plane fits and the search occur in `tc_putn_solve`. The common risk
-field and collision index are built separately in `tc_create`. A positive
+endpoint plane fits and the search occur in `tc_putn_solve`. The collision
+index is built separately in `tc_create`. A positive
 `fixed_work` executes a fixed number of iterations for tests only; production
 adapters must pass zero to use the solve budget.
 

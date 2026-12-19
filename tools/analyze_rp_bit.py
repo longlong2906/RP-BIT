@@ -13,8 +13,8 @@ from statistics import fmean, median
 
 import numpy as np
 
-from corridor_v4_execution import atomic_json as dump, read
 from rp_bit_protocol import NATIVE, PROTOCOL_ID
+from trial_execution import atomic_json as dump, read
 
 # report key -> verdict field (final path) / checkpoint field (anytime)
 METRICS = (("apl", "final_cost_terrain_m", "cost_terrain_m"), ("pri", "final_pri", "pri"),
@@ -366,7 +366,7 @@ def markdown(report, title):
     lines = [f"# A4 / RP-BIT* — {title}", "",
              ("SEM-RRT* chạy bằng bản C++ (trùng từng bit với bản tái dựng Python đã khóa của dự án, không phải mã tác giả)"
               if cpp else "SEM-RRT* là bản tái dựng Python đã khóa của dự án (không phải mã tác giả)")
-             + "; A4 và A3-T là C++ trên OMPL BIT* thật.",
+             + "; A4 là C++ trên OMPL BIT* thật.",
              "PSR tính trên mọi lượt đã bắt đầu. APL = L_H, PRI = trung bình risk trên các ô duy nhất đường tâm chạm,",
              "STI = tổng số góc gấp > 30° / tổng L_H, Time = thời gian solve; J₃₀ = L_H + 30·E/40 là hàm mục tiêu tương đương",
              "trọng số của SEM-RRT*. Mọi số đều do oracle độc lập tính lại từ bản đồ và point cloud gốc.", "",

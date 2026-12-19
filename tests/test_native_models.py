@@ -45,10 +45,9 @@ class NativeModels(unittest.TestCase):
         self.assertIsNotNone(LIBRARY,"--library required; native C ABI must be tested")
         path=self.map()
         search=[str(LIBRARY.parent),"C:/mingw64/bin"] if os.name=="nt" else []
-        with TerrainBridge(LIBRARY,path,search,risk_enabled=False) as terrain:
+        with TerrainBridge(LIBRARY,path,search) as terrain:
             native=PutnBridge(terrain,paper=True,points=generate_cloud(path))
             try:
-                self.assertEqual(terrain.timings["risk_preprocessing_s"],0.)
                 events=[]
                 status=native.solve([2.1,2.1],[2.7,2.1],11,1.,True,20,lambda *e:events.append(e))
                 self.assertEqual(status,1)

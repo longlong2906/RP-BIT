@@ -1,6 +1,6 @@
 """Verdict of the phase that turns the risk potential off on RP-BIT* (the A5 arms) and on the base configuration (A4).
 
-Registered reading (docs/A5_RP_BITSTAR.md 6.18): four paired contrasts, A (with) minus B (without), over the slots of the
+Registered reading: four paired contrasts, A (with) minus B (without), over the slots of the
 phase, with the map -> seed bootstrap of tools/analyze_rp_bit.py (replicates and seed of the config, one-sided 95% bounds):
   K_acc  = a5_rpbit_l33_w4000_noseed - a5_rpbit_l33_w4000_nopot     the potential with C1-C3 on (no seed in either arm);
   K_full = a5_rpbit_l33_w4000        - a5_rpbit_l33_w4000_nopot     the full method against it without the potential,
@@ -35,8 +35,8 @@ from analyze_rp_bit import bootstrap, load
 from analyze_rp_bit_a5 import before_solve, solve, spread, whole
 from analyze_rp_bit_lattice import J30_MARGIN, PSR_MARGIN, bounds
 from analyze_rp_bit_ompl import contrast, final_j33, hardware
-from corridor_v4_execution import atomic_json as dump, read
 from rp_bit_protocol import A5, NATIVE
+from trial_execution import atomic_json as dump, read
 
 ARMS = dict(full="a5_rpbit_l33_w4000", noseed="a5_rpbit_l33_w4000_noseed", nopot="a5_rpbit_l33_w4000_nopot",
             base="a4_rpbit_l33_m20", base_nopot="a4_rpbit_l33_m20_nopotential", base_norefine="a4_rpbit_l33_m20_norefine")

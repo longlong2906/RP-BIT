@@ -45,7 +45,7 @@ def main(argv=None):
     import psutil
     if args.core is not None:
         psutil.Process().cpu_affinity([args.core])
-    from corridor_v4_execution import atomic_json, file_hash, read, set_thread_limits, utc_now
+    from trial_execution import atomic_json, file_hash, read, set_thread_limits, utc_now
     set_thread_limits()
     import numpy as np
     from sem_native_cpp import SEMNativeCppEngine, SEMNativePlannerCpp
@@ -56,7 +56,7 @@ def main(argv=None):
     maps, rows = read(manifest)["maps"], []
     for name in sorted(maps):
         info = maps[name]
-        bridge = TerrainBridge(args.bridge, info["map_path"], args.search_paths, risk_enabled=False)
+        bridge = TerrainBridge(args.bridge, info["map_path"], args.search_paths)
         model = SEMNativeModel(np.load(info["cloud_path"], allow_pickle=False), bridge.bounds)
         engine = SEMNativeCppEngine(args.library, info["map_path"], model, args.search_paths)
         try:

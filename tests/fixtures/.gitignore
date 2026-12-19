@@ -1,0 +1,3 @@
+# The tests create and delete their synthetic inputs in this folder.
+*
+!.gitignore

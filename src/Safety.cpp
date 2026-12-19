@@ -178,60 +178,16 @@ std::vector<std::size_t> SafetyField::touchedCells(Point a,Point b) const {
     return result;
 }
 
-std::optional<double> SafetyField::edgeExposure(const Terrain &terrain,Point a,Point b) const {
-    const auto summary=edgeSummary(a,b);
-    if (!summary.supported) return {};
-    const auto surface=terrain.surfaceEdge(a,b);
-    if (!surface.has_data || !std::isfinite(surface.cost)) return {};
-    if (a.x==b.x && a.y==b.y) return 0.;
-    std::vector<double> cuts{0.,1.};
-    const double dx=b.x-a.x,dy=b.y-a.y;
-    const bool xAxis=std::abs(dx)>=std::abs(dy);
-    for (const auto &p:surface.points) {
-        const double t=xAxis?(p.x-a.x)/dx:(p.y-a.y)/dy;
-        if (t>0 && t<1) cuts.push_back(t);
-    }
-    const double starts[]={a.x,a.y},deltas[]={dx,dy},origins[]={x0_,y0_};
-    for (int axis=0;axis<2;++axis) if (deltas[axis]!=0) {
-        const auto first=static_cast<long long>(std::ceil((std::min(starts[axis],starts[axis]+deltas[axis])-origins[axis])/resolution_));
-        const auto last=static_cast<long long>(std::floor((std::max(starts[axis],starts[axis]+deltas[axis])-origins[axis])/resolution_));
-        for (auto i=first;i<=last;++i) {
-            const double t=(origins[axis]+i*resolution_-starts[axis])/deltas[axis];
-            if (t>0 && t<1) cuts.push_back(t);
-        }
-    }
-    std::sort(cuts.begin(),cuts.end());cuts.erase(std::unique(cuts.begin(),cuts.end()),cuts.end());
-    long double exposure=0;
-    for (std::size_t i=1;i<cuts.size();++i) {
-        const double lo=cuts[i-1],hi=cuts[i],mid=lo+(hi-lo)/2;
-        const Point p{a.x+lo*dx,a.y+lo*dy},q{a.x+hi*dx,a.y+hi*dy},m{a.x+mid*dx,a.y+mid*dy};
-        const auto riskSummary=edgeSummary(m,m);
-        if (!riskSummary.supported || !riskSummary.maximum_risk) return {};
-        double zp=0,zq=0;
-        if (!terrain.height(p,zp) || !terrain.height(q,zq)) return {};
-        const double xy=std::hypot(q.x-p.x,q.y-p.y);
-        exposure+=static_cast<long double>(*riskSummary.maximum_risk)*std::hypot(xy,zq-zp);
-    }
-    const double value=static_cast<double>(exposure);
-    return std::isfinite(value)?std::optional<double>(value):std::nullopt;
-}
-
 SafetyPolicy::SafetyPolicy(const Terrain &terrain,std::shared_ptr<const SafetyField> field,
-                           double riskCap,double slopeCap,std::vector<int> corridorMask)
-    : terrain_(terrain),field_(std::move(field)),risk_cap_(riskCap),slope_cap_(slopeCap),
-      corridor_mask_(std::move(corridorMask)) {
+                           double riskCap,double slopeCap)
+    : terrain_(terrain),field_(std::move(field)),risk_cap_(riskCap),slope_cap_(slopeCap) {
     if (!field_ || !std::isfinite(riskCap) || riskCap<0 || riskCap>40 ||
         !std::isfinite(slopeCap) || slopeCap<0 || slopeCap>35)
         throw std::invalid_argument("invalid safety policy");
     const auto a=terrain.bounds(),b=field_->bounds();
     if (a.xmin!=b.xmin || a.ymin!=b.ymin || a.xmax!=b.xmax || a.ymax!=b.ymax)
         throw std::invalid_argument("safety field/terrain bounds mismatch");
-    if (!corridor_mask_.empty() && corridor_mask_.size()!=static_cast<std::size_t>(field_->nx())*field_->ny())
-        throw std::invalid_argument("corridor mask dimensions mismatch");
-    for (const int value:corridor_mask_) if (value!=0 && value!=1)
-        throw std::invalid_argument("corridor mask must be binary");
     for (int j=0; j<field_->ny(); ++j) for (int i=0; i<field_->nx(); ++i) {
-        if (!corridor_mask_.empty() && !corridor_mask_[static_cast<std::size_t>(j)*field_->nx()+i]) continue;
         if (!field_->supported(i,j) || field_->risk(i,j)>riskCap) continue;
         const auto box=field_->cellBounds(i,j);
         const double area=(box.xmax-box.xmin)*(box.ymax-box.ymin);
@@ -244,8 +200,6 @@ SafetyPolicy::SafetyPolicy(const Terrain &terrain,std::shared_ptr<const SafetyFi
 std::string SafetyPolicy::rejectionReason(Point a,Point b) const {
     auto reason=field_->edgeRejectionReason(a,b,risk_cap_);
     if (!reason.empty()) return reason;
-    if (!corridor_mask_.empty()) for (const auto cell:field_->touchedCells(a,b))
-        if (!corridor_mask_[cell]) return "outside_corridor";
     const bool geometry=a.x==b.x && a.y==b.y ? terrain_.validState(a) : terrain_.validMotion(a,b);
     if (!geometry) return "invalid_geometry";
     const double slope=terrain_.maximumSweptSlope(a,b);

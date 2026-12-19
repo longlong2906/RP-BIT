@@ -14,15 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 sys.path.insert(0, str(ROOT/"tests"))
 
-from corridor_v4_execution import THREAD_ENV
 from native_paper_oracle import NativePaperOracle
 from native_paper_v3_sem_evaluator import SharedSEMField
-from pri_portfolio_validation import sharp_turns
 from rp_bit_validation import validate_trial as score_trial
-from run_safe_length import _csv_path, dump
-from safe_length_field import file_hash
-from sem_exposure_validation import OBJECTIVE, validate_trial
 from terrain_io import write_map
+from trial_execution import THREAD_ENV, atomic_json as dump, file_hash
+from trial_validation import OBJECTIVE, _csv_path, sharp_turns, validate_trial
 from test_safe_length_oracle import write_exchange
 
 WORK = 2500
@@ -140,7 +137,6 @@ def run(worker, directory):
     request = copy.deepcopy(base); request["safe_length"]["risk_cap"] = 60.; invalid.append(("wrong_cap", request))
     request = copy.deepcopy(base); request["safe_length"]["corridor_policy"] = {}; invalid.append(("corridor", request))
     request = copy.deepcopy(base); del request["safe_length"]; invalid.append(("missing_safety", request))
-    request = copy.deepcopy(base); request["pri_pathsearch"] = {}; invalid.append(("mixed_variant", request))
     for name, request in invalid:
         execute(name, request, expected=2)
     dump(directory/"summary.json", dict(status="PASS", test_fixture=True, cases=cases, fixed_work_iterations=WORK))

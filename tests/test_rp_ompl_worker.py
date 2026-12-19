@@ -16,15 +16,13 @@ sys.path.insert(0, str(ROOT/"tools"))
 sys.path.insert(0, str(ROOT/"tests"))
 
 import rp_bit_a5_field
-from corridor_v4_execution import THREAD_ENV
 from native_paper_oracle import NativePaperOracle
 from native_paper_v3_sem_evaluator import SharedSEMField
 from rp_bit_protocol import OMPL_PLANNERS
 from rp_bit_validation import validate_trial as score_trial
-from run_safe_length import dump
-from safe_length_field import file_hash
-from sem_exposure_validation import OBJECTIVE, validate_trial
 from terrain_io import write_map
+from trial_execution import THREAD_ENV, atomic_json as dump, file_hash
+from trial_validation import OBJECTIVE, validate_trial
 from test_safe_length_oracle import write_exchange
 
 
@@ -111,7 +109,7 @@ def run(worker, directory):
             assert record["rp_counters"]["potential_evaluations"] == 0 and record["unit_log"], (planner, refine)
             assert (record["ompl_counters"]["valid_samples"] is None) == (planner == "informed_rrtstar"), planner
             parameters[planner] = record["planner_params"]
-    # The planners' own parameters, as OMPL reports them after setup (docs/RP_OMPL_BASELINES.md).
+    # The planners' own parameters, as OMPL reports them after setup.
     number = lambda planner, key: float(parameters[planner][key])
     for planner in ("bitstar", "abitstar"):
         assert number(planner, "samples_per_batch") == 100 and number(planner, "rewire_factor") == 1.1, parameters[planner]

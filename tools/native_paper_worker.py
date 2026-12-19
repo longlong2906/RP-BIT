@@ -1,7 +1,7 @@
 """Schema-11 native SEM/PUTN trial worker, with no shared SEM scorer.
 
 Planner callbacks copy immutable candidates only. Geometry measurements, native
-feature export and disk serialization occur after solve, as for the A3 worker.
+feature export and disk serialization occur after solve, as for the RP-BIT* worker.
 Every candidate still requires the campaign's independent geometry oracle.
 """
 from __future__ import annotations
@@ -168,11 +168,11 @@ def run(request_file, output):
         import numpy as np
         from terrain_compare_bridge import TerrainBridge, PutnBridge
         terrain = TerrainBridge(request["bridge_library"], request["map_path"],
-                                request.get("library_search_paths", []), risk_enabled=False)
+                                request.get("library_search_paths", []))
         timings = result["phase_timings"]
         bt = terrain.timings
         timings.update(load_s=bt["load_s"], conversion_s=0.,
-                       preprocessing_s=bt["risk_preprocessing_s"]+bt["collision_index_s"])
+                       preprocessing_s=bt["collision_index_s"])
         conversion_start = time.perf_counter()
         points = np.load(request["cloud_path"], allow_pickle=False)
         if (points.ndim != 2 or points.shape[1] != 3 or not len(points) or
@@ -218,7 +218,6 @@ def run(request_file, output):
                                               tau_slope_cap_deg=cap, tau_slope_weight_per_deg=1./cap)
         timings["preprocessing_s"] += time.perf_counter()-model_begin
         result["native_model"]["conversion"] = conversion
-        result["native_model"]["common_a3_risk_field_enabled"] = False
         result["native_model"]["exported_xyz_semantics"] = (
             "fitted_center_of_mass_vertices" if request["backend"] == "putn"
             else "support_vertices_lifted_by_canonical_H")

@@ -181,7 +181,7 @@ struct PutnStatic::Impl {
         if(!terrain.validMotion(a.support,b.support)){++stats.common_rejections;return false;}
         if(!native(a,b)){++stats.model_rejections;return false;}
         ++stats.edge_cost_calls;
-        cost=own?nativeCost(a,b):terrain.edgeCostBreakdown(a.support,b.support).objective_value;
+        cost=own?nativeCost(a,b):terrain.surfaceCost(a.support,b.support);
         return std::isfinite(cost)&&cost>=0;
     }
     void updateDescendants(std::size_t root){
@@ -242,10 +242,10 @@ int PutnStatic::solve(Point start,Point goal,std::uint64_t seed,double budget,bo
         PutnSnapshot snap;double actual=0;PutnPlane prev=origin;
         for(auto i:chain){auto &p=m.tree[i].plane;snap.path.push_back(p.support);snap.raw_com_path.push_back(p.center_of_mass);
             if(m.paper)snap.native_planes.push_back(p);
-            actual+=own?m.nativeCost(prev,p):m.terrain.edgeCostBreakdown(prev.support,p.support).objective_value;prev=p;}
+            actual+=own?m.nativeCost(prev,p):m.terrain.surfaceCost(prev.support,p.support);prev=p;}
         if(distanceXY(prev.support,goal)>0){snap.path.push_back(goal);snap.raw_com_path.push_back(target.center_of_mass);
             if(m.paper)snap.native_planes.push_back(target);
-            actual+=own?m.nativeCost(prev,target):m.terrain.edgeCostBreakdown(prev.support,goal).objective_value;}
+            actual+=own?m.nativeCost(prev,target):m.terrain.surfaceCost(prev.support,goal);}
         if(!(actual<best))return;
         snap.elapsed_seconds=elapsed(began);snap.planner_objective=actual;best=actual;m.last=std::move(snap);++m.stats.improvements;
         if(callback)callback(m.last);

@@ -23,8 +23,8 @@ from pathlib import Path
 from statistics import fmean, median
 
 from analyze_rp_bit import load
-from corridor_v4_execution import atomic_json as dump, read
 from rp_bit_protocol import A5, NATIVE
+from trial_execution import atomic_json as dump, read
 
 A4 = "a4_rpbit_l33_m20"
 J30_MARGIN, SPEED_RATIO, FASTER_SHARE = 1e-3, 5., .9

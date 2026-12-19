@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 import struct
 
-from corridor_v4_execution import file_hash, read
+from trial_execution import file_hash, read
 
 ROOT = Path(__file__).resolve().parents[1]
 PROTOCOL_ID = "a4_rpbitstar_v1"
@@ -49,8 +49,9 @@ OMPL_PLANNERS = {"bitstar": "ompl::geometric::BITstar", "abitstar": "ompl::geome
                  "aitstar": "ompl::geometric::AITstar", "informed_rrtstar": "ompl::geometric::InformedRRTstar"}
 OMPL_KEYS = ("planner", "refine", "window_samples")
 OMPL_UNIT = 100
-KINDS = ("sem_native", "sem_exposure", "rp_bit", DERIVED, PUTN, A5, LATTICE, OMPL)
+KINDS = ("sem_native", "rp_bit", DERIVED, PUTN, A5, LATTICE, OMPL)
 NATIVE_KINDS = ("sem_native", PUTN)
+NATIVE_OBJECTIVES = {"sem": "sem_length_turn_risk_paper_v2", "putn": "putn_com_traversability_paper_v2"}
 DECISION_RULE = "refine_attribution_v1"
 FAMILIES = ("traversable_hill", "ridge_pass", "rolling_terrain", "narrow_passage", "mixed_obstacles")
 SMOKE_FAMILIES = ("flat", "tilted", "unsafe_short_safe_detour", "two_corridors_slope",
@@ -173,21 +174,29 @@ def inventory(config, phase):
     return entries
 
 
+def _native_request(backend, entry, info, budget, bridge):
+    """Request of the native worker (SEM-RRT*, PUTN): the raw map and the shared point cloud, no planner SEM field."""
+    bridge = Path(bridge).resolve()
+    return dict(map_path=str(Path(info["map_path"]).resolve()), map_sha256=info["map_sha256"],
+        cloud_path=str(Path(info["cloud_path"]).resolve()), cloud_sha256=info["cloud_sha256"],
+        start=info["start"], goal=info["goal"], planner_id=f"{backend}_native_paper_v2", variant_id=entry["method"],
+        planner_seed=entry["planner_seed"], planning_budget_s=budget, work_iterations=0, track="native", backend=backend,
+        objective_type="native", native_objective_id=NATIVE_OBJECTIVES[backend],
+        representation_config=dict(master_cloud_spacing_m=.05, obstacle_height_m=2., sem_resolution_m=.1,
+                                   putn_voxel_m=.1, observation_noise="none"),
+        cloud_phase_handshake=True, clearance_metrics=False, protocol_id="a3t_sem_putn_kaggle_v3",
+        campaign_schema_version=12, bridge_library=str(bridge),
+        library_search_paths=[str(bridge.parent), "C:/mingw64/bin"])
+
+
 def request_for(entry, info, config, phase=None, field_path=None, field_metadata=None, bridge=None):
     phase = phase or entry["phase"]
     method = config["methods"][entry["method"]]
     budget = config["phases"][phase]["planning_budget_s"]
     if method["kind"] == "sem_native":
-        from native_paper_v3_protocol import request_for as native_request, default_config as native_config
         work = config["phases"][phase].get("sem_work_iterations", 0)
-        request = native_request("sem", dict(start=info["start"], goal=info["goal"]), info["map_path"],
-            info["cloud_path"], info["cloud_sha256"], entry["planner_seed"],
-            config["phases"][phase]["sem_budget_cap_s"] if work else budget, native_config())
-        request.update(map_sha256=info["map_sha256"], bridge_library=str(Path(bridge).resolve()),
-            library_search_paths=[str(Path(bridge).resolve().parent), "C:/mingw64/bin"],
-            variant_id=NATIVE, algorithm_budget_policy="pri_portfolio_v1")
-        if work:
-            request["work_iterations"] = work
+        request = _native_request("sem", entry, info, config["phases"][phase]["sem_budget_cap_s"] if work else budget, bridge)
+        request.update(work_iterations=work, algorithm_budget_policy="pri_portfolio_v1")
         if method.get("engine") == "cpp":
             from sem_native_cpp import library_beside
             library = library_beside(bridge).resolve()
@@ -197,53 +206,34 @@ def request_for(entry, info, config, phase=None, field_path=None, field_metadata
         return request
     if method["kind"] == PUTN:
         # Same native request shape, master cloud and budget as SEM-RRT*; no SEM-only clock policy.
-        from native_paper_v3_protocol import request_for as native_request, default_config as native_config
-        request = native_request("putn", dict(start=info["start"], goal=info["goal"]), info["map_path"],
-            info["cloud_path"], info["cloud_sha256"], entry["planner_seed"], budget, native_config())
-        request.update(map_sha256=info["map_sha256"], bridge_library=str(Path(bridge).resolve()),
-            library_search_paths=[str(Path(bridge).resolve().parent), "C:/mingw64/bin"], variant_id=entry["method"])
+        request = _native_request("putn", entry, info, budget, bridge)
         if "convergence_stop" in method:
             request["putn_convergence_stop"] = dict(method["convergence_stop"])
         if "tau_slope_cap_deg" in method:
             request["putn_tau_slope_cap_deg"] = method["tau_slope_cap_deg"]
         return request
-    from run_safe_length import request_for as safe_request
-    request = safe_request("atlas_adaptive100_200", info, dict(planning_budget_s=budget,
-        risk_cap=config["safety"]["risk_cap"], slope_cap_deg=config["safety"]["slope_cap_deg"]),
-        field_path, field_metadata, bridge)
+    # Query, safety domain and objective shared by every planner on J.
+    request = dict(map_path=info["map_path"], start=info["start"], goal=info["goal"], planning_budget_s=budget,
+        collision_index=True, cloud_phase_handshake=True, variant_id=entry["method"], planner_seed=entry["planner_seed"],
+        objective_type="surface_length_sem_exposure", sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
+        safe_length=dict(field_path=str(Path(field_path).resolve()), risk_cap=config["safety"]["risk_cap"],
+            slope_cap_deg=config["safety"]["slope_cap_deg"], atlas_sampling=True, policy_id="a3t_safe_length_v1",
+            **{key: field_metadata[key] for key in ("field_sha256", "cloud_sha256", "builder_source_sha256")}))
     if method["kind"] == DERIVED:
         trial = Path(field_path).parent
         if trial.name != entry["trial_id"]:
             raise ValueError("a derived request is built inside its own trial directory")
         source = trial.parent / f"{entry['map_id']}__s{entry['planner_seed']}__{method['source']}"
-        replay = {key: request[key] for key in ("map_path", "start", "goal", "planning_budget_s", "collision_index",
-                                                "cloud_phase_handshake", "safe_length")}
-        replay.update(planner_id="rp_refine_replay", variant_id=entry["method"], planner_seed=entry["planner_seed"],
-                      objective_type="surface_length_sem_exposure",
-                      sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
-                      rp_refine_replay=replay_spec(source, method))
-        return replay
+        return dict(request, planner_id="rp_refine_replay", rp_refine_replay=replay_spec(source, method))
     if method["kind"] == LATTICE:
         # No BIT* keys: the lattice worker accepts exactly the safety, objective and query fields.
-        lattice = {key: request[key] for key in ("map_path", "start", "goal", "planning_budget_s", "collision_index",
-                                                 "cloud_phase_handshake", "safe_length")}
-        lattice.update(planner_id=LATTICE, variant_id=entry["method"], planner_seed=entry["planner_seed"],
-                       objective_type="surface_length_sem_exposure",
-                       sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
-                       rp_lattice={"variant": method["variant"]})
-        return lattice
+        return dict(request, planner_id=LATTICE, rp_lattice={"variant": method["variant"]})
     if method["kind"] == OMPL:
         # The planner's own settings are fixed in C++; the worker accepts exactly these fields.
-        baseline = {key: request[key] for key in ("map_path", "start", "goal", "planning_budget_s", "collision_index",
-                                                  "cloud_phase_handshake", "safe_length")}
-        baseline.update(planner_id=OMPL, variant_id=entry["method"], planner_seed=entry["planner_seed"],
-                        objective_type="surface_length_sem_exposure",
-                        sem_exposure={"lambda": method["lambda"], "risk_scale": 40.},
-                        rp_ompl={key: method[key] for key in OMPL_KEYS})
-        return baseline
-    request.update(variant_id=entry["method"], planner_seed=entry["planner_seed"],
-        objective_type="surface_length_sem_exposure",
-        sem_exposure={"lambda": method["lambda"], "risk_scale": 40.})
+        return dict(request, planner_id=OMPL, rp_ompl={key: method[key] for key in OMPL_KEYS})
+    request.update(planner_id="bitstar_a3", samples_per_batch=100, batch_after_first_solution=200, rewire_factor=1.1,
+        sample_attempts=100, progress_interval_s=.05, state_cache=True, scalar_cost=True, sampler_query_cache=True,
+        exact_flat_certificate=False)
     if method["kind"] == "rp_bit":
         request["rp_bit"] = {key: value for key, value in method.items() if key not in ("kind", "lambda")}
     if method["kind"] == A5:

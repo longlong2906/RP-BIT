@@ -16,14 +16,12 @@ sys.path.insert(0, str(ROOT/"tools"))
 sys.path.insert(0, str(ROOT/"tests"))
 
 import rp_bit_a5_field
-from corridor_v4_execution import THREAD_ENV
 from native_paper_oracle import NativePaperOracle
 from native_paper_v3_sem_evaluator import SharedSEMField
 from rp_bit_validation import validate_trial as score_trial
-from run_safe_length import dump
-from safe_length_field import file_hash
-from sem_exposure_validation import OBJECTIVE, validate_trial
 from terrain_io import write_map
+from trial_execution import THREAD_ENV, atomic_json as dump, file_hash
+from trial_validation import OBJECTIVE, validate_trial
 from test_safe_length_oracle import write_exchange
 
 A5_FULL = dict(refine=True, window_samples=0, batch_min=500, batch_growth=True, fast_validity=True, lazy_refine=True, seed=True,

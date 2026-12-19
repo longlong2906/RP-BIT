@@ -21,8 +21,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from native_paper_oracle import NativePaperOracle
-from native_paper_v3_protocol import request_for as native_request, default_config as native_config
 from native_paper_v3_sem_evaluator import SharedSEMField
+from rp_bit_protocol import _native_request
 from sem_native_cpp import SEMNativeCppEngine, SEMNativePlannerCpp, load_library
 from sem_native_planner import SEMNativeModel, SEMNativePlanner, _turn
 from safe_length_field import file_hash
@@ -135,7 +135,7 @@ class ModelAndSolveTests(unittest.TestCase):
         self.inputs = {}
         for kind in ("rolling", "plane"):
             terrain, points, bounds, start, goal = fixture(self.folder.name, kind)
-            bridge = TerrainBridge(BRIDGE, terrain, SEARCH, risk_enabled=False)
+            bridge = TerrainBridge(BRIDGE, terrain, SEARCH)
             model = SEMNativeModel(points, bridge.bounds)
             self.inputs[kind] = dict(terrain=terrain, bridge=bridge, model=model, start=start, goal=goal,
                                      engine=SEMNativeCppEngine(LIBRARY, terrain, model, SEARCH))
@@ -268,21 +268,19 @@ def model_extent(model):
 class WorkerTests(unittest.TestCase):
     def test_worker_engines_agree_and_pass_strict_validation(self):
         import native_paper_worker
-        from pri_portfolio_validation import validate_trial
+        from trial_validation import validate_native_trial
         with tempfile.TemporaryDirectory(prefix="sem_cpp_worker_") as folder:
             folder = Path(folder)
             terrain, points, bounds, start, goal = fixture(folder, "rolling")
             cloud = folder / "cloud.npy"
             np.save(cloud, points, allow_pickle=False)
             info = dict(map_path=str(terrain), map_sha256=file_hash(terrain), cloud_path=str(cloud),
-                        cloud_sha256=file_hash(cloud), bounds=list(bounds))
+                        cloud_sha256=file_hash(cloud), bounds=list(bounds), start=list(start), goal=list(goal))
             outputs = {}
             for engine in ("python", "cpp"):
-                request = native_request("sem", dict(start=list(start), goal=list(goal)), terrain, cloud,
-                                         info["cloud_sha256"], 771, 120., native_config())
-                request.update(map_sha256=info["map_sha256"], bridge_library=str(Path(BRIDGE).resolve()),
-                               library_search_paths=[str(Path(BRIDGE).resolve().parent), *SEARCH],
-                               variant_id="sem_native", algorithm_budget_policy="pri_portfolio_v1", work_iterations=900)
+                request = _native_request("sem", dict(method="sem_native", planner_seed=771), info, 120., BRIDGE)
+                request.update(library_search_paths=[str(Path(BRIDGE).resolve().parent), *SEARCH],
+                               algorithm_budget_policy="pri_portfolio_v1", work_iterations=900)
                 if engine == "cpp":
                     request.update(sem_engine="cpp", sem_library=str(Path(LIBRARY).resolve()),
                                    sem_library_sha256=file_hash(LIBRARY))
@@ -293,8 +291,8 @@ class WorkerTests(unittest.TestCase):
                 worker = json.loads((out / "worker.json").read_text(encoding="utf-8"))
                 self.assertEqual(worker["status"], "EXACT_SOLUTION", worker.get("error"))
                 execution = dict(status="COMPLETED", launched=True, field_build_s=0.)
-                row = validate_trial(out, request, info, execution, oracle=NativePaperOracle(info["map_path"]),
-                                     field=SharedSEMField(points, bounds))
+                row = validate_native_trial(out, request, info, execution, oracle=NativePaperOracle(info["map_path"]),
+                                            field=SharedSEMField(points, bounds))
                 self.assertEqual(row["correctness_errors"], [], engine)
                 outputs[engine] = worker
             python, cpp = outputs["python"], outputs["cpp"]
@@ -332,10 +330,10 @@ class WorkerTests(unittest.TestCase):
             cloud = folder / "cloud.npy"
             np.save(cloud, points, allow_pickle=False)
             stop = dict(relative_eps=1e-3, window_iterations=250)
-            request = native_request("sem", dict(start=list(start), goal=list(goal)), terrain, cloud, file_hash(cloud),
-                                     771, 120., native_config())
-            request.update(map_sha256=file_hash(terrain), bridge_library=str(Path(BRIDGE).resolve()),
-                           library_search_paths=[str(Path(BRIDGE).resolve().parent), *SEARCH], variant_id="sem_native",
+            info = dict(map_path=str(terrain), map_sha256=file_hash(terrain), cloud_path=str(cloud),
+                        cloud_sha256=file_hash(cloud), start=list(start), goal=list(goal))
+            request = _native_request("sem", dict(method="sem_native", planner_seed=771), info, 120., BRIDGE)
+            request.update(library_search_paths=[str(Path(BRIDGE).resolve().parent), *SEARCH],
                            algorithm_budget_policy="pri_portfolio_v1", work_iterations=20000, sem_engine="cpp",
                            sem_library=str(Path(LIBRARY).resolve()), sem_library_sha256=file_hash(LIBRARY),
                            sem_convergence_stop=stop)

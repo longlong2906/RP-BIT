@@ -1,5 +1,4 @@
 """Synthetic exact-memoization fixtures; no planner or benchmark execution."""
-import copy
 import math
 from pathlib import Path
 import sys
@@ -13,9 +12,6 @@ sys.path.insert(0, str(ROOT/"tools"))
 from independent_verifier import Oracle
 from native_paper_oracle import NativePaperOracle
 from terrain_io import write_map
-
-CONFIG = dict(feature_version="cell_envelope_v1", **{"lambda":1.}, slope_weight=.5,
-              clearance_weight=.5, clearance_comfort_m=.4)
 
 
 class NativeOracleTests(unittest.TestCase):
@@ -85,19 +81,16 @@ class NativeOracleTests(unittest.TestCase):
                     self.assert_same(fresh.validate_path(xy,*xy,geometric_safety_metrics=True),actual)
                 self.assertGreater(cached.cache_info()["operations"]["valid_edge"]["hits"],0)
 
-    def test_surface_export_and_traversability_checks_still_run(self):
+    def test_surface_export_checks_still_run(self):
         path = self.terrain(rectangles=[(3.5,.5,3.7,2.)])
         fresh, cached = Oracle(path), NativePaperOracle(path)
         xy = [[1.,1.],[1.8,1.4],[2.5,2.7]]
-        expected = fresh.validate_path(xy,xy[0],xy[-1],traversability=CONFIG)
+        expected = fresh.validate_path(xy,xy[0],xy[-1])
         for _ in range(2):
-            actual = cached.validate_path(xy,xy[0],xy[-1],traversability=CONFIG)
-            self.assert_same(expected,actual)
-        wrong = cached.validate_path(xy,xy[0],xy[-1],surface=[[1.,1.,100.]],traversability=CONFIG)
+            self.assert_same(expected,cached.validate_path(xy,xy[0],xy[-1]))
+        wrong = cached.validate_path(xy,xy[0],xy[-1],surface=[[1.,1.,100.]])
         self.assertIn("off_surface_point",wrong["errors"])
         self.assertIn("surface_length_mismatch",wrong["errors"])
-        for key in ("objective_value","risk_slope_integral_m","risk_clearance_integral_m","risk_integral_m"):
-            self.assertEqual(actual[key],expected[key])
 
     def test_cached_mutable_outputs_cannot_poison_later_reads_or_map(self):
         path = self.terrain(); fresh, cached = Oracle(path), NativePaperOracle(path)
@@ -106,13 +99,11 @@ class NativeOracleTests(unittest.TestCase):
         self.assert_same(cached.surface(a,b),fresh.surface(a,b))
         intervals = cached.intervals(a,b); intervals[0][2][0] = 999.
         self.assert_same(cached.intervals(a,b),fresh.intervals(a,b))
-        cost = cached.traversability_edge(a,b,CONFIG); cost["objective_value"] = -999.
-        self.assert_same(cached.traversability_edge(a,b,CONFIG),fresh.traversability_edge(a,b,CONFIG))
         with self.assertRaises(ValueError):cached.heights[0,0] = 9.
         with self.assertRaises(AttributeError):cached.radius = 2.
         with self.assertRaises(AttributeError):cached.coefficients = np.zeros_like(cached.coefficients)
 
-    def test_keys_keep_endpoint_order_bits_dtype_and_exact_config(self):
+    def test_keys_keep_endpoint_order_bits_dtype_and_options(self):
         cached = NativePaperOracle(self.terrain())
         a,b = [1.25,1.25],[2.25,1.25]
         cached.valid_edge(a,b); cached.valid_edge(a,b)
@@ -123,14 +114,9 @@ class NativeOracleTests(unittest.TestCase):
         self.assertEqual(counts,dict(misses=4,hits=1,bypasses=0))
         for x in (0.,-0.):cached.valid_edge([x,1.],b)
         self.assertEqual(cached.cache_info()["operations"]["valid_edge"]["misses"],6)
-        config = copy.deepcopy(CONFIG)
-        cached.traversability_edge(a,b,config)
-        cached.traversability_edge(a,b,dict(reversed(list(config.items()))))
-        config["lambda"] = math.nextafter(1.,math.inf)
-        cached.traversability_edge(a,b,config)
-        counts = cached.cache_info()["operations"]["traversability_edge"]
-        self.assertEqual(counts,dict(misses=2,hits=1,bypasses=0))
+        cached.intervals(a,b); cached.intervals(a,b)
         cached.intervals(a,b,use_index=False)
+        self.assertEqual(cached.cache_info()["operations"]["intervals"],dict(misses=2,hits=1,bypasses=0))
         self.assert_same(cached.intervals(a,b,use_index=False),Oracle(self.folder/"plane.t25d").intervals(a,b,use_index=False))
 
     def test_bounded_lru_zero_capacity_and_distinct_maps(self):
@@ -165,6 +151,28 @@ class NativeOracleTests(unittest.TestCase):
                 except ValueError as error:failures.append((type(error),str(error)))
             self.assertEqual(len(failures),3)
             self.assertEqual(failures,[failures[0]]*3)
+
+    def test_swept_slope_and_clearance_of_a_plane(self):
+        path = self.folder/"plane_fixture.t25d"
+        write_map(path, [[.1*i*.2 for i in range(21)] for _ in range(21)], spacing=(.2,.2))
+        result = Oracle(path).validate_path([[1.,2.],[3.,2.]],[1.,2.],[3.,2.],geometric_safety_metrics=True)
+        self.assertTrue(result["valid"],result)
+        self.assertAlmostEqual(result["maximum_swept_footprint_slope_deg"],math.degrees(math.atan(.1)),places=8)
+        self.assertAlmostEqual(result["minimum_footprint_clearance_m"],.6,places=8)
+
+    def test_clearance_disabled_retains_capsule_collisions_and_slope(self):
+        path = self.folder/"wall_fixture.t25d"
+        write_map(path, [[.1*i*.2 for i in range(31)] for _ in range(31)], spacing=(.2,.2), rectangles=[(2.99,2.,3.01,4.)])
+        oracle = Oracle(path)
+        for points, expected in (([[1.,1.],[5.,1.]],True), ([[1.,3.],[5.,3.]],False), ([[1.,.1],[5.,.1]],False),
+                                 ([[1.,1.6],[5.,1.6]],False)):
+            with self.subTest(points=points):
+                full = oracle.validate_path(points,*points,geometric_safety_metrics=True)
+                short = oracle.validate_path(points,*points,geometric_safety_metrics=True,clearance_metrics=False)
+                self.assertEqual((short["valid"],full["valid"]),(expected,expected),short)
+                self.assertEqual(short["cost_terrain_m"],full["cost_terrain_m"])
+                self.assertFalse(any("clearance" in key for key in short),short)
+                self.assertAlmostEqual(short["maximum_swept_footprint_slope_deg"],math.degrees(math.atan(.1)),places=10)
 
 
 if __name__ == "__main__":unittest.main(verbosity=2)

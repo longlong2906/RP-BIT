@@ -1,6 +1,7 @@
 #include "terrain25d/TerrainC.h"
 #include "terrain25d/PutnStatic.hpp"
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -33,13 +34,11 @@ template<class F> int guarded(F f) {
 }
 }
 extern "C" {
-void *tc_create(const char *path,int risk) {
+void *tc_create(const char *path) {
     last_error.clear();
     try {
-        if(!path || (risk!=0 && risk!=1)) throw std::invalid_argument("invalid create arguments");
+        if(!path) throw std::invalid_argument("invalid create arguments");
         auto start=Clock::now(); auto c=std::make_unique<Context>(path); c->load_seconds=seconds(start);
-        if(risk) { terrain25d::TraversabilityConfig config; config.lambda=1;
-            c->terrain.enableTraversability(config,terrain25d::TraversabilityBuildPolicy::SkipDominated); }
         c->terrain.enableCollisionIndex(); return c.release();
     } catch(const std::exception &e) { last_error=e.what(); return nullptr; }
     catch(...) { last_error="unknown C++ exception"; return nullptr; }
@@ -51,10 +50,9 @@ int tc_valid_motion(void *p,double ax,double ay,double bx,double by) {
 }
 int tc_edge_cost(void *p,double ax,double ay,double bx,double by,double *out) {
     return guarded([&]{ if(!out) throw std::invalid_argument("null output");
-        auto c=ctx(p).terrain.edgeCostBreakdown({ax,ay},{bx,by});
-        if(!c.has_data) return 0;
-        out[0]=c.cost_terrain_m;out[1]=c.risk_slope_integral_m;out[2]=c.risk_clearance_integral_m;
-        out[3]=c.risk_integral_m;out[4]=c.objective_value;return 1;});
+        const double length=ctx(p).terrain.surfaceCost({ax,ay},{bx,by});
+        if(!std::isfinite(length)) return 0;
+        *out=length;return 1;});
 }
 int tc_height(void *p,double x,double y,double *z) {
     return guarded([&]{if(!z)throw std::invalid_argument("null output");return ctx(p).terrain.height({x,y},*z)?1:0;});
@@ -65,7 +63,7 @@ int tc_bounds(void *p,double *out) {
 }
 int tc_timings(void *p,double *out) {
     return guarded([&]{if(!out)throw std::invalid_argument("null output");auto &c=ctx(p);
-        out[0]=c.load_seconds;out[1]=c.terrain.traversabilityPreprocessingSeconds();out[2]=c.terrain.collisionIndexBuildSeconds();return 1;});
+        out[0]=c.load_seconds;out[1]=c.terrain.collisionIndexBuildSeconds();return 1;});
 }
 void *tc_putn_create(void *p) {
     last_error.clear();try {auto &c=ctx(p);return new terrain25d::PutnStatic(c.terrain,c.obstacles);}

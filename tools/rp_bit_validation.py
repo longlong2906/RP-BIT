@@ -10,13 +10,10 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from corridor_v3_validation import risk_metrics
-from corridor_v4_execution import file_hash, read
-from pri_portfolio_validation import sharp_turns
 from rp_bit_protocol import (A5, A5_SWITCHES, LATTICE, NATIVE_KINDS, OMPL, OMPL_KEYS, OMPL_PLANNERS, OMPL_UNIT,
                              PUTN)
-from run_safe_length import _csv_path, _events
-from sem_exposure_validation import objective_metrics, validate_geometry
+from trial_execution import file_hash, read
+from trial_validation import _csv_path, _events, objective_metrics, risk_metrics, sharp_turns, validate_geometry
 
 VERSION = "a4_rpbit_independent_scoring_v1"
 FINAL = ("cost_terrain_m", "pri", "length_xy_m", "sharp_turn_count", "swept_slope_deg", "exposure",
@@ -335,9 +332,9 @@ def _replay_summary(worker):
 
 def _strict(kind, directory, request, info, execution, oracle, field):
     if kind in NATIVE_KINDS:
-        from pri_portfolio_validation import validate_trial as strict
+        from trial_validation import validate_native_trial as strict
     else:
-        from sem_exposure_validation import validate_trial as strict
+        from trial_validation import validate_trial as strict
     return strict(directory, request, info, execution, oracle=oracle, field=field)
 
 

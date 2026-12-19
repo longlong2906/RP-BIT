@@ -59,7 +59,6 @@ void recordRejection(PolicyCounters &c,const std::string &reason) {
     if(reason=="missing_sem_support")++c.safety_support_rejections;
     else if(reason=="sem_risk_above_cap")++c.safety_risk_rejections;
     else if(reason=="swept_slope_above_cap")++c.safety_slope_rejections;
-    else if(reason=="outside_corridor")++c.safety_corridor_rejections;
     else ++c.safety_geometry_rejections;
 }
 // C2: TerrainMotionValidator with the slope shortcut; same verdicts and counters.
@@ -153,7 +152,7 @@ bool RpA5SlopeEnvelope::certifies(Point a,Point b,double slopeCapDeg) const {
 }
 std::string rpA5RejectionReason(const SafetyPolicy &policy,const Terrain &terrain,const RpA5SlopeEnvelope &envelope,
                                 Point a,Point b,RpA5Counters &counters) {
-    if(!policy.appliesTo(terrain)||!policy.corridorMask().empty())return policy.rejectionReason(a,b);
+    if(!policy.appliesTo(terrain))return policy.rejectionReason(a,b);
     auto reason=policy.field()->edgeRejectionReason(a,b,policy.riskCap());
     if(!reason.empty())return reason;
     const bool geometry=same(a,b)?terrain.validState(a):terrain.validMotion(a,b);

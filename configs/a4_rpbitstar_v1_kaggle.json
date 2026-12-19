@@ -18,7 +18,6 @@
   },
   "methods": {
     "sem_native": {"kind": "sem_native"},
-    "a3t_sem_exposure_l30": {"kind": "sem_exposure", "lambda": 30.0},
     "a4_rpbit_l30": {"kind": "rp_bit", "lambda": 30.0, "refine": true},
     "a4_rpbit_l30_norefine": {"kind": "rp_bit", "lambda": 30.0, "refine": false},
     "a4_rpbit_l30_nopotential": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "potential": false},
@@ -28,7 +27,6 @@
     "a4_rpbit_l33_m20_norefine": {"kind": "rp_bit", "lambda": 33.0, "refine": false, "stop_batches": 20},
     "a4_rpbit_l33_m20_nopotential": {"kind": "rp_bit", "lambda": 33.0, "refine": true, "potential": false, "stop_batches": 20},
     "a4_rpbit_l33": {"kind": "rp_bit", "lambda": 33.0, "refine": true},
-    "a3t_sem_exposure_l33": {"kind": "sem_exposure", "lambda": 33.0},
     "a4_rpbit_l30_r002": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "round_cost_ratio": 0.002},
     "a4_rpbit_l30_r010": {"kind": "rp_bit", "lambda": 30.0, "refine": true, "round_cost_ratio": 0.01},
     "a4_rpbit_l33_m20": {"kind": "rp_bit", "lambda": 33.0, "refine": true, "stop_batches": 20},
@@ -41,21 +39,12 @@
   "phases": {
     "smoke": {
       "maps": "smoke", "map_seeds": [101], "planner_seeds": [11], "planning_budget_s": 2.0,
-      "methods": ["sem_native", "a3t_sem_exposure_l30", "a4_rpbit_l30", "a4_rpbit_l30_norefine"]
-    },
-    "smoke_baseline": {
-      "maps": "smoke", "map_seeds": [101], "planner_seeds": [11], "planning_budget_s": 2.0,
-      "methods": ["sem_native", "a3t_sem_exposure_l30"]
+      "methods": ["sem_native", "a4_rpbit_l30", "a4_rpbit_l30_norefine"]
     },
     "dev_sem": {
       "maps": "dev", "map_seeds": [41001, 41002, 41003],
       "planner_seeds": [416001, 416002, 416003, 416004, 416005], "planning_budget_s": 20.0,
       "methods": ["sem_native"]
-    },
-    "dev_legacy": {
-      "maps": "dev", "map_seeds": [41001, 41002, 41003],
-      "planner_seeds": [416001], "planning_budget_s": 20.0,
-      "methods": ["a3t_sem_exposure_l30"]
     },
     "dev_a4_core": {
       "maps": "dev", "map_seeds": [41001, 41002, 41003],
@@ -91,7 +80,7 @@
       "maps": "generate", "map_seeds": [51001], "planner_seeds": [516001], "planning_budget_s": 20.0,
       "sem_work_iterations": 7425, "sem_budget_cap_s": 180.0,
       "primary_method": "a4_rpbit_l33_m20",
-      "methods": ["sem_native", "a3t_sem_exposure_l33", "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine",
+      "methods": ["sem_native", "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine",
                   "a4_rpbit_l33_m20_nopotential", "a4_rpbit_l33"]
     },
     "heldout_kaggle": {
@@ -100,13 +89,13 @@
       "planner_seeds": [616001, 616002, 616003, 616004, 616005], "planning_budget_s": 20.0,
       "sem_work_iterations": 7425, "sem_budget_cap_s": 180.0,
       "primary_method": "a4_rpbit_l33_m20",
-      "methods": ["sem_native", "a3t_sem_exposure_l33", "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine",
+      "methods": ["sem_native", "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine",
                   "a4_rpbit_l33_m20_nopotential", "a4_rpbit_l33"]
     },
     "smoke_final": {
       "maps": "smoke", "map_seeds": [101], "planner_seeds": [11], "planning_budget_s": 2.0,
       "primary_method": "a4_rpbit_l33_m20",
-      "methods": ["sem_native", "a3t_sem_exposure_l33", "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine",
+      "methods": ["sem_native", "a4_rpbit_l33_m20", "a4_rpbit_l33_m20_norefine",
                   "a4_rpbit_l33_m20_nopotential", "a4_rpbit_l33"]
     }
   }

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import analyze_rp_bit as analysis
 import rp_bit_protocol as protocol
 import run_rp_bit as runner
-from corridor_v4_execution import digest, file_hash as digest_file
+from trial_execution import digest, file_hash as digest_file
 
 HELD_OUT_SEEDS = set(range(61001, 61011))
 STOP = dict(relative_eps=1e-3, window_iterations=4000)
@@ -55,6 +55,8 @@ class ProtocolTests(unittest.TestCase):
         by_method = {entry["method"]: entry for entry in protocol.inventory(self.config, "smoke")}
         native = protocol.request_for(by_method[protocol.NATIVE], self.info, self.config, **self.arguments)
         self.assertEqual((native["variant_id"], native["planning_budget_s"], native["planner_seed"]), (protocol.NATIVE, 2., 11))
+        self.assertEqual((native["planner_id"], native["native_objective_id"], native["clearance_metrics"]),
+                         ("sem_native_paper_v2", "sem_length_turn_risk_paper_v2", False))
         self.assertNotIn("rp_bit", native)
         self.assertNotIn("sem_exposure", native)
         for name, entry in by_method.items():
@@ -68,11 +70,8 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual((request["samples_per_batch"], request["batch_after_first_solution"]), (100, 200))
             self.assertEqual((request["safe_length"]["risk_cap"], request["safe_length"]["slope_cap_deg"]), (40., 35.))
             self.assertNotIn("work_iterations", request)
-            if method["kind"] == "rp_bit":
-                self.assertEqual(request["rp_bit"], {k: v for k, v in method.items() if k not in ("kind", "lambda")})
-                self.assertIn("refine", request["rp_bit"])
-            else:
-                self.assertNotIn("rp_bit", request)
+            self.assertEqual(request["rp_bit"], {k: v for k, v in method.items() if k not in ("kind", "lambda")})
+            self.assertIn("refine", request["rp_bit"])
 
     def test_cpp_sem_engine_request(self):
         """engine=cpp only adds the C++ port (next to the bridge, hash-pinned) to the SEM request."""
@@ -152,7 +151,7 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(runner.run(out, "smoke", worker, bridge, stop_dispatch_epoch=0.), 3)
                 manifest = json.loads((out / "smoke" / "manifest.json").read_text(encoding="utf-8"))
                 session = manifest["sessions"][-1]
-                self.assertEqual((session["collection_status"], session["unstarted"]), ("DEADLINE", 28))
+                self.assertEqual((session["collection_status"], session["unstarted"]), ("DEADLINE", 21))
                 self.assertFalse((out / "smoke" / "trials").exists())
                 self.assertFalse((out / "smoke" / "summary.json").exists())
                 with self.assertRaisesRegex(SystemExit, "phase already exists"):
@@ -185,15 +184,15 @@ class KaggleConfigTests(unittest.TestCase):
         self.assertEqual(kaggle["phases"]["heldout_kaggle"], held)
         self.assertEqual(kaggle["phases"]["kaggle_gate"], dict(held, map_seeds=[51001], planner_seeds=[516001]))
         before, after = protocol.inventory(locked, "heldout"), protocol.inventory(kaggle, "heldout_kaggle")
-        self.assertEqual(len(after), 1500)
+        self.assertEqual(len(after), 1250)
         self.assertEqual(after, [dict(entry, phase="heldout_kaggle") for entry in before])
         for name, phase in kaggle["phases"].items():
             if HELD_OUT_SEEDS & set(phase["map_seeds"]):
                 self.assertTrue(name.startswith("heldout"), name)
 
     def test_fixed_work_sem_request_and_unchanged_others(self):
-        old = {entry["method"]: entry for entry in protocol.inventory(self.locked, "heldout")[:6]}
-        new = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "heldout_kaggle")[:6]}
+        old = {entry["method"]: entry for entry in protocol.inventory(self.locked, "heldout")[:5]}
+        new = {entry["method"]: entry for entry in protocol.inventory(self.kaggle, "heldout_kaggle")[:5]}
         for name in new:
             before = protocol.request_for(old[name], self.info, self.locked, **self.arguments)
             after = protocol.request_for(new[name], self.info, self.kaggle, **self.arguments)
@@ -453,7 +452,7 @@ class PutnConfigTests(unittest.TestCase):
             seen.update({name: is_native(dict(method=name)) for name in task["config"]["methods"]})
             # No arm of this config is A5: the planner field stays in the text exchange.
             self.assertTrue(all(field_exchange(dict(method=name)) is None for name in task["config"]["methods"]))
-        with mock.patch("run_sem_exposure._collect_trial", collect):
+        with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.config))
         self.assertEqual(seen, {protocol.NATIVE: True, "a4_rpbit_l33_m20": False, "putn_slope35": True, "putn_source": True})
 
@@ -852,7 +851,7 @@ class A5ConfigTests(unittest.TestCase):
         def collect(task, *, request_builder, is_native, field_exchange):
             for name in task["config"]["methods"]:
                 seen[name], exchange[name] = is_native(dict(method=name)), field_exchange(dict(method=name))
-        with mock.patch("run_sem_exposure._collect_trial", collect):
+        with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.config))
         self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.config["methods"]})
         # Only A5 receives the binary container; SEM-RRT* has no field file and A4 keeps the text exchange.
@@ -1514,7 +1513,7 @@ class LatticeConfigTests(unittest.TestCase):
         def collect(task, *, request_builder, is_native, field_exchange):
             for name in task["config"]["methods"]:
                 seen[name], exchange[name] = is_native(dict(method=name)), field_exchange(dict(method=name))
-        with mock.patch("run_sem_exposure._collect_trial", collect):
+        with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.kaggle))
         self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.ARMS})
         binary = (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)
@@ -1741,7 +1740,7 @@ class OmplConfigTests(unittest.TestCase):
         def collect(task, *, request_builder, is_native, field_exchange):
             for name in task["config"]["methods"]:
                 seen[name], exchange[name] = is_native(dict(method=name)), field_exchange(dict(method=name))
-        with mock.patch("run_sem_exposure._collect_trial", collect):
+        with mock.patch.object(runner, "collect_trial", collect):
             runner._collect(dict(config=self.kaggle))
         self.assertEqual(seen, {name: name == protocol.NATIVE for name in self.ARMS})
         binary = (rp_bit_a5_field.FILE_NAME, rp_bit_a5_field.build_field_file)

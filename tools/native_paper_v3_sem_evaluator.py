@@ -1,4 +1,4 @@
-"""Independent posthoc SEM field and closed-cell path scoring for schema 12.
+"""Independent posthoc SEM field and closed-cell path scoring.
 
 This module never imports the SEM planner. The field uses the documented SEM
 v2 numerical conventions; the metric traversal is a closed-cell supercover,
@@ -7,24 +7,12 @@ cell counts once per path, including cells touched only at a grid boundary.
 """
 from __future__ import annotations
 
-import hashlib
-import json
 import math
-from pathlib import Path
 
 import numpy as np
 
-VERSION = "independent_sem_posthoc_closed_cells_v1"
 RESOLUTION = .1
 RISK_THRESHOLD = 40.
-
-
-def file_hash(path):
-    result = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            result.update(block)
-    return result.hexdigest()
 
 
 def _correlate3(array, kernel):
@@ -103,57 +91,8 @@ class SharedSEMField:
         self.slope_raw_deg = np.where(minimum_filter(observed, size=3, mode="nearest"), slope, np.nan)
         self.slope_risk_deg = np.where(self.valid, filtered, np.nan)
         self.risk = np.where(self.valid, 200*variance+.75*filtered, np.nan)
-        self.metadata = dict(version=VERSION, resolution_m=RESOLUTION, bounds=list(self.bounds),
-            shape_yx=[ny, nx], input_points=len(cloud), variance="population", slope_units="degree",
-            slope_weights=[.5, .5], risk_weights=[200., .75], risk_threshold=RISK_THRESHOLD,
-            gaussian_radius_cells=5, gaussian_sigma_cells=5/3, maximum_radius_cells=5,
-            padding="nearest", missing_policy="forbidden_through_all_stencils",
-            binning="floor; upper map boundary belongs to last cell",
-            metric_rasterization="all_distinct_closed_cells_touched_by_centerline",
-            boundary_roundoff="16_ulp_in_grid_coordinates; conservative_boundary_ties",
-            independent_of_planner=True)
-        self._freeze()
-
-    def _freeze(self):
         for name in ("mean", "variance", "count", "observed", "valid", "slope_raw_deg", "slope_risk_deg", "risk"):
             getattr(self, name).setflags(write=False)
-
-    def save(self, directory, identity):
-        directory = Path(directory)
-        directory.mkdir(parents=True, exist_ok=True)
-        path = directory/"field.npz"
-        temporary = path.with_suffix(".npz.tmp")
-        with temporary.open("wb") as stream:
-            np.savez_compressed(stream, **{name:getattr(self, name) for name in
-                ("mean", "variance", "count", "observed", "valid", "slope_raw_deg", "slope_risk_deg", "risk")})
-        temporary.replace(path)
-        metadata = dict(self.metadata, identity=identity, field_sha256=file_hash(path))
-        temp_meta = directory/"field.json.tmp"
-        temp_meta.write_text(json.dumps(metadata, indent=2, allow_nan=False)+"\n", encoding="utf-8")
-        temp_meta.replace(directory/"field.json")
-        self.metadata = metadata
-
-    @classmethod
-    def load(cls, directory, identity):
-        directory = Path(directory)
-        metadata = json.loads((directory/"field.json").read_text(encoding="utf-8"))
-        if metadata.get("version") != VERSION or metadata.get("identity") != identity:
-            raise ValueError("stale shared SEM evaluator identity")
-        if file_hash(directory/"field.npz") != metadata.get("field_sha256"):
-            raise ValueError("shared SEM field hash mismatch")
-        result = cls.__new__(cls)
-        result.metadata = metadata
-        result.bounds, result.resolution = tuple(metadata["bounds"]), RESOLUTION
-        with np.load(directory/"field.npz", allow_pickle=False) as archive:
-            for name in ("mean", "variance", "count", "observed", "valid", "slope_raw_deg", "slope_risk_deg", "risk"):
-                value = archive[name].copy()
-                if list(value.shape) != metadata["shape_yx"]:
-                    raise ValueError("shared SEM field shape mismatch")
-                setattr(result, name, value)
-        if result.valid.dtype != np.bool_ or np.any(~np.isfinite(result.risk[result.valid])):
-            raise ValueError("invalid shared SEM field values")
-        result._freeze()
-        return result
 
     @staticmethod
     def _coordinate_cells(value, size):
@@ -210,17 +149,3 @@ class SharedSEMField:
             reasons.append("sem_risk_above_40")
         return dict(valid=bool(cells and not reasons), pri=math.fsum(values)/len(values) if values and not invalid else None,
                     risk_max=maximum, cell_count=len(cells), invalid_cell_count=invalid, reasons=reasons)
-
-
-def ensure_shared_field(directory, cloud_path, cloud_hash, bounds, map_hash):
-    """Read/write only derived evaluator files, bound to raw hashes and source."""
-    if file_hash(cloud_path) != cloud_hash:
-        raise ValueError("shared evaluator cloud hash mismatch")
-    identity = dict(cloud_sha256=cloud_hash, map_sha256=map_hash, bounds=list(bounds),
-                    evaluator_source_sha256=file_hash(__file__), version=VERSION)
-    directory = Path(directory)
-    if (directory/"field.json").exists():
-        return SharedSEMField.load(directory, identity)
-    field = SharedSEMField(np.load(cloud_path, allow_pickle=False), bounds)
-    field.save(directory, identity)
-    return field

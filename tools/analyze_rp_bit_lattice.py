@@ -1,6 +1,6 @@
 """Verdict of a phase that runs SEM-RRT*, RP-BIT* (the A5 primary arm) and the lattice + rpRefine baseline arms.
 
-Registered reading (docs/RP_LATTICE_BASELINE.md): for each lattice arm L, paired over the slots of the phase, with the
+Registered reading: for each lattice arm L, paired over the slots of the phase, with the
 map -> seed bootstrap of tools/analyze_rp_bit.py (replicates and seed of the config, one-sided 95% bounds):
   dPSR = PSR(RP-BIT*) - PSR(L) over every slot;
   d    = (sum J30(RP-BIT*) - sum J30(L)) / sum J30(L) over the slots where both final paths are safe;
@@ -27,8 +27,8 @@ import numpy as np
 
 from analyze_rp_bit import bootstrap, load
 from analyze_rp_bit_a5 import CHECKS, before_solve, solve, speed, spread, whole, worker_detail
-from corridor_v4_execution import atomic_json as dump, read
 from rp_bit_protocol import A5, LATTICE, NATIVE
+from trial_execution import atomic_json as dump, read
 
 J30_MARGIN, PSR_MARGIN = 1e-3, .01
 SEED_STATUS = {"published": "published", "no_lattice_path": "no_lattice_path",
