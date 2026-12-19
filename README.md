@@ -170,5 +170,10 @@ trong `configs/` đều đã chạy xong, nên nếu chạy lại thì không c�
 
 ## License
 
-MIT, xem [LICENSE](LICENSE). Các tệp trong `patches/` sửa OMPL nên vẫn theo license BSD của OMPL
-([patches/OMPL-LICENSE.txt](patches/OMPL-LICENSE.txt)).
+MIT, xem [LICENSE](LICENSE). Các phần sau lấy từ dự án khác nên theo license riêng:
+
+- Các bản vá `patches/*.patch` sửa OMPL nên vẫn theo license BSD của OMPL
+  ([patches/OMPL-LICENSE.txt](patches/OMPL-LICENSE.txt)).
+- `src/PutnStatic.cpp` và `include/terrain25d/PutnStatic.hpp` được chuyển từ [PUTN](https://github.com/jianzhuozhuthu/putn)
+  nên theo GPL-3.0 ([patches/PUTN-LICENSE.txt](patches/PUTN-LICENSE.txt)). Thư viện `terrain_compare_c` liên kết hai tệp
+  này, nên bản build của thư viện đó khi phân phối cũng phải theo GPL-3.0.

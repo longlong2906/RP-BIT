@@ -2,7 +2,8 @@
 
 Base: `jianzhuozhuthu/putn` commit `a12c900d0965a7a7ea3d4bb7408f8ccf3afdafad`.
 Unmodified input files and SHA-256 are recorded in `external/putn/PROVENANCE.json`.
-The upstream GNU GPL v3 license is retained in `external/putn/upstream/LICENSE`.
+The upstream GNU GPL v3 license is in `patches/PUTN-LICENSE.txt`, an unmodified copy of
+`external/putn/upstream/LICENSE` (the `external/` folder is not in the public repository).
 The derived `PutnStatic.hpp` / `PutnStatic.cpp` are GPL-3.0-only. Distributed
 bundles must include the complete corresponding sources, this notice and license.
 
