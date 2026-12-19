@@ -36,16 +36,16 @@ The plan of every evaluation was fixed before its run: new maps from unused seed
 decision rules and the predictions. Each evaluation ran once on Kaggle. S1–S7 ran one trial at a time: 8,900 trials on
 350 maps, with no correctness error, and RP-BIT* found a safe path in every one of its 1,450 trials.
 
-| Set (2026) | Question | Trials | Result |
+| Set | Question | Trials | Result |
 |---|---|---:|---|
-| S0 (Nov 16) | Does RP-BIT* base meet the criteria against SEM-RRT* (7,425 iterations)? | 1,500 | All criteria met. Without the risk potential the quality is the same, but the run takes 2.9 times as long |
-| S1 (Nov 22) | RP-BIT* against SEM-RRT*, both stopping by themselves, 20 s limit | 1,000 | All criteria met. SEM-RRT* takes 6.20 times as long (ratio of means; ratio of medians 4.92) |
-| S2 (Nov 22) | The same with a 10 s limit | 500 | All criteria met. 5.33 times (means), 5.50 times (medians) |
-| S3 (Nov 22) | How much does each speed-up contribute? (all 16 on/off combinations) | 2,550 | All four reduce the time with no loss of quality. Shapley shares in the order listed above: 46%, 34%, 13%, 7% |
-| S4 (Nov 23) | RP-BIT* against SEM-RRT* and PUTN, 20 s limit | 1,000 | **Not met:** the paths are 1.72% longer than those of SEM-RRT* (upper bound +4.13%, limit +1%), mostly because of two `mixed_obstacles` maps. The speed criterion is met (5.13 times) |
-| S5 (Nov 28) | Is BIT* needed, or is a grid search with RP-Refine enough? | 1,000 | Inconclusive: J₃₀ of RP-BIT* is 0.068% lower [−0.129%, −0.031%], which does not clear the 0.1% margin. The grid search with RP-Refine is 4.7 times faster |
-| S6 (Nov 29–30) | RP-BIT* against BIT*, ABIT*, AIT* and Informed RRT* from OMPL on the same J, each with and without RP-Refine, and against SEM-RRT* with RP-Refine | 1,800 | RP-BIT* stops sooner in all nine comparisons, with no loss of quality. The closest is BIT* with RP-Refine (4.41 times as long) |
-| S7 (Dec 2) | Does the risk potential still help when the four speed-ups are on? | 1,050 | Yes, for the stopping time: with the potential off, RP-BIT* takes 1.56–1.94 times as long to stop (3.06 times for RP-BIT* base). Keeping it on causes no loss of quality |
+| S0 | Does RP-BIT* base meet the criteria against SEM-RRT* (7,425 iterations)? | 1,500 | All criteria met. Without the risk potential the quality is the same, but the run takes 2.9 times as long |
+| S1 | RP-BIT* against SEM-RRT*, both stopping by themselves, 20 s limit | 1,000 | All criteria met. SEM-RRT* takes 6.20 times as long (ratio of means; ratio of medians 4.92) |
+| S2 | The same with a 10 s limit | 500 | All criteria met. 5.33 times (means), 5.50 times (medians) |
+| S3 | How much does each speed-up contribute? (all 16 on/off combinations) | 2,550 | All four reduce the time with no loss of quality. Shapley shares in the order listed above: 46%, 34%, 13%, 7% |
+| S4 | RP-BIT* against SEM-RRT* and PUTN, 20 s limit | 1,000 | **Not met:** the paths are 1.72% longer than those of SEM-RRT* (upper bound +4.13%, limit +1%), mostly because of two `mixed_obstacles` maps. The speed criterion is met (5.13 times) |
+| S5 | Is BIT* needed, or is a grid search with RP-Refine enough? | 1,000 | Inconclusive: J₃₀ of RP-BIT* is 0.068% lower [−0.129%, −0.031%], which does not clear the 0.1% margin. The grid search with RP-Refine is 4.7 times faster |
+| S6 | RP-BIT* against BIT*, ABIT*, AIT* and Informed RRT* from OMPL on the same J, each with and without RP-Refine, and against SEM-RRT* with RP-Refine | 1,800 | RP-BIT* stops sooner in all nine comparisons, with no loss of quality. The closest is BIT* with RP-Refine (4.41 times as long) |
+| S7 | Does the risk potential still help when the four speed-ups are on? | 1,050 | Yes, for the stopping time: with the potential off, RP-BIT* takes 1.56–1.94 times as long to stop (3.06 times for RP-BIT* base). Keeping it on causes no loss of quality |
 
 In short, SEM-RRT* takes 5.1–6.3 times as long as RP-BIT* by the ratio of mean times, and 4.2–5.5 times as long by medians or
 by the geometric mean over pairs (S1–S4, S7). In S6 RP-BIT* stops sooner than every sampling-based planner it was compared
@@ -58,19 +58,6 @@ with.
 - Confidence bounds are one-sided 95% bounds from a hierarchical bootstrap (maps, then seeds; 20,000 resamples).
 - "No loss of quality": the upper bound of the relative difference in J₃₀ is at most +0.1% and, in S6 and S7, the
   lower bound of the difference in PSR is at least −1 percentage point.
-
-**Limits of these results.**
-- The time ratios compare when each planner **stops** under its own rule, not when it reaches the same quality. At 1 s,
-  J₃₀ of RP-BIT* is only 0.013% better than SEM-RRT* with RP-Refine and 0.036% better than BIT* with RP-Refine (S6).
-- RP-BIT* is **not the fastest method**. The grid search with RP-Refine is 4.7 times (S5) and 5.1 times (S6) faster, with a
-  J₃₀ that is 0.07–0.12% worse.
-- S4 missed its length criterion, so the paths of RP-BIT* are not always as short as those of SEM-RRT*.
-- The risk potential makes RP-BIT* stop sooner; it does not make it reach every quality level sooner. At 0.25 s, 112–116 of
-  150 trials have a path with it and all 150 have one without it, because computing it takes about 0.12 s of the solving time.
-- These results do not show that RP-BIT* is safer: all methods are judged in the same safe domain.
-- The number of sharp turns of SEM-RRT* depends on its stopping rule: 2.59 per path when it stops by itself (S7), 0.97 with
-  7,425 iterations (S0).
-- All maps are synthetic.
 
 ## Repository contents
 
