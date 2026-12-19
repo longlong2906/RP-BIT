@@ -26,6 +26,7 @@
 !/docs/RP_OMPL_BASELINES.md
 !/docs/EXPERIMENT_SPEC.md
 !/docs/IMPLEMENTATION_PLAN.md
+!/docs/HUONG_DAN_SU_DUNG.md
 
 # logs: only the locked config and the registrations (plans fixed in advance)
 !/logs/
